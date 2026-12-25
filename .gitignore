@@ -1,0 +1,17 @@
+# Godot and .NET
+.godot/
+.import/
+bin/
+obj/
+*.user
+.vs/
+
+# Local only: tools, builds, test captures, scratch
+/.local/
+/build/
+/captures/
+
+# OS and secrets
+.DS_Store
+Thumbs.db
+.env*

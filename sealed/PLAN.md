@@ -1,0 +1,408 @@
+# Plan
+
+Thirty sessions, each an unattended run of an hour or more. Read `BRIEF.md` first. This plan is a route, not a promise: rewrite later sessions when the evidence calls for it, and log why. Keep the critique sessions (10, 19, 28) and the last two, whatever else moves.
+
+## Rules for every session
+
+- **Leave it playable.** From Session 04 on, the game must launch and play at the end of every session.
+- **Weight first.** Prefer deepening pour and draw to adding a system.
+- **Test in proportion.** While working, run only the affected tests. Run the full suite once at the end.
+- **Look at it.** Any visual change needs captured frames that you have actually viewed.
+- **Spend a fifth of the session on polish** of what already exists.
+- **Keep the budgets** for frame time, memory, words and load time in `BRIEF.md`.
+- **Watch the sameness.** Before finishing, ask what a player would compare it to. If the answer comes quickly, change something.
+- **Keep files current.** `TECH.md` (from Session 01) says how to build and run everything.
+
+## If time runs short
+
+Cut in this order: extra gear and events (27), land forms, one of the two middle depths (merge 20 into 21), depths beneath the ground (26). Never cut the fluid, the dive, the Silts, the Landing or the tower.
+
+## Part one: the substance
+
+### Session 01: Ground truth
+
+- Record CPU, RAM, graphics chip, driver, display, free disk and power behaviour. Find any existing Godot and Blender.
+- Install or fetch Godot 4.8 .NET, the matching .NET SDK and export templates. Keep the player's own Godot untouched.
+- Create `core`, `game`, `tests` and `tools`, with one command each for build, test, run, capture and export. Name everything visible `secret-game`.
+- Prove unattended work: render to an image and read it back with the lid closed or display off, on this machine. Find a fallback if the display goes away.
+- Spike a 192 x 192 fluid grid in C# and measure it. Confirm or replace the engine choice.
+
+**Done when**
+
+- [ ] All five commands work from a clean clone, following `sealed/TECH.md`.
+- [ ] A captured image shows a lit scene, and an exported Windows build starts and exits cleanly.
+- [ ] The fluid spike's timing and the frame budget for this graphics chip are recorded.
+
+### Session 02: Weight
+
+- Build the real fluid: virtual pipes, sources, drains, pour, draw, edges that overflow.
+- Add erosion, silt and rock hardness.
+- Make it stable at extremes, deterministic and saveable.
+
+**Done when**
+
+- [ ] Property tests prove volume is conserved (including overflow), nothing goes negative or explodes, and equal seeds give equal results.
+- [ ] It meets the time budget in `BRIEF.md`.
+- [ ] A time-lapse capture shows a poured hill growing believable channels and a delta.
+
+### Session 03: Making it beautiful to watch
+
+- Write the weight material: silver, slow currents, glow, foam at rims, droplets, falling sheets over edges.
+- Write the land material: strata, wetness, cut faces, dust.
+- Build sky, light and the first palette. Put the five far shapes in the sky from today.
+- Tune flow speed and viscosity until watching is a pleasure.
+
+**Done when**
+
+- [ ] Captures of pour, pool, breach and overflow are clear and handsome from the play camera.
+- [ ] The scene holds 60 frames a second at 1080p, or the quality setting reaches it.
+- [ ] An honest written answer: is this worth watching for five minutes? If not, keep going.
+
+### Session 04: A body
+
+- Build the character controller: run, jump, hang, slip, slam, land, with everything varying continuously by weight.
+- Build the camera that never needs aiming, and keeps terrain shape readable.
+- Procedural animation: lean, stretch, trailing cloth, prints, landing.
+- Controller and keyboard input, rebinding and device-aware prompts.
+
+**Done when**
+
+- [ ] A bot crosses rough terrain light, medium and heavy without getting stuck.
+- [ ] Measured input response is within 80 ms.
+- [ ] Every action can be done on keyboard alone and on controller alone.
+
+### Session 05: Pour, draw and play
+
+- Join body and fluid: aim assistance without a mouse, analogue pour and draw, carrying, wading, floating, being swept.
+- Show weight on the body so clearly that no bar is needed.
+- Slams crater, heavy steps mark, floods push.
+- Make a small toy land with ten interesting things to do and no goals.
+
+**Done when**
+
+- [ ] Three captured body states can be told apart instantly at play distance.
+- [ ] A bot changes a land in five distinct ways, and all of them survive save and load.
+- [ ] The log lists surprises that came out of the systems unplanned. If there are none, add interactions.
+
+## Part two: the danger
+
+### Session 06: Fighting
+
+- Strikes, heavy strikes, combos, slip timing, focus, hit freeze, stagger, launch and pin.
+- Being hit spills weight as real fluid that can be drawn back.
+- Three Unmoored families, each teaching one idea: one that drinks, one that is too heavy, one that is almost not there.
+- Put all tuning in one data file.
+
+**Done when**
+
+- [ ] Every attack has a tell that can be read in captured frames.
+- [ ] Skilled, average and careless bots get clearly different results.
+- [ ] No single repeated tactic wins every encounter.
+
+### Session 07: Many lands
+
+- Generate shards from a seed: at least eight forms with different rock, springs, rims, ledges and hazards.
+- Check each one can be crossed, gives fluid somewhere to go, and has something worth noticing.
+- Encounter and landmark placement with quiet stretches built in.
+
+**Done when**
+
+- [ ] 500 seeds pass automatic checks for access, flow and variety.
+- [ ] A contact sheet of 24 lands shows differences visible at thumbnail size.
+- [ ] Generation never causes a visible hitch.
+
+### Session 08: The dive
+
+- Free fall with steering, weight-controlled speed, debris, air currents and distant lands.
+- Seamless leaving and landing, with loading hidden inside.
+- Choice of destination made by where you fall. A little danger, plenty of calm.
+- Sound of air, and the endless falling tone in its first form.
+
+**Done when**
+
+- [ ] Ten dives in a row have no loading screen and no frame longer than 50 ms.
+- [ ] Both a 20-second and a four-minute dive hold up in captures.
+- [ ] Falling light and falling heavy are clearly different.
+
+### Session 09: Dying and remembering
+
+- The body that stays, the weight that carves, waking above, going back.
+- Save system: continuous, atomic, versioned, with backups and migration.
+- Resume at the exact moment.
+
+**Done when**
+
+- [ ] Killing the process at 100 random moments never loses more than two seconds or corrupts a save.
+- [ ] A death site is still there, changed, many lands later.
+- [ ] Quit and resume restores position, fluid, enemies and speed.
+
+### Session 10: First critique
+
+- Before reading code, watch a full captured play-through and write the ten weakest things.
+- Fix the worst five. Cut what does not earn its place.
+- Tune movement, camera and combat against the feel numbers.
+- Rewrite sessions 11 to 14 if the evidence calls for it.
+
+**Done when**
+
+- [ ] Before and after captures show the improvement.
+- [ ] A 30-minute bot run has no errors, stuck states or memory growth.
+- [ ] The log answers: is pour and draw actually fun, and what is the proof?
+
+## Part three: the self
+
+### Session 11: The opening
+
+- Replace any title or menu: the program starts falling.
+- Create the character by what you steer into: build, proportions, material, cloth, one strange feature. Give a quiet way to alter it later.
+- First landing, and first pour taught without a tutorial.
+- The turn: something gets up.
+
+**Done when**
+
+- [ ] A first-time bot that only follows visible cues reaches the turn in 6 to 12 minutes.
+- [ ] The opening uses no more than ten words, counting control prompts.
+- [ ] Twenty generated characters all look deliberate and different.
+
+### Session 12: Everything levels
+
+- Use-based growth for the body, with small physical signs.
+- Three gear slots, twelve distinct pieces, growth through use, changes of form at milestones.
+- Fit or absorb on the spot. No inventory.
+
+**Done when**
+
+- [ ] Simulated 1, 5 and 15 hour characters feel stronger without making skill irrelevant.
+- [ ] Repeating one action in a safe corner is never the best way to grow.
+- [ ] Every piece changes how you play, not just a number.
+
+### Session 13: The Inner Slope
+
+- Generate a slope for each character and run the real fluid on it.
+- At least 24 abilities waking in basins, with combinations worth steering toward.
+- Channels that deepen, dams, and rain to start over.
+
+**Done when**
+
+- [ ] Different pouring habits lead bots to clearly different builds.
+- [ ] It can be understood from watching, with labels of five words or fewer.
+- [ ] No build is unbeatable or hopeless in simulation.
+
+### Session 14: The first great thing
+
+- Build the guardian of Half: three phases, played on land that the fight reshapes.
+- Its arena, arrival, sound and silence, and what happens to the place afterwards.
+- The way down to Quarter.
+
+**Done when**
+
+- [ ] The careful bot improves over repeated attempts, and the careless one does not get through by luck.
+- [ ] Every death can be traced to a readable cause.
+- [ ] It can be beaten both mostly light and mostly heavy.
+
+## Part four: the others
+
+### Session 15: People of the silt
+
+- Silts form where weight has rested, then walk, gather, build and react.
+- Four ways of life that come from land shape.
+- Structures grown from simple parts, which change how a land plays.
+- They imitate things the player has done there.
+
+**Done when**
+
+- [ ] The same land shaped four ways produces four visibly different peoples.
+- [ ] Hundreds of Silts fit in the frame budget.
+- [ ] Nobody asks the player for anything.
+
+### Session 16: The cascade
+
+- Moor lands, let overflow feed those below, and rearrange them.
+- The view into the depths: a wordless vertical map that is lovely to look at.
+- Benefits and tensions that travel downstream.
+- The Chorus: spreading, efficient and eerie.
+
+**Done when**
+
+- [ ] A change to an upper rim visibly alters a lower land.
+- [ ] Bots following three strategies end up with three different and viable cascades.
+- [ ] The Chorus can be encouraged, contained or joined, with no message saying which is right.
+
+### Session 17: While you were gone
+
+- Growth over real time with fast early gain and a flat tail. Handle clock changes safely.
+- Choose the single most interesting change and show it wordlessly.
+- The gentle return after a long absence.
+
+**Done when**
+
+- [ ] Simulated gaps of 5 minutes, 1 day, 3 days, 3 weeks and 1 year all return to something good, with nothing lost.
+- [ ] Moving the clock backwards or far forwards does no harm.
+- [ ] Control returns within ten seconds.
+
+### Session 18: Quarter
+
+- The second depth: palette, land forms, its changed physical rule, four new Unmoored behaviours.
+- Its guardian.
+- The turn: returning to an old land and finding it inhabited.
+
+**Done when**
+
+- [ ] A capture from Quarter is never mistaken for Half.
+- [ ] A bot plays from a new game through Quarter without help from debugging tools.
+- [ ] The turn happens in play, not in a cutscene.
+
+### Session 19: Second critique
+
+- Fresh-eyes review of the first two depths, using the method from Session 10.
+- Pacing: measure time between new events and close the dead stretches.
+- Balance growth, difficulty and the length of a trip.
+- Prototype joining twelve saved lands into one country, to retire the biggest risk early.
+
+**Done when**
+
+- [ ] The ten weakest things are listed, and at least six are fixed.
+- [ ] The joined-world prototype can be walked across at an acceptable frame rate, or a revised design is logged.
+- [ ] A 20 to 40 minute sitting reliably contains something new.
+
+## Part five: the strangeness
+
+### Session 20: Eighth
+
+- The third depth, where weight can run upward and up trades places with down.
+- Camera, movement and fluid that stay comfortable and readable in both directions.
+- New land forms and behaviours that use the reversal, and its guardian.
+
+**Done when**
+
+- [ ] Fluid conservation tests pass in both directions.
+- [ ] Bots cross the depth without getting lost at transitions.
+- [ ] The first reversal comes as a surprise, and makes sense in hindsight.
+
+### Session 21: Sixteenth
+
+- The fourth depth, where time thins and each step takes longer than the last.
+- Selective slowness: the player, droplets, threats and sound at different rates.
+- Fights you move through like sculpture, and its guardian.
+
+**Done when**
+
+- [ ] Slowness is a tactic, not a delay: average fight length stays within 25 percent of Quarter's.
+- [ ] Input still responds within 80 ms.
+- [ ] Captured frames are the most striking in the game so far.
+
+### Session 22: The voice of it
+
+- The endless tone, complete, with its resolution ready.
+- Music generated from flow, depth and basins, changing with each depth and in fights.
+- Full sound pass on weight, body, land, creatures and Silts. Mix and volume settings.
+
+**Done when**
+
+- [ ] Rendered audio is analysed for clipping, loudness, gaps and repetition.
+- [ ] Two different cascades produce recognisably different music.
+- [ ] Everything can still be read with the sound off.
+
+### Session 23: What is never said
+
+- Place the slow story through all depths: falling objects, carvings, behaviour, light, the five shapes.
+- The First Faller glimpsed at a distance, three times.
+- Write and trim every line. Try a free offline voice only if it is truly good.
+- The Vow.
+
+**Done when**
+
+- [ ] Story text totals no more than 600 words, and no line exceeds 12.
+- [ ] A fresh reading of captures alone supports the story, without any single one giving it away.
+- [ ] Under the Vow, death ends the character and keeps the world.
+
+## Part six: the ground
+
+### Session 24: The Remainder
+
+- The last sliver: white, almost empty, tiny in distance and endless in time.
+- The duel with the one who looks like you, using what this player does most.
+- The choice to let go, made with a verb the player already knows.
+
+**Done when**
+
+- [ ] The opponent adapts to at least four different builds.
+- [ ] Nobody can get stuck for lack of understanding: the world nudges, without words, after a while.
+- [ ] Save, quit and resume work at every point.
+
+### Session 25: The Landing
+
+- The longest dive, with every kept land falling alongside.
+- The hand, seen whole. The tone, resolved. The impact that is not a breaking.
+- Join the lands into one country, carrying over the Silts, bodies, scars and structures.
+
+**Done when**
+
+- [ ] It works with 3, 12 and 40 kept lands.
+- [ ] Everything the player made can be found again on the ground.
+- [ ] There is no frame longer than 100 ms, and no message, credits or score.
+
+### Session 26: After
+
+- The country: horizon, weather, days, full colour, peoples meeting each other.
+- Growth: raising the seed's shoots from the ground to beyond the sky, and the long way down.
+- New depths beneath, harder without limit.
+- Wanderers, rare events and remade guardians.
+
+**Done when**
+
+- [ ] A bot raises a tower to the top of the sky and falls for more than two minutes into a lake, at an acceptable frame rate.
+- [ ] Ten hours of simulated play after the Landing still gives new events.
+- [ ] Nothing remarks on the tower.
+
+## Part seven: finishing
+
+### Session 27: More
+
+- Widen what is good: gear to at least 30 pieces, more behaviours, land forms, rare events and structures.
+- At least twelve unmentioned moments, recorded in `sealed/MOMENTS.md`.
+- Three encounters that break the rules the player has come to trust.
+
+**Done when**
+
+- [ ] Each addition passes the test: does it use weight, and does it change what the player does?
+- [ ] Variety checks across 1,000 seeds show no common repeats.
+- [ ] All earlier tests and budgets still hold.
+
+### Session 28: Third critique
+
+- Fresh-eyes review of the whole game from new save to After, by a different agent from Session 27 if possible.
+- Fix the worst problems of feel, clarity and sameness.
+- Balance the full journey. Compare every depth against the disappointment sentence in `TASTE.md`.
+
+**Done when**
+
+- [ ] The ten weakest things are listed, and at least seven are fixed.
+- [ ] Full-game bot runs finish in 12 to 20 estimated hours.
+- [ ] No capture can fairly be captioned as a copy of a known game.
+
+### Session 29: Hardening
+
+- Long soak runs, save migration from every earlier version, controller disconnection, sleep and wake, window changes, low battery.
+- Performance on battery and mains. Quality chosen automatically.
+- Settings: bindings, volume, camera shake, text size, contrast, hold or toggle.
+- Remove debugging paths and dead code.
+
+**Done when**
+
+- [ ] An eight-hour soak has no crash, no leak and no save damage.
+- [ ] There are no known bugs that lose progress or stop play.
+- [ ] The frame budget holds in the worst scene of every depth, or the exceptions are justified.
+
+### Session 30: Handing it over
+
+- Play the exported build from a fresh Windows profile or clean folder, not from the editor.
+- Final pass on the first 15 minutes, which decide everything.
+- Make a neutral shortcut named `secret-game` on the desktop. Confirm the first launch is a new game.
+- Write the plan for sessions 31 onward in `PLAN.md`, honestly, from what is weakest.
+
+**Done when**
+
+- [ ] The exported build runs with no development tools on the path and starts in under 10 seconds.
+- [ ] All tests and full-game bot runs pass on the exact build delivered.
+- [ ] `STATE.md` says ready to play, with how to start it and nothing about what it is.
