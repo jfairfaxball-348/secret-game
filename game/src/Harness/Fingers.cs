@@ -125,6 +125,7 @@ public sealed partial class Fingers : Node
             _ => new InputEventJoypadMotion { Axis = (JoyAxis)source.Code, AxisValue = source.Back ? -value : value },
         };
         Input.ParseInputEvent(sent);
+        GC.KeepAlive(sent);
         Input.FlushBufferedEvents();
     }
 }

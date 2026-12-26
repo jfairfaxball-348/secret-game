@@ -56,6 +56,23 @@ Tried in S03 and dropped: the engine's sun shadow for the land (2.8 ms), soft ed
 
 Tried in S04 and dropped: the engine's own calls for drawing lines (13 microseconds each, 40 to 60 ms a picture for the pause).
 
+48. **S05. Fluid in the air and things that hold weight belong to the land,** to its books, its steps and its files (`Flights`, `Sinkers`). So nothing is lost on the way, and play, bots and a loaded land do the same to the last bit. The view only draws them.
+49. **S05. What is in a sinker decides what it does, by one rule without exceptions.** Under a quarter full it hangs, up to a half it floats, with more it falls and stands, and whoever stands on it counts as if they were in it. The same thing is then a lift, a raft, a plug, a gate, a step or a hammer, and nobody has to be told which.
+50. **S05. Whoever is played and every bot are the same class** (`Somebody` in `core/Play`), with the same hands, reach and mistakes. What a bot can do, a person can. Enemies and Silts are to use it too.
+51. **S05. Nobody aims.** How hard one presses is how far it goes, from 2.6 to 10.5 m. The pour leans towards a sinker in front, and goes 2.5 m beyond a crest that is near, because pouring uphill ran back round one's own feet. Drawing takes the deepest fluid ahead. No mouse, no second stick, no marker.
+52. **S05. What is beaten out of the ground stays.** `Dent` heaps it up all round, and what falls into fluid is stirred up as silt, more than the fluid can hold for long. So a hole always has a wall, and an edge that is broken at the waterline opens instead of growing.
+53. **S05. Letting go is what lifts.** Whoever pours in the air is hoisted by the cord they once hung from, the more the less is left in them, and whoever takes weight on is dragged down (`Hang`). Whoever draws from a sinker is tied to it, and the lighter of the two comes (`Tie`). Before that a pour straight down held one up like a jet. That worked, and was another game's.
+54. **S05. Whoever slams stands like a post,** unless they hold the slip, which turns all of it into speed. Without that heavy bodies slid off every slope that they broke, and nobody could dig twice in one place.
+55. **S05. A gate holds the lake, not a dam.** This adds to decision 32. Wear does not open a wall at the moment somebody chooses, however it was built. Something that holds weight does, and shows at a glance why.
+56. **S05. Files of version 2** also hold sinkers and fluid in the air. One of version 1 opens as a land without them.
+57. **S05. The toy land is the usual one for `run`, `capture`, `react`, `hands` and `prices`,** until Session 07 has something better. `walk`, `bench` and `lab` keep the older lands, so that their numbers can be compared.
+58. **S05. Only what is large and has to receive shadows is lit by the engine:** `land`, `land_side`, `fluid`, `figure`, `clay`. All other materials are `unshaded` and work out the sun and the sky themselves (`silver_lit`, `sky_shed`). It cannot be seen, and a first start is 3 s shorter, because the graphics driver needs 1.5 s for each lit material and 0.2 to 0.4 s for one that is not.
+59. **S05. What takes long and needs nothing of the engine begins before everything else,** on other threads (`Ahead`), and is fetched where it is used. `sg run` and `sg export` print how long each part of loading took, so that whoever makes it slower finds out at once.
+60. **S05. The program waits before it ends** until the engine has nothing left to prepare (`Main._ExitTree`). The engine would hang for ever otherwise.
+61. **S05. Whoever plays at random never leaves** (`Choosing.Stays`), so that a run is as long as it was meant to be.
+
+Tried in S05 and dropped: a wall of loose matter in place of the gate (it held through every way of breaking it that a bot has), breaking the edge of a basin as one of the bot's changes (silt closes the gap again), pouring straight down to stay in the air (see 53), and starting `Ahead` even before the engine calls us (no gain).
+
 ## Tools installed
 
 All of these are portable copies inside `.local/`. `.\sg setup` fetches the first three; the build fetches the rest.

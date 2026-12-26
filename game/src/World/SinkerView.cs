@@ -79,9 +79,7 @@ public sealed partial class SinkerView : Node3D
         arrays[(int)Mesh.ArrayType.Vertex] = Three(solid.Corners);
         arrays[(int)Mesh.ArrayType.Normal] = Three(solid.Facing);
         arrays[(int)Mesh.ArrayType.Index] = solid.Triangles;
-        var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
+        return new ArrayMesh().Take(arrays);
     }
 
     private static readonly StringName Level = "level", Where = "where";

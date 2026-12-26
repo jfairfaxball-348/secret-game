@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using SecretGame.Game.World;
 
 namespace SecretGame.Game.Harness;
 
@@ -206,11 +207,14 @@ public sealed partial class CaptureDirector : Node
         Godot.Collections.Dictionary report = Report.Environment();
         report["first_picture_ms"] = Math.Round(_firstPicture);
         report["loading"] = Loading.Told;
+        report["cleared_too_early"] = Rubbish.ClearedTooEarly;
         report["frames_simulated"] = _frame;
         if (_play > 0) report["timing"] = _log.Summary();
         else report["pictures"] = _frames;
         if (Facts != null) report["facts"] = Facts();
-        File.WriteAllText(Path.Combine(_folder, "report.json"), Json.Stringify(report, "  "));
+        string text = Json.Stringify(report, "  ");
+        GC.KeepAlive(report);
+        File.WriteAllText(Path.Combine(_folder, "report.json"), text);
         GD.Print($"saved {_taken.Count} picture(s) from {_frame} frame(s)");
     }
 

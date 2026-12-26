@@ -11,6 +11,7 @@ public sealed partial class Main : Node
     public override void _Ready()
     {
         Loading.Done("the engine");
+        Rubbish.Wait();
         Ahead.Begin();
         RunOptions options = RunOptions.FromCommandLine();
         var scene = new PlayScene(options);
@@ -25,6 +26,8 @@ public sealed partial class Main : Node
                 Crop = options.Numbers("crop") is [var left, var top, var wide, var tall] ? new Rect2I((int)left, (int)top, (int)wide, (int)tall) : null,
                 Slit = options.Numbers("slit") is [var x0, var y0, var x1, var y1] ? [new Vector2I((int)x0, (int)y0), new Vector2I((int)x1, (int)y1)] : null,
             });
+        Rubbish.Clear();
+        if (options.Has("collect")) Rubbish.AllTheTime();
     }
 
     /// <summary>
@@ -33,6 +36,8 @@ public sealed partial class Main : Node
     /// </summary>
     public override void _ExitTree()
     {
+        // From here on the engine takes everything apart.
+        Rubbish.Wait();
         long last = WorkerThreadPool.AddTask(Callable.From(() => { }));
         for (int n = 0; n < 10 && !WorkerThreadPool.IsTaskCompleted(last); n++) OS.DelayMsec(5);
         if (!WorkerThreadPool.IsTaskCompleted(last)) DisplayServer.WindowSetMode(DisplayServer.WindowMode.Minimized);

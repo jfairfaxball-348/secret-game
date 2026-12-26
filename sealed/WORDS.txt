@@ -69,3 +69,11 @@ skill
 level
 levels
 Godot
+sinker
+sinkers
+cord
+clay
+loom
+raft
+gate
+tinker

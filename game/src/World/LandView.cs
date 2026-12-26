@@ -356,7 +356,7 @@ public sealed partial class LandView : Node3D, IShows
             if (!same) tone = (h >> 16) / 65535f;
             image.SetPixel(i, 0, new Color(layers.Hardness[i], tone, 0));
         }
-        return ImageTexture.CreateFromImage(image);
+        return Handing.Picture(image);
     }
 
     private ArrayMesh SideMesh()
@@ -372,9 +372,7 @@ public sealed partial class LandView : Node3D, IShows
         arrays[(int)Mesh.ArrayType.TexUV] = Two(stone.Rim);
         arrays[(int)Mesh.ArrayType.TexUV2] = Two(stone.Follows);
         arrays[(int)Mesh.ArrayType.Index] = stone.Triangles;
-        var mesh = new ArrayMesh { CustomAabb = new Aabb(-0.6f * _land.Wide, -80, -0.6f * _land.Deep, 1.2f * _land.Wide, 160, 1.2f * _land.Deep) };
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
+        return new ArrayMesh { CustomAabb = new Aabb(-0.6f * _land.Wide, -80, -0.6f * _land.Deep, 1.2f * _land.Wide, 160, 1.2f * _land.Deep) }.Take(arrays);
     }
 
     // Names made once: every text handed to the engine is a new object for it.

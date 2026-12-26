@@ -70,7 +70,7 @@ public sealed partial class Heavens : Node3D
     {
         var image = Image.CreateFromData(size, size, false, Image.Format.Rgba8, pixels);
         image.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(image);
+        return Handing.Picture(image);
     }
 
     /// <summary>Gives a material what the shared parts of every shader look up.</summary>

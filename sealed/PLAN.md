@@ -8,6 +8,7 @@ Thirty sessions, each an unattended run of an hour or more. Read `BRIEF.md` firs
 - **Weight first.** Prefer deepening pour and draw to adding a system.
 - **Test in proportion.** While working, run only the affected tests. Run the full suite once at the end.
 - **Look at it.** Any visual change needs captured frames that you have actually viewed.
+- **Let a bot prove it.** Whatever a session adds for the player to do becomes something that a bot does with the same hands (`Tinker.Changes`), on several lands, and that is still so after loading.
 - **Spend a fifth of the session on polish** of what already exists.
 - **Keep the budgets** for frame time, memory, words and load time in `BRIEF.md`.
 - **Nothing new to the graphics driver in play.** Whatever a session adds is made while loading and drawn in the first picture (`LandView.Rehearse`). `sg run` names what came too late.
@@ -116,6 +117,12 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Three Unmoored families, each teaching one idea: one that drinks, one that is too heavy, one that is almost not there.
 - Put all tuning in one data file.
 - *From Session 04:* `Strike`, `Focus` and `Gear` have their keys and buttons already and do nothing yet. `TECH.md`, "To add an act that works", lists the five places that have to know of a new one. `Body` is not only for the player: anybody can be one, with a tuning of their own, and wishes from a bot. But bodies do not know of each other yet, the fluid mirrors only one of them (`Likeness`), and `Traces` belongs to the player alone. A press answers within 12 ms: keep that when hit freeze comes, and let presses made during it count afterwards, as early jumps do.
+- *From Session 05:* `Somebody` (`core/Play`) is ready for enemies: a body, hands, reach, and what they do to the land. `ToyLand` is a yard full of toys until something wants what is in it, and a good place for the first fights. What is missing:
+  1. Bodies still do not know of each other. `Somebody.Meet` is how sinkers are in the way, and can be the pattern.
+  2. **A sinker that comes down on somebody only shoves them aside.** It ought to be the best weapon in the land. Its shadow on the ground is the tell, and is there already.
+  3. A pour pushes sinkers a little, and people not at all. Drench and drain are an exchange between two bodies, and `Tie` already draws two things together while something runs from one to the other.
+  4. The cord hoists whoever loses weight in the air. So being hit in the air will lift them. Decide whether that is wanted.
+  5. A first start has one second left. Dress enemies in `figure` or `clay`, not in a new material that the engine lights.
 
 **Done when**
 
@@ -131,6 +138,12 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - *From Session 02:* give every land cells of 100/256 m, since the physics was tuned at that size, and make the outer few metres of rock several times tougher, as `TestLand` does, or every river saws through the rim and drains its lake. One spring of 5 to 7 m³/s makes one strong river in about ten minutes, and it needs a hollow at its foot to build a delta. A land takes 20 to 55 ms to make, so make it on another thread.
 - *From Session 03:* the straight, square outline of the land is the least believable thing in the picture, so give lands ragged rims. That touches the grid's edge (`FlowGrid` counts what leaves by cells of a rectangle), `BrokenStone` (which takes a rectangle) and `Overflow`. The cheapest way may be columns that are simply not there, with fluid leaving at their edge. The sun must stand more over y than over x (`Shade`). A dam that bursts is a fine thing to come across: `TestLand.Dam` shows how, and what does not work.
 - *From Session 04:* `sg walk` and `Crosser` already judge whether a land can be crossed. They take any saved land (`--load`), at five weights, 900 journeys in 2 s, and also say how often the eye loses sight of the body, which is the best measure so far of a land that is too narrow. Gorges with walls over 3 m are where heavy bodies are slow and the eye is blind, up to 1.7 s. Bots count as arrived if they had to let go of weight on the way, and that number is printed too: keep it rare.
+- *From Session 05:* `ToyLand` is a dozen small machines made of ground, fluid and sinkers. Make them pieces that the generator can place, each with a check that a bot can work it.
+  - What worked: the gate, the plug and its rafts, the pair on one line, the one on the needle, the stair of hanging ones, the gorge that can be stopped up. What did not: a wall that wear is to open, and the edges of basins, which close themselves again with silt.
+  - Put the first sinker in the way where one lands, so that it is found by running into it. Nothing else says what they are good for.
+  - Nothing may hang higher than 5 m above the ground, for the eye shows nothing up there.
+  - A gorge with a river in it and walls of 5 m holds a full body for half a minute if it falls short. Give the far side a way up.
+  - The land's step takes 1.1 to 1.2 ms on the toy land, against a usual budget of 1.
 
 **Done when**
 
@@ -145,6 +158,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Choice of destination made by where you fall. A little danger, plenty of calm.
 - Sound of air, and the endless falling tone in its first form.
 - *From Session 04:* past the rim a body falls for 1.3 s into haze and comes back from above (`Player.Fall`, `Veil`, `Onlooker.LookAfter`). That is where the dive begins, and the haze can hide the loading. In play one already begins 45 m up, falling. The heaviest fall at 60 m/s and the lightest at 12, or 2.3 while they hang.
+- *From Session 05:* whoever lets go of weight in the air is hoisted by the cord (`Somebody.Hang`), in a long fall too. What that does to a dive has not been looked at. It could be its brake.
 
 **Done when**
 
@@ -159,6 +173,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Resume at the exact moment.
 - *From Session 02:* `LandFile` saves a land exactly, with a version and a checksum. It takes 18 ms, so copy the arrays on the main thread and pack them on another. `Version_1_still_opens` in the tests is the pattern for every later format.
 - *From Session 04:* the settings are a small file of their own (`Preferences`), written when the pause closes and when the program ends. They must stay readable when saves change.
+- *From Session 05:* a land's file is version 2 and holds sinkers and fluid in the air, 320 KB for the toy land. Whoever is played is in no file yet: what they carry (`Exchange.Carried`), body, posture, eye.
 
 **Done when**
 
@@ -173,6 +188,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Tune movement, camera and combat against the feel numbers.
 - Rewrite sessions 11 to 14 if the evidence calls for it.
 - *From Session 04:* `sg walk --feel` prints how moving feels as a table. Compare with the one in the log of Session 04 before changing anything. For the 30 minutes, `--act=random:N` plays by itself, in the pause too.
+- *From Session 05:* a random run never leaves any more, so 30 minutes of one are possible. Three questions to begin with: does anybody find out that a sinker can be ridden or filled, does a pour go where one meant it to, and is there a reason to do any of it?
 
 **Done when**
 
@@ -256,6 +272,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Benefits and tensions that travel downstream.
 - The Chorus: spreading, efficient and eerie.
 - *From Session 02:* overflow is counted exactly, fluid and silt apart, for every stretch of 8 cells of rim (`Grid.RimUnits`, `RimSiltUnits`, `StretchAt`).
+- *From Session 05:* what falls off in the air or inside a sinker is counted apart from the rim (`Flights.LostUnits`, `Sinkers.LostUnits`). A sinker that is pushed over the rim is `Gone`. It ought to come down on the land below.
 
 **Done when**
 
@@ -333,6 +350,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Music generated from flow, depth and basins, changing with each depth and in fights.
 - Full sound pass on weight, body, land, creatures and Silts. Mix and volume settings.
 - *From Session 04:* nothing sounds yet. `Traces` is the one place that hears of every step, landing, slam, skid and splash, with how hard it was, and it already asks for shaking and rumbling there. The volume becomes another word in the pause (`Choosing.Words`).
+- *From Session 05:* `Sinkers.News` and `Flights.News` say what came down where and how hard, and `Exchange.Came` how much is being drawn.
 
 **Done when**
 
@@ -399,6 +417,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Widen what is good: gear to at least 30 pieces, more behaviours, land forms, rare events and structures.
 - At least twelve unmentioned moments, recorded in `sealed/MOMENTS.md`.
 - Three encounters that break the rules the player has come to trust.
+- *From Session 05:* `sealed/MOMENTS.md` has its first entry.
 
 **Done when**
 
@@ -424,6 +443,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Performance on battery and mains. Quality chosen automatically. *From Session 03:* `Quality` has three levels. The graphics time of the first seconds is enough to choose by. The very first launch took 8 s to its first picture then, most of it spent preparing shaders, and every new material adds to that. The budget is 10 s. The engine can prepare part of it at export ("shader baker"), which has not been tried.
 - Settings: bindings, volume, camera shake, text size, contrast, hold or toggle. *From Session 04:* bindings, shake, rumble and quality are there, in the pause. No mouse is needed for any of it.
 - *From Session 04:* starting takes 2.7 to 3.3 s, of which the engine takes 1.7 to 2.6, the sky 0.6, the land 0.35 and the figure 0.3. The first start ever takes 8.8 to 9.0 s, so little is left of the 10. Only on the player's own screen can these be judged: whether two waiting pictures are enough (`rendering/rendering_device/vsync/swapchain_image_count`, a press then shows one refresh sooner), and real controllers, which were only ever tested as events of the engine.
+- *From Session 05:* a first start takes 8.4 to 8.9 s, a later one 3.3 to 4.7. `TECH.md`, "Starting and ending", says what each part takes and what helps. Not looked into: one frame of 19 to 20 ms half a second after the start, and the 1 KB of rubbish a frame that random play makes on top of the usual 0.4. Leave `Main._ExitTree` as it is, or closing the program in the first seconds of a first start hangs it.
 - Remove debugging paths and dead code.
 
 **Done when**

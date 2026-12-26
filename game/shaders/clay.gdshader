@@ -24,11 +24,20 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
-// The pictures, looked at from the side that faces most. r: how near a crack is, g: clouds, a: grain.
-vec4 clay_at(vec3 at, vec3 facing) {
-	vec3 share = pow(abs(facing), vec3(4.0));
+// The pictures, rolled round the lump, and laid on flat where it faces up or into its hole. (Looked at along x here and along z there, one side was the mirror of the next, and
+// the cracks between them made a face.) "often" is how many of them fit into a metre. r: how near a crack is, g: clouds, a: grain.
+vec4 clay_at(float often, float begins) {
+	// Round it they go a whole number of times, or there would be a seam.
+	float far = max(length(rest.xz), 0.05), turns = max(round(TAU * 0.84 * size * often), 1.0);
+	vec2 outwards = rest.xz / far, sideways = vec2(-outwards.y, outwards.x);
+	vec3 share = pow(vec3(abs(dot(rest_facing.xz, outwards)), abs(rest_facing.y), abs(dot(rest_facing.xz, sideways))), vec3(4.0));
 	share /= share.x + share.y + share.z;
-	return texture(matter, at.zy) * share.x + texture(matter, at.xz) * share.y + texture(matter, at.xy) * share.z;
+	// Somewhere an angle jumps from its end to its beginning. How fast it changes from one pixel to the next does not jump, so that is worked out apart.
+	vec2 per = sideways * turns / (far * TAU);
+	vec3 at = rest * size * often, right = dFdx(rest), down = dFdy(rest);
+	vec2 rolled = vec2(atan(rest.z, rest.x) / TAU * turns, at.y) + begins;
+	vec4 round_it = textureGrad(matter, rolled, vec2(dot(right.xz, per), right.y * size * often), vec2(dot(down.xz, per), down.y * size * often));
+	return round_it * share.x + texture(matter, at.xz + begins + 0.37) * share.y + texture(matter, at.xy + begins + 0.61) * share.z;
 }
 
 // Whatever stands between the eye and whoever is played opens, more the nearer it is to the eye.
@@ -56,7 +65,7 @@ void fragment() {
 	float seen_lines = inside * (1.0 - smoothstep(0.25, 0.7, fwidth(turns)));
 	float line = mix(0.5, smoothstep(0.25, 0.75, ridge), seen_lines);
 
-	vec4 plates = clay_at(at * 0.30 + own, rest_facing), fine = clay_at(at * 1.1 + own * 2.0, rest_facing);
+	vec4 plates = clay_at(0.30, own), fine = clay_at(1.1, own * 2.0);
 	float broad_crack = 1.0 - smoothstep(0.02, 0.13 + min(blur * 6.0, 0.22), plates.r), fine_crack = (1.0 - smoothstep(0.05, 0.36, fine.r)) * (1.0 - smoothstep(0.010, 0.035, blur));
 
 	// It is damp up to the level, and the cracks draw silver up beyond that. The level is never quite still.

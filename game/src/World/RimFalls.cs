@@ -40,6 +40,7 @@ public sealed partial class RimFalls : Node3D
         var empty = new Godot.Collections.Array<Image>();
         for (int k = 0; k < Overflow.Rows; k++) empty.Add(_rowImage);
         _trail.CreateFromImages(empty);
+        GC.KeepAlive(empty);
         Tell("trail", _trail);
         Tell("step_seconds", _grid.Settings.StepSeconds);
         Tell("gravity", _grid.Settings.Gravity);
@@ -182,8 +183,6 @@ public sealed partial class RimFalls : Node3D
         arrays[(int)Mesh.ArrayType.TexUV] = uv;
         arrays[(int)Mesh.ArrayType.TexUV2] = side;
         arrays[(int)Mesh.ArrayType.Index] = indices;
-        var mesh = new ArrayMesh { CustomAabb = Bounds(piece, wide) };
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
-        return mesh;
+        return new ArrayMesh { CustomAabb = Bounds(piece, wide) }.Take(arrays);
     }
 }

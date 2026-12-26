@@ -70,10 +70,14 @@ function Show-Timing([string]$file) {
     Write-Host ('{0} frames at {1}: median {2} ms, 99% under {3} ms, worst {4} ms, {5} over 16.7 ms. Graphics {6} ms. Memory {7:N0} MB. First picture after {8:N1} s. {9} KB of rubbish a frame.' -f `
         $t.frames, $r.pixels, $t.frame_ms.median, $t.frame_ms.p99, $t.frame_ms.max, $t.over_16_7_ms, $t.render_gpu_ms.median, $r.process_mb, ($r.first_picture_ms / 1000), $t.managed_kb_per_frame)
     if ($r.loading) { Write-Host "  loading, in seconds: $($r.loading)" }
+    if ($r.cleared_too_early) { Write-Host "  Rubbish was cleared $($r.cleared_too_early) time(s) while the scene was being built. Raise the numbers in Rubbish.cs." }
     foreach ($line in @($t.parts) + @($t.slowest)) { if ($line) { Write-Host "  $line" } }
     if ($t.prepared_late.Count) { Write-Host "  New to the graphics driver after the first picture, so slow on another machine: $($t.prepared_late -join '; ')" }
 }
 
+# A place where everything can be done that a player can do, and all of it in one go. Whoever makes a new act work adds it here.
+$Everywhere = @('--land=dam', '--do=pour:0,-28,3,30@0-3', '--at=0,-30,0.1,0', '--weight=0.3')
+$EveryAct = 'draw@0.8-2.2;move:0,1@2.4-3.4;jump@2.9-3.2;move:1,0@3.4-4.2;slip@3.7-3.8;pour@4.4-5.4;move:0,-1@5.5-6.2;jump@5.6-6.1;heavy@5.95-6.1;heavy@7.4-7.5;eye:1,0@7.9-8.3;eye:0,1@8.3-8.6;move:-1,0@8.6-9.2;slip@8.8-9.5'
 $StageHome = Join-Path $Local 'stage-home'
 function Start-Staged([string[]]$program, [string[]]$gameOptions, [int]$seconds, [string]$log, [string[]]$stageOptions = @(), [string[]]$window = @('--windowed')) {
     # Every unattended run goes through here: private desktop, own settings folder, no sound, a time limit, and
@@ -158,7 +162,12 @@ switch ($command) {
             $code = Start-Staged @($ExportExe) (@('--', "--out=$smoke", '--play=2') + $unseen) 60 "$BuildDir\smoke.log" $fresh
             if ($code -ne 0) { Fail "the exported program did not start and exit cleanly ($launch launch)" $code }
             Write-Host "$launch launch: " -NoNewline; Show-Timing "$smoke\report.json"
+            if ((Get-Content "$smoke\report.json" -Raw | ConvertFrom-Json).cleared_too_early) { Fail 'the exported program cleared rubbish while it was building the scene' }
         }
+        # Once with everything done in it and rubbish cleared all the time. What we let go of while the engine still uses it fails here, and otherwise in one start of some hundreds.
+        $code = Start-Staged @($ExportExe) (@('--', "--out=$(Join-Path $Captures 'export-smoke-rubbish')", '--play=10', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere) 60 "$BuildDir\smoke.log" @('--bare', '--quiet')
+        if ($code -ne 0) { Fail 'the exported program lets go of something too early (see "Handing things to the engine" in TECH.md)' $code }
+        Write-Host 'Played with rubbish cleared all the time, without an error.'
         # And once as it is really used: without any option, on the whole screen, walked about with, paused and left by its own keys.
         # The program ends well only if it heard every one of them, and it has to remember what the player learned.
         $kept = Join-Path $StageHome 'Roaming\secret-game\settings.json'
@@ -183,8 +192,8 @@ switch ($command) {
     'hands'  {
         # .\sg hands [--act="..."]
         # Plays the same script once with keys alone and once with a controller alone. Every act has to be in it, and the pictures have to be the same to the last bit.
-        # Whoever makes a new act work adds it to the script and to the list of what must have been done.
-        $act = Take-Option 'act' 'draw@0.8-2.2;move:0,1@2.4-3.4;jump@2.9-3.2;move:1,0@3.4-4.2;slip@3.7-3.8;pour@4.4-5.4;move:0,-1@5.5-6.2;jump@5.6-6.1;heavy@5.95-6.1;heavy@7.4-7.5;eye:1,0@7.9-8.3;eye:0,1@8.3-8.6;move:-1,0@8.6-9.2;slip@8.8-9.5'
+        # Whoever makes a new act work adds it to $EveryAct and to the list of what must have been done.
+        $act = Take-Option 'act' $EveryAct
         $must = 'Up', 'Jump', 'Heavy', 'Slip', 'Pour', 'Draw'
         Build-All
         $made = @{}
@@ -192,7 +201,7 @@ switch ($command) {
             $out = Join-Path $Captures "hands-$by"
             if (Test-Path $out) { Remove-Item $out -Recurse -Force }
             New-Item -ItemType Directory -Force $out | Out-Null
-            $code = Start-Staged @($Godot, '--path', $GameDir, '--fixed-fps', '60') @('--', "--out=$out", '--land=dam', '--do=pour:0,-28,3,30@0-3', '--at=0,-30,0.1,0', '--weight=0.3', "--act=$act", "--by=$by", '--size=960x540', '--columns=6', '--frames=30:18:33') 120 "$out\log.txt" @('--quiet')
+            $code = Start-Staged @($Godot, '--path', $GameDir, '--fixed-fps', '60') (@('--', "--out=$out") + $Everywhere + @("--act=$act", "--by=$by", '--size=960x540', '--columns=6', '--frames=30:18:33')) 120 "$out\log.txt" @('--quiet')
             if ($code -ne 0) { Fail "playing with $by" $code }
             $done = (Get-Content "$out\report.json" -Raw | ConvertFrom-Json).facts.done.Split(' ')
             foreach ($one in $must) { if ($done -notcontains $one) { Fail "with $by nobody did: $one" } }

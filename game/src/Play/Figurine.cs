@@ -44,9 +44,8 @@ public sealed partial class Figurine : MeshInstance3D
         arrays[(int)Mesh.ArrayType.Custom1] = solid.Shares;
         arrays[(int)Mesh.ArrayType.Index] = solid.Triangles;
         const long four = (long)Mesh.ArrayCustomFormat.RgbaFloat;
-        var mesh = new ArrayMesh { CustomAabb = new Aabb(-3f, -3f, -3f, 6f, 6f, 6f) };
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays, null, null, (Mesh.ArrayFormat)(four << (int)Mesh.ArrayFormat.FormatCustom0Shift | four << (int)Mesh.ArrayFormat.FormatCustom1Shift));
-        return mesh;
+        return new ArrayMesh { CustomAabb = new Aabb(-3f, -3f, -3f, 6f, 6f, 6f) }
+            .Take(arrays, (Mesh.ArrayFormat)(four << (int)Mesh.ArrayFormat.FormatCustom0Shift | four << (int)Mesh.ArrayFormat.FormatCustom1Shift));
     }
 
     private static readonly StringName Level = "level", Slosh = "slosh";

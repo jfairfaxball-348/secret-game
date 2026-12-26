@@ -27,6 +27,8 @@ public sealed class RunOptions
         "quality",
         // as on a machine that has never started the program
         "unseen",
+        // clears rubbish away all the time while it is played, so that whatever is let go of too early fails at once
+        "collect",
     };
 
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
