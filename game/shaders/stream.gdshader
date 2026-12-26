@@ -35,7 +35,7 @@ void vertex() {
 	float turn = UV.x * TAU, born = turned - age / 8.0;
 	float flutes = textureLod(matter, vec2(UV.x * 0.25, born * 3.0), 3.0).b * 0.5 + textureLod(matter, vec2(UV.x * 0.25 + 0.5, born * 3.0), 3.0).b * 0.5;
 	outwards = side * cos(turn) + front * sin(turn);
-	radius *= 0.72 + 0.56 * flutes;
+	radius *= (0.72 + 0.56 * flutes) * sqrt(smoothstep(0.0, 0.35, age));
 	// Where it lands it spreads into what is there.
 	vec4 here, along_x, along_z;
 	smooth_state(mesh_to_grid(clamp(centre.xz / extent + 0.5, 0.0, 1.0)), here, along_x, along_z);

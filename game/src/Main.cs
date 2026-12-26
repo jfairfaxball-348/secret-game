@@ -14,6 +14,10 @@ public sealed partial class Main : Node
         AddChild(scene);
         if (options.Has("prices")) AddChild(new PriceList(scene, options.Size("size", new Vector2I(1920, 1080)), options.Text("only", "")));
         else if (options.Has("out"))
-            AddChild(new CaptureDirector(options.Text("out", ""), options.Frames("frames", [60]), options.Whole("columns", 3), options.Size("size", new Vector2I(1920, 1080)), options.Number("play", 0f), options.Has("draw-all")));
+            AddChild(new CaptureDirector(options.Text("out", ""), options.Frames("frames", [60]), options.Whole("columns", 3), options.Size("size", new Vector2I(1920, 1080)), options.Number("play", 0f), options.Has("draw-all"))
+            {
+                Crop = options.Numbers("crop") is [var left, var top, var wide, var tall] ? new Rect2I((int)left, (int)top, (int)wide, (int)tall) : null,
+                Slit = options.Numbers("slit") is [var x0, var y0, var x1, var y1] ? [new Vector2I((int)x0, (int)y0), new Vector2I((int)x1, (int)y1)] : null,
+            });
     }
 }

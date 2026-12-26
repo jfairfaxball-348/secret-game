@@ -16,7 +16,7 @@ public sealed class RunOptions
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
     {
         // what to do: save pictures of these frames, play for so many seconds, or time each rendering feature
-        "out", "frames", "columns", "size", "draw-all", "play", "prices", "only",
+        "out", "frames", "columns", "size", "crop", "slit", "draw-all", "play", "prices", "only",
         // the land
         "land", "cells", "seed", "set", "load", "do",
         // the camera

@@ -24,6 +24,10 @@ Newest last. Format: number, session, decision, reason. Supersede old entries ra
 19. **S02. Drawing calls fluid in, and calls less the more has gathered.** Taking only what lies under the drawer was dull. Calling at full strength all the time heaped a lake 16 m high.
 20. **S02. The renderer draws a smooth surface through the cells, for ground and fluid alike,** and a shore is where the two cross. It removed the staircase from shores, ledges and ridges at almost no cost. Anything that stands on the ground has to use the same formula (`LandPicture.Smooth`).
 21. **S02. The tools refuse whatever they do not understand,** and a staged run ends as soon as a script fails. A lost argument had made an hour of pictures show something else than was asked for.
+22. **S03. The land works out its own shadow on the processor** (`Shade`), and the engine's sun shadow is only for things that stand on it. The same look for 0.5 ms in place of 2.8.
+23. **S03. No screen-space ambient occlusion.** It made the engine draw everything twice. A coarse map of the heights around a place does it (`Surroundings`).
+24. **S03. Fluid is lit by its own shader alone:** black ALBEDO, all light in EMISSION and `light()`. One shared file (`silver.gdshaderinc`) serves pools, falls, drops and pours, so that they are visibly one stuff.
+25. **S03. What falls past the rim is worked out from when and how it left,** not simulated. Ropes run out to a point and become drops.
 
 ## Tools installed
 

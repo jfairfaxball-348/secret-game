@@ -38,6 +38,18 @@ public sealed partial class CaptureDirector : Node
     private double _firstPicture;
     private bool _ready, _done;
 
+    /// <summary>Keeps only this part of every picture: left, top, width, height in pixels. A sheet then shows it at full size.</summary>
+    public Rect2I? Crop { get; init; }
+
+    /// <summary>
+    /// A way to see motion in one still picture. Every frame from the first to the last asked for gives one row of it: what
+    /// lies on this line, x and y of its two ends in pixels. Things that move along the line leave slanting streaks, the more so the faster
+    /// they are, and whatever pulses or jumps shows as a band across.
+    /// </summary>
+    public Vector2I[]? Slit { get; init; }
+    private readonly List<byte> _slit = [];
+    private int _slitWide;
+
     /// <summary>Extra facts a scene wants in its report.</summary>
     public Godot.Collections.Dictionary Notes { get; } = [];
 
@@ -75,7 +87,7 @@ public sealed partial class CaptureDirector : Node
     {
         if (!_ready || _done) return;
         _frame++;
-        RenderingServer.RenderLoopEnabled = _drawAll || _next >= _frames.Length || _frames[_next] - _frame <= Lead;
+        RenderingServer.RenderLoopEnabled = _drawAll || _next >= _frames.Length || _frames[_next] - _frame <= Lead || Slit != null && _next > 0;
     }
 
     private void Fit()
@@ -119,6 +131,7 @@ public sealed partial class CaptureDirector : Node
             if (Report.SinceLaunch() - _firstPicture > _play * 1000 && Keep("last")) Finish();
             return;
         }
+        if (Slit is [var from, var to] && _frame >= _frames[0]) AddRow(from, to);
         if (_next < _frames.Length && _frame >= _frames[_next] && !Keep($"frame_{_frames[_next++]:D5}")) return;
         if (_next >= _frames.Length) Finish();
     }
@@ -132,15 +145,38 @@ public sealed partial class CaptureDirector : Node
             return false;
         }
         image.Convert(Image.Format.Rgb8);
+        if (Crop is { } part) image = image.GetRegion(part);
         Check(image.SavePng(Path.Combine(_folder, name + ".png")));
         _taken.Add(image);
         return true;
+    }
+
+    private void AddRow(Vector2I from, Vector2I to)
+    {
+        Image image = GetViewport().GetTexture().GetImage();
+        image.Convert(Image.Format.Rgb8);
+        byte[] pixels = image.GetData();
+        int wide = image.GetWidth(), steps = Math.Max(Math.Abs(to.X - from.X), Math.Abs(to.Y - from.Y));
+        for (int i = 0; i <= steps; i++)
+        {
+            int x = from.X + (to.X - from.X) * i / steps, y = from.Y + (to.Y - from.Y) * i / steps;
+            _slit.AddRange(pixels.AsSpan((y * wide + x) * 3, 3));
+        }
+        _slitWide = steps + 1;
     }
 
     private void Finish()
     {
         _done = true;
         SaveSheet();
+        if (_slitWide > 0)
+        {
+            int rows = _slit.Count / (3 * _slitWide);
+            var slit = Image.CreateFromData(_slitWide, rows, false, Image.Format.Rgb8, _slit.ToArray());
+            // Three pixels to a frame, so that it can be read.
+            slit.Resize(_slitWide, rows * 3, Image.Interpolation.Nearest);
+            Check(slit.SavePng(Path.Combine(_folder, "slit.png")));
+        }
         SaveReport();
         GetTree().Quit();
     }
