@@ -45,8 +45,9 @@ $work = {
     }
     if ((Get-FileHash $file -Algorithm SHA512).Hash -ne $Item.Sha) { throw "Checksum mismatch: $name" }
 
-    # Unpack beside the destination, then move into place, so an interrupted run leaves nothing half-made.
-    $tmp = "$($Item.Dest).tmp"
+    # Unpack to one side, then move into place, so an interrupted run leaves nothing half-made. Not beside the
+    # destination: the templates belong inside the engine's folder, which does not exist yet.
+    $tmp = $Item.Temp
     if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
     New-Item -ItemType Directory -Force $tmp | Out-Null
     if ($Item.Kind -eq 'templates') {
@@ -62,6 +63,8 @@ $work = {
     }
     "$name verified and unpacked"
 }
+
+foreach ($i in $items) { $i.Temp = Join-Path $ToolsDir "$($i.Kind).tmp" }
 
 $needed = @($items | Where-Object { -not (Test-Path $_.Done) })
 if ($needed.Count -eq 0) { Write-Host 'Toolchain already in place.'; exit 0 }
@@ -82,7 +85,7 @@ foreach ($kind in 'sdk', 'engine', 'templates') {
     if (-not $i) { continue }
     if (Test-Path $i.Dest) { Remove-Item $i.Dest -Recurse -Force }
     New-Item -ItemType Directory -Force (Split-Path $i.Dest) | Out-Null
-    Move-Item "$($i.Dest).tmp" $i.Dest
+    Move-Item $i.Temp $i.Dest
     if (-not (Test-Path $i.Done)) { throw "Expected file missing: $($i.Done)" }
 }
 if (-not $KeepDownloads -and -not $From) { Remove-Item $downloads -Recurse -Force }
