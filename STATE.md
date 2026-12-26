@@ -4,9 +4,9 @@ This page is safe for the player to read. Keep it free of any hint about the gam
 
 | | |
 |---|---|
-| Next session | 01 |
-| Status | in progress |
-| Sessions completed | 0 of 30 |
+| Next session | 02 |
+| Status | ready |
+| Sessions completed | 1 of 30 |
 | Needs the player | nothing |
 | Ready to play | no |
 
