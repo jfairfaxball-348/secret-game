@@ -89,6 +89,23 @@ public sealed class LandPicture
         }
     }
 
+    /// <summary>
+    /// For a land cut into so many tiles a side, row by row: whether there was anything to draw in each at the last
+    /// <see cref="Write"/>. Most of a land is dry most of the time, and drawing nothing still costs.
+    /// </summary>
+    public void FindWetTiles(Span<bool> wet, int across)
+    {
+        FlowGrid g = _grid;
+        for (int t = 0; t < across * across; t++)
+        {
+            int column = t % across, row = t / across;
+            int left = Math.Max(0, column * g.Width / across - 2), right = Math.Min(g.Width, (column + 1) * g.Width / across + 2);
+            int top = Math.Max(0, row * g.Height / across - 2), bottom = Math.Min(g.Height, (row + 1) * g.Height / across + 2);
+            wet[t] = false;
+            for (int y = top; y < bottom && !wet[t]; y++) wet[t] = _sure.AsSpan(g.At(left, y), right - left).ContainsAnyExcept(0f);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector<float> Load(ref float origin, int i) => Vector.LoadUnsafe(ref origin, (nuint)i);
 

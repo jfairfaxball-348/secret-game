@@ -9,7 +9,7 @@ $problems = New-Object System.Collections.Generic.List[string]
 
 # Everything git would take, whether or not it is staged yet.
 $files = @(git ls-files --cached --others --exclude-standard | Where-Object { Test-Path $_ -PathType Leaf })
-$binary = '.png', '.ogg', '.wav', '.glb', '.blend', '.ico', '.res', '.ttf', '.otf'
+$binary = '.png', '.ogg', '.wav', '.glb', '.blend', '.ico', '.res', '.ttf', '.otf', '.land'
 
 # 1. Personal details. Reports where, never what.
 $private = @{}

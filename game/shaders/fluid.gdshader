@@ -6,7 +6,7 @@ varying vec4 here;
 
 void vertex() {
 	vec4 state, along_x, along_z;
-	smooth_state(mesh_to_grid(UV), state, along_x, along_z);
+	smooth_state(mesh_to_grid(snap_to_land(VERTEX)), state, along_x, along_z);
 	here = state;
 	// Where there is no fluid the surface is under the ground, so the shore is simply where the two surfaces cross.
 	VERTEX.y = here.r + here.g;

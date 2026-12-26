@@ -47,6 +47,14 @@ public sealed partial class FlowGrid
         Steps++;
     }
 
+    /// <summary>Works out what follows from the state, such as <see cref="Speed"/>, for a grid that was just filled from a file.</summary>
+    internal void Remeasure()
+    {
+        WakeRows();
+        SpreadAwake();
+        MeasureSpeed();
+    }
+
     // ---- what is awake ----------------------------------------------------------------------------------
 
     /// <summary>

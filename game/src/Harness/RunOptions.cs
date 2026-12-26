@@ -19,7 +19,8 @@ public sealed class RunOptions
         var options = new RunOptions();
         foreach (string raw in OS.GetCmdlineUserArgs())
         {
-            string text = raw.TrimStart('-');
+            if (!raw.StartsWith("--")) throw new ArgumentException($"Not an option: {raw}");
+            string text = raw[2..];
             int split = text.IndexOf('=');
             options._values[split < 0 ? text : text[..split]] = split < 0 ? "" : text[(split + 1)..];
         }

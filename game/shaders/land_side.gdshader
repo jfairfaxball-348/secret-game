@@ -8,7 +8,7 @@ varying vec2 grid_uv;
 varying vec3 world;
 
 void vertex() {
-	grid_uv = mesh_to_grid(UV);
+	grid_uv = mesh_to_grid(snap_to_land(VERTEX));
 	vec4 here, along_x, along_z;
 	smooth_state(grid_uv, here, along_x, along_z);
 	vec3 at = vec3(VERTEX.x, 0.0, VERTEX.z);

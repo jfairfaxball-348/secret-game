@@ -79,4 +79,27 @@ public class LandFileTests
         land.Grid.Depth[land.Grid.At(20, 20)] = 0.1f;
         Assert.Throws<InvalidDataException>(() => LandFile.Write(land));
     }
+
+    /// <summary>
+    /// Files written by every version so far must open for ever. This one was written in Session 02. The numbers describe what
+    /// was in it, not how it is tuned, so only a mistake in reading can change them. Never write the file anew: when the
+    /// format changes, add another beside it.
+    /// </summary>
+    [Fact]
+    public void Version_1_still_opens()
+    {
+        Land land = LandFile.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "data", "land-v1.land")));
+        FlowGrid g = land.Grid;
+        Assert.Equal((48, 48, 100f / 48, Rim.Spill, 1503L), (g.Width, g.Height, g.Settings.CellSize, g.Settings.Rim, g.Steps));
+        Assert.Equal((2, 1), (land.Springs.Count, land.Drains.Count));
+        Assert.Equal(new Spring(30f, -30f, 3f, land.PerStep(8)), land.Springs[1]);
+        Assert.Equal(new Drain(12f, 10f, 3f, land.PerStep(0.5)), land.Drains[0]);
+        Assert.Equal((2983553349L, 1911676L, 43685544L, 2484444L), (g.GroundUnits(), g.LooseUnits(), g.FluidUnits(), g.SiltUnits()));
+        Assert.Equal((46717853L, 1983523L, 9835632L, 338580L), (land.PouredUnits, land.DrawnUnits, land.SprungUnits, land.DrainedUnits));
+        Assert.Equal((10545838L, 939776L), (g.SpilledUnits, g.SpilledSiltUnits));
+        Assert.Equal(0x727AD85B9E893129UL, land.Fingerprint());
+        Assert.Equal(0, land.Unaccounted);
+        for (int i = 0; i < 100; i++) land.Step();
+        Assert.Equal(0, land.Unaccounted);
+    }
 }

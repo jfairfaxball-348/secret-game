@@ -35,7 +35,17 @@ void smooth_state(vec2 uv, out vec4 value, out vec4 along_x, out vec4 along_z) {
 	along_z *= cells / extent;
 }
 
-// The mesh spans the centres of the outermost cells, so that no vertex samples beyond the grid.
+// The land is drawn in tiles that share these numbers. Where a corner of a tile lies on the whole land, 0 to 1. Snapped to the
+// corners of the squares, and the corner put exactly there, so that neighbouring tiles agree to the last bit and no crack shows.
+uniform float squares = 510.0;
+
+vec2 snap_to_land(inout vec3 corner) {
+	vec2 uv = round((corner.xz / extent + 0.5) * squares) / squares;
+	corner.xz = (uv - 0.5) * extent;
+	return uv;
+}
+
+// The mesh spans the centres of the outermost cells, so that no corner samples beyond the grid.
 vec2 mesh_to_grid(vec2 uv) {
 	return (uv * (cells - 1.0) + 0.5) / cells;
 }

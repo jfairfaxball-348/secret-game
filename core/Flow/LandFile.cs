@@ -98,6 +98,7 @@ public static class LandFile
                 int i = g.At(x, y);
                 g.Hardness[i] = g.Layers.Hardness[g.Layers.BandAt(i, g.Ground[i] - g.Loose[i]) + stale[y * width + x]] * g.Layers.Tough[i];
             }
+        g.Remeasure();
         return land;
     }
 

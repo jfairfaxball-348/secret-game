@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Numerics;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Util;
 
@@ -298,5 +300,63 @@ public class FlowOracleTests
                 for (int x = 0; x < _n; x++)
                     Depth[x, y] += (mx[x, y] - mx[x + 1, y]) + (my[x, y] - my[x, y + 1]);
         }
+    }
+}
+
+/// <summary>
+/// The same land must come out of any processor, however many numbers it handles at once. So this runs everything, wear and
+/// picture included, a second time in a program of its own that is told to handle half as many.
+/// </summary>
+public class FlowWidthTests
+{
+    private const string FileVariable = "SECRET_GAME_WIDTH_FILE";
+
+    [Fact]
+    public void Results_do_not_depend_on_the_width_of_vectors()
+    {
+        if (Environment.GetEnvironmentVariable(FileVariable) is { Length: > 0 } asked)
+        {
+            File.WriteAllLines(asked, Results());
+            return;
+        }
+        string file = Path.Combine(Path.GetTempPath(), $"secret-game-{Guid.NewGuid():N}.txt");
+        try
+        {
+            var start = new ProcessStartInfo(Environment.ProcessPath!, ["-noLogo", "-method", $"*{nameof(FlowWidthTests)}*"]) { CreateNoWindow = true, RedirectStandardOutput = true };
+            start.Environment[FileVariable] = file;
+            start.Environment["DOTNET_EnableAVX2"] = "0";
+            using Process narrow = Process.Start(start)!;
+            string[] here = Results();
+            narrow.StandardOutput.ReadToEnd();
+            Assert.True(narrow.WaitForExit(60_000));
+            string[] there = File.ReadAllLines(file);
+            Assert.NotEqual(here[0], there[0]);
+            Assert.Equal(here[1..], there[1..]);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    private static string[] Results()
+    {
+        var lines = new List<string> { $"{Vector<float>.Count} at once" };
+        for (ulong seed = 1; seed <= 2; seed++)
+        {
+            Land land = TestLand.HillAndHollow(96, seed);
+            for (int i = 0; i < 1200; i++)
+            {
+                if (i % 60 < 30) land.Draw(20f, 20f, 8f, land.PerStep(8));
+                if (i % 200 < 40) land.Pour(-10f, 5f, 3f, land.PerStep(30));
+                land.Step();
+            }
+            var picture = new float[96 * 96 * 4];
+            new LandPicture(land.Grid).Write(picture);
+            ulong seen = 17;
+            foreach (float f in picture) seen = seen * 31 + BitConverter.SingleToUInt32Bits(f);
+            lines.Add($"{land.Fingerprint():X16} {seen:X16}");
+        }
+        return [.. lines];
     }
 }

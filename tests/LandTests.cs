@@ -331,4 +331,38 @@ public class LandPictureTests
             if (land.Grid.Depth[c] > 0.5f) Assert.InRange(depth[c], land.Grid.Depth[c] - 0.15f, land.Grid.Depth[c]);
         }
     }
+
+    /// <summary>The renderer leaves out tiles that are said to be dry, so nothing that shows may ever lie in one.</summary>
+    [Fact]
+    public void Nothing_shows_in_a_tile_that_is_said_to_be_dry()
+    {
+        // Seven does not divide the grid, so the tiles are not all the same size.
+        const int across = 7;
+        Land land = TestLand.HillAndHollow(96, 5);
+        FlowGrid g = land.Grid;
+        var picture = new LandPicture(g);
+        var all = new float[g.Width * g.Height * 4];
+        var wet = new bool[across * across];
+        picture.Write(all);
+        picture.FindWetTiles(wet, across);
+        Assert.DoesNotContain(true, wet);
+        for (int round = 0; round < 6; round++)
+        {
+            for (int i = 0; i < 100; i++) land.Step();
+            picture.Write(all);
+            picture.FindWetTiles(wet, across);
+            float[] depth = Drawn(g, 1);
+            int shows = 0;
+            for (float y = 0f; y <= g.Height - 1; y += 0.5f)
+                for (float x = 0f; x <= g.Width - 1; x += 0.5f)
+                {
+                    if (LandPicture.Smooth(g, depth, x, y) <= 0f) continue;
+                    shows++;
+                    int column = Math.Min(across - 1, (int)(x / (g.Width - 1) * across)), row = Math.Min(across - 1, (int)(y / (g.Height - 1) * across));
+                    Assert.True(wet[row * across + column], $"fluid shows at ({x}, {y}) after {(round + 1) * 100} steps");
+                }
+            Assert.True(shows > 100);
+            Assert.True(wet.Count(w => !w) > across, "too few tiles are left out for this to be worth doing");
+        }
+    }
 }

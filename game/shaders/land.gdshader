@@ -10,7 +10,7 @@ varying float level;
 
 void vertex() {
 	vec4 state, along_x, along_z;
-	grid_uv = mesh_to_grid(UV);
+	grid_uv = mesh_to_grid(snap_to_land(VERTEX));
 	smooth_state(grid_uv, state, along_x, along_z);
 	here = state;
 	VERTEX.y = here.r;

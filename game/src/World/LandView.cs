@@ -22,7 +22,10 @@ public sealed partial class LandView : Node3D
     private readonly ImageTexture[] _states = new ImageTexture[2];
     private readonly ImageTexture _slow;
     private readonly ShaderMaterial[] _materials;
-    private readonly PlaneMesh _mesh;
+    /// <summary>The land is drawn in this many tiles a side, so that whatever is out of sight, out of a shadow's reach or dry costs nothing.</summary>
+    private const int Tiles = 8;
+    private readonly MeshInstance3D[] _ground = new MeshInstance3D[Tiles * Tiles], _fluid = new MeshInstance3D[Tiles * Tiles];
+    private readonly bool[] _wet = new bool[Tiles * Tiles], _wasWet = new bool[Tiles * Tiles];
     private double _clock;
     private int _now;
 
@@ -44,19 +47,17 @@ public sealed partial class LandView : Node3D
         _slow = ImageTexture.CreateFromImage(_slowImage);
         ImageTexture layers = LayerTexture(_grid.Layers);
 
-        _mesh = new PlaneMesh
-        {
-            Size = new Vector2(land.Wide, land.Deep),
-            CustomAabb = new Aabb(-land.Wide / 2, -60, -land.Deep / 2, land.Wide, 160, land.Deep),
-        };
-        SetMeshSquares(2 * (_grid.Width - 1));
         ShaderMaterial ground = Material("res://shaders/land.gdshader"), sides = Material("res://shaders/land_side.gdshader"), fluid = Material("res://shaders/fluid.gdshader");
         _materials = [ground, sides, fluid];
         ground.SetShaderParameter("layers", layers);
         sides.SetShaderParameter("layers", layers);
-        AddChild(new MeshInstance3D { Mesh = _mesh, MaterialOverride = ground });
         AddChild(new MeshInstance3D { Mesh = SideMesh(), MaterialOverride = sides });
-        AddChild(new MeshInstance3D { Mesh = _mesh, MaterialOverride = fluid });
+        for (int t = 0; t < Tiles * Tiles; t++)
+        {
+            AddChild(_ground[t] = new MeshInstance3D { MaterialOverride = ground });
+            AddChild(_fluid[t] = new MeshInstance3D { MaterialOverride = fluid, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        }
+        SetMeshSquares(2 * (_grid.Width - 1));
         Bind();
     }
 
@@ -66,8 +67,21 @@ public sealed partial class LandView : Node3D
     /// </summary>
     public void SetMeshSquares(int squares)
     {
-        _mesh.SubdivideWidth = squares - 1;
-        _mesh.SubdivideDepth = squares - 1;
+        for (int t = 0; t < Tiles * Tiles; t++)
+        {
+            int left = t % Tiles * squares / Tiles, right = (t % Tiles + 1) * squares / Tiles, top = t / Tiles * squares / Tiles, bottom = (t / Tiles + 1) * squares / Tiles;
+            var from = new Vector2(left / (float)squares - 0.5f, top / (float)squares - 0.5f) * _land.Wide;
+            var to = new Vector2(right / (float)squares - 0.5f, bottom / (float)squares - 0.5f) * _land.Wide;
+            _ground[t].Mesh = _fluid[t].Mesh = new PlaneMesh
+            {
+                Size = to - from,
+                SubdivideWidth = right - left - 1,
+                SubdivideDepth = bottom - top - 1,
+                CenterOffset = new Vector3((from.X + to.X) * 0.5f, 0, (from.Y + to.Y) * 0.5f),
+                CustomAabb = new Aabb(from.X, -60, from.Y, to.X - from.X, 160, to.Y - from.Y),
+            };
+        }
+        foreach (ShaderMaterial material in _materials) material.SetShaderParameter("squares", (float)squares);
     }
 
     private ShaderMaterial Material(string path)
@@ -166,12 +180,16 @@ public sealed partial class LandView : Node3D
             material.SetShaderParameter("state_now", _states[_now]);
             material.SetShaderParameter("slow", _slow);
         }
+        // What is drawn lies between the last two states, so a tile shows fluid if either did.
+        for (int t = 0; t < Tiles * Tiles; t++) _fluid[t].Visible = _wet[t] || _wasWet[t];
     }
 
     private void Encode()
     {
         _picture.Write(MemoryMarshal.Cast<byte, float>(_bytes.AsSpan()));
         _image.SetData(_grid.Width, _grid.Height, false, Image.Format.Rgbaf, _bytes);
+        _wet.CopyTo(_wasWet, 0);
+        _picture.FindWetTiles(_wet, Tiles);
     }
 
     private void EncodeSlow()
