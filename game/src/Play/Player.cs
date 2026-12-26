@@ -14,13 +14,20 @@ namespace SecretGame.Game.Play;
 /// </summary>
 public sealed partial class Player : Node3D
 {
-    private readonly record struct Shown(Num3 At, float Facing, Num3 Eye, Num3 Target, float Fov);
+    private readonly record struct Shown(Num3 At, Num3 Eye, Num3 Target, float Fov, Num3 Drop, Num2 Slosh, Num3 From, Num3 Bob);
 
     private readonly LandView _view;
     private readonly Controls _controls;
     private readonly Exchange _exchange;
     private readonly Camera3D _camera;
-    private readonly MeshInstance3D _figure;
+    private readonly Figurine _figure;
+    private readonly Bearing _bearing = new();
+    private readonly Tether _tether;
+    private readonly Cord _cord = new();
+    private readonly Plumb _plumb = new();
+    private readonly Pose _drawn = new();
+    private Pose _poseBefore = new(), _poseNow = new();
+    private Num3[] _cordBefore = new Num3[Cord.Points], _cordNow = new Num3[Cord.Points];
     private readonly Func<Num2, Num2> _meant;
     private double _clock;
     private Shown _before, _now;
@@ -35,11 +42,8 @@ public sealed partial class Player : Node3D
         (_view, _controls, _exchange, _camera) = (view, controls, exchange, camera);
         Eye = new Onlooker(heavens.Towards.In());
         _meant = Eye.Meant;
-        AddChild(_figure = new MeshInstance3D
-        {
-            Mesh = new CapsuleMesh { Radius = 0.34f, Height = 1.8f },
-            MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.05f, 0.06f), Roughness = 0.7f },
-        });
+        AddChild(_figure = new Figurine(Build.Default, heavens, view));
+        AddChild(_tether = new Tether(heavens, view));
     }
 
     /// <summary>Puts it somewhere above the land, looking that way.</summary>
@@ -48,12 +52,24 @@ public sealed partial class Player : Node3D
         Body.Weight = _exchange.Weight;
         Body.Drop(new Num3(x, _view.Seen.GroundAt(x, z) + _view.Seen.DepthAt(x, z) + above, z), facing: yaw);
         Eye.Begin(Body, yaw);
-        _before = _now = Now();
+        _bearing.Begin(Body, _view.Seen);
+        _cord.Begin(Body, _bearing.Pose);
+        _plumb.Begin(Body, _bearing.Pose);
+        for (int i = 0; i < 2; i++) Remember();
         _clock = 0;
         Draw(1f);
     }
 
-    private Shown Now() => new(Body.At, Body.Facing, Eye.Eye, Eye.Target, Eye.Fov);
+    /// <summary>Keeps what is to be drawn, and what was before.</summary>
+    private void Remember()
+    {
+        (_poseBefore, _poseNow) = (_poseNow, _poseBefore);
+        (_cordBefore, _cordNow) = (_cordNow, _cordBefore);
+        _bearing.Pose.CopyTo(_poseNow);
+        _cord.CopyTo(_cordNow);
+        _before = _now;
+        _now = new Shown(Body.At, Eye.Eye, Eye.Target, Eye.Fov, _bearing.Drop, _bearing.Slosh, _plumb.From, _plumb.At);
+    }
 
     public override void _Process(double delta)
     {
@@ -66,11 +82,13 @@ public sealed partial class Player : Node3D
             Num2 nudge = _controls.Hands.Eye;
             for (int i = 0; i < due; i++, wish = wish.Again)
             {
-                _before = _now;
                 Body.Weight += (_exchange.Weight - Body.Weight) * 0.12f;
                 Body.Step(wish, _view.Seen);
+                _bearing.Step(Body, _view.Seen);
+                _cord.Step(Body, _bearing.Pose, _view.Seen);
+                _plumb.Step(Body, _bearing.Pose, _view.Seen);
                 Eye.Step(Body, _view.Seen, nudge);
-                _now = Now();
+                Remember();
             }
             Work(wish);
         }
@@ -104,9 +122,14 @@ public sealed partial class Player : Node3D
     private void Draw(float share)
     {
         Vector3 at = Num3.Lerp(_before.At, _now.At, share).Out();
-        _figure.Position = at + Vector3.Up * 0.9f;
+        _drawn.Between(_poseBefore, _poseNow, share);
+        Num2 slosh = Num2.Lerp(_before.Slosh, _now.Slosh, share);
+        _figure.Show(_drawn, at, Body.Weight, new Vector2(slosh.X, slosh.Y));
         var (eye, target, fov) = Filmed?.Invoke(at) ?? (Num3.Lerp(_before.Eye, _now.Eye, share).Out(), Num3.Lerp(_before.Target, _now.Target, share).Out(), Mathf.Lerp(_before.Fov, _now.Fov, share));
         _camera.Fov = fov;
         _camera.LookAtFromPosition(eye, target);
+        Span<Num3> cord = stackalloc Num3[Cord.Points];
+        for (int i = 0; i < cord.Length; i++) cord[i] = Num3.Lerp(_cordBefore[i], _cordNow[i], share);
+        _tether.Show(cord, Num3.Lerp(_before.Drop, _now.Drop, share), Num3.Lerp(_before.From, _now.From, share), Num3.Lerp(_before.Bob, _now.Bob, share), Body.Weight, at, eye);
     }
 }

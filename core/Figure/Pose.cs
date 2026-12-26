@@ -22,12 +22,12 @@ public sealed record Build
     public float Thigh { get; init; } = 0.45f;
     public float Shin { get; init; } = 0.45f;
     public float Foot { get; init; } = 0.18f;
-    public float Hips { get; init; } = 0.082f;
+    public float Hips { get; init; } = 0.066f;
     public float Belly { get; init; } = 0.15f;
     public float Chest { get; init; } = 0.34f;
-    public float Neck { get; init; } = 0.12f;
-    public float Head { get; init; } = 0.26f;
-    public float Shoulders { get; init; } = 0.165f;
+    public float Neck { get; init; } = 0.085f;
+    public float Head { get; init; } = 0.27f;
+    public float Shoulders { get; init; } = 0.178f;
     public float Arm { get; init; } = 0.30f;
     public float Forearm { get; init; } = 0.28f;
     public float Hand { get; init; } = 0.17f;
@@ -36,6 +36,8 @@ public sealed record Build
 
     /// <summary>How high the pelvis is when it stands with its legs almost straight.</summary>
     public float Leg => 0.985f * (Thigh + Shin) + 0.80f * Foot;
+    /// <summary>The same with straight legs and on the very tips of its feet. It cannot be higher without leaving the ground.</summary>
+    public float Tallest => Thigh + Shin + Foot + 0.03f;
 
     public static readonly Build Default = new();
 
@@ -61,7 +63,7 @@ public sealed record Build
         j[(int)Joint.Waist] = new(0f, hip + Belly, 0f);
         j[(int)Joint.Neck] = new(0f, hip + Belly + Chest, -0.01f);
         j[(int)Joint.Head] = j[(int)Joint.Neck] + new Vector3(0f, Neck, 0.012f);
-        j[(int)Joint.Crown] = j[(int)Joint.Head] + new Vector3(0f, Head, -0.03f);
+        j[(int)Joint.Crown] = j[(int)Joint.Head] + new Vector3(0f, Head, -0.035f);
         for (int side = 0; side < 2; side++)
         {
             float s = side == 0 ? 1f : -1f;

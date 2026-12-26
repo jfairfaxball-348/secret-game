@@ -1,0 +1,89 @@
+shader_type spatial;
+#include "state.gdshaderinc"
+#include "look.gdshaderinc"
+#include "shade.gdshaderinc"
+#include "sky.gdshaderinc"
+
+// Somebody of fired clay, as hollow as a jug. The weight they carry stands in them, up to a level. Below it the clay is dark with
+// damp and silver shows in every crack, above it is pale and lets a little light through. The damp has no sharp edge and the cracks
+// draw silver up beyond it, or else it would look like clothes. So it can be seen from afar how much they carry.
+uniform sampler2D joints : filter_nearest, repeat_disable; // a row for each bone: the three rows of what moves it from its place at rest to where it is
+uniform float level = 1.0;       // up to which height of the figure at rest it is full
+uniform float shoulders = 1.45;  // how high those are
+uniform vec2 slosh = vec2(0.0);  // how the level slopes, along x and z of the figure at rest
+
+varying vec3 rest;
+varying vec3 rest_facing;
+varying vec3 world;
+varying float sun_here;
+varying float arm;
+varying float full;
+
+void vertex() {
+	vec4 x = vec4(0.0), y = vec4(0.0), z = vec4(0.0);
+	arm = 0.0;
+	for (int k = 0; k < 4; k++) {
+		int row = int(CUSTOM0[k] + 0.5);
+		x += texelFetch(joints, ivec2(0, row), 0) * CUSTOM1[k];
+		y += texelFetch(joints, ivec2(1, row), 0) * CUSTOM1[k];
+		z += texelFetch(joints, ivec2(2, row), 0) * CUSTOM1[k];
+		if (row >= 4 && row <= 9) arm += CUSTOM1[k];
+	}
+	rest = VERTEX;
+	rest_facing = NORMAL;
+	vec4 from = vec4(VERTEX, 1.0);
+	VERTEX = vec3(dot(x, from), dot(y, from), dot(z, from));
+	NORMAL = normalize(vec3(dot(x.xyz, NORMAL), dot(y.xyz, NORMAL), dot(z.xyz, NORMAL)));
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+// The cracks, looked at from the side that faces most. r: how near one is, g: clouds, a: grain.
+vec4 clay_at(vec3 at, vec3 facing) {
+	vec3 share = pow(abs(facing), vec3(4.0));
+	share /= share.x + share.y + share.z;
+	return texture(matter, at.zy) * share.x + texture(matter, at.xz) * share.y + texture(matter, at.xy) * share.z;
+}
+
+void fragment() {
+	vec3 normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), view = normalize(CAMERA_POSITION_WORLD - world);
+	float facing = max(dot(normal, view), 0.0), blur = fwidth(rest.y) + 0.002;
+	vec4 plates = clay_at(rest * 0.85 + 0.21, rest_facing), fine = clay_at(rest * 1.9 + 0.4, rest_facing);
+	// From further away the fine ones would only make everything grey,
+	// and the broad ones have to grow, or nothing would be left of them.
+	float broad_crack = 1.0 - smoothstep(0.03, 0.20 + min(blur * 26.0, 0.34), plates.r), fine_crack = (1.0 - smoothstep(0.05, 0.40, fine.r)) * (1.0 - smoothstep(0.003, 0.008, blur));
+
+	// The level is never quite still. The arms fill last, from the shoulder on, or they would seem to wear gloves.
+	float ripple = sin(rest.x * 31.0 + moment * 5.1) * 0.004 + sin(rest.z * 47.0 - moment * 6.7) * 0.003;
+	float under = level + dot(slosh, rest.xz) + ripple - mix(rest.y, shoulders + (shoulders - rest.y) * 0.40, arm);
+	full = smoothstep(-0.13, 0.07, under + (fine.g - 0.5) * 0.24 + (plates.g - 0.5) * 0.16);
+
+	vec3 pale = mix(vec3(0.35, 0.365, 0.36), vec3(0.50, 0.515, 0.505), plates.g) * (0.86 + 0.24 * fine.a);
+	pale *= 1.0 - 0.6 * max(broad_crack, fine_crack * 0.45);
+	vec3 dark = mix(vec3(0.010, 0.013, 0.015), vec3(0.030, 0.035, 0.037), plates.g) * (0.7 + 0.5 * fine.a);
+	ALBEDO = mix(pale, dark, full);
+	ROUGHNESS = mix(0.75, 0.58, full);
+	SPECULAR = mix(0.2, 0.3, full);
+
+	// Silver in the cracks, brightest about the level, and light that comes through the clay there.
+	float climbs = smoothstep(-0.34, 0.0, under), near_level = exp(-abs(under) * 7.0);
+	float vein = (broad_crack + fine_crack * 0.5 * full) * climbs;
+	sun_here = sunlit(world);
+	// An edge of light from the haze behind, so that it stands out before dark rock.
+	vec3 rim = (sky_mist * 0.9 + sky_veil * 0.35) * pow(1.0 - facing, 3.0) * mix(0.7, 1.0, full);
+	EMISSION = glow_tint * (vein * (0.55 + 0.75 * near_level) + near_level * 0.05) + rim;
+	// Its own limbs keep some of the sky from it, most from below.
+	AO = 0.35 + 0.45 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
+}
+
+void light() {
+	vec3 lit = LIGHT_COLOR * ATTENUATION / PI;
+	if (LIGHT_IS_DIRECTIONAL) lit *= sun_here;
+	float towards = dot(NORMAL, LIGHT);
+	DIFFUSE_LIGHT += lit * clamp(towards, 0.0, 1.0);
+	// Empty clay is so thin that the sun comes through it. So its own shadow does not count here, and it is brightest when one looks into the light.
+	// It has to go a longer way through at the edges, which keeps the body round.
+	float through = (1.0 - full) * (0.20 + 0.34 * clamp(-dot(VIEW, LIGHT), 0.0, 1.0)) * clamp(0.55 - 0.45 * towards, 0.0, 1.0) * mix(0.25, 1.0, clamp(dot(NORMAL, VIEW), 0.0, 1.0));
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? sun_here : ATTENUATION) * through * vec3(0.84, 1.0, 1.16);
+	float a2 = ROUGHNESS * ROUGHNESS * ROUGHNESS * ROUGHNESS, n_h = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0), d = n_h * n_h * (a2 - 1.0) + 1.0;
+	SPECULAR_LIGHT += lit * mix(0.03, 0.045, full) * min(a2 / (4.0 * d * d), 12.0) * step(0.0, towards);
+}

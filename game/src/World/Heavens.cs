@@ -29,9 +29,15 @@ public sealed partial class Heavens : Node3D
             RotationDegrees = new Vector3(-33, 142, 0),
             ShadowEnabled = true,
             // Only for things that stand on the land. What the land casts on itself comes from Shade.
-            DirectionalShadowMaxDistance = 90f,
+            // The near half has to hold what is played, 20 to 30 m away, or its arms and legs come out as rows of dots.
+            DirectionalShadowMaxDistance = 80f,
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
-            LightAngularDistance = 0.5f,
+            DirectionalShadowSplit1 = 0.40f,
+            ShadowBias = 0.03f,
+            ShadowNormalBias = 0.9f,
+            // Softened by the same amount everywhere. Shadows that grow softer with distance come out as loose dots without a filter over time.
+            LightAngularDistance = 0f,
+            ShadowBlur = 1.6f,
         };
         Towards = Sun.Basis.Z.Normalized();
         float most = Mathf.Max(palette.Sun.X, Mathf.Max(palette.Sun.Y, palette.Sun.Z));

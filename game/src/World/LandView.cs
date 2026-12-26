@@ -78,10 +78,10 @@ public sealed partial class LandView : Node3D
     private readonly byte[] _slowBytes;
     private readonly byte[] _nearBytes;
     private readonly Image _slowImage, _nearImage;
-    private readonly ImageTexture _slow, _near;
-    private readonly ShaderMaterial[] _materials;
+    private readonly ImageTexture _slow, _near, _layers;
+    private ShaderMaterial[] _materials;
     private readonly ShaderMaterial _surface;
-    private readonly Rid[] _handles;
+    private Rid[] _handles;
     private readonly RimFalls _falls;
     private readonly SprayView _spray;
 
@@ -158,7 +158,7 @@ public sealed partial class LandView : Node3D
         foreach (Moving moving in _moving) moving.Begin();
         _slow = ImageTexture.CreateFromImage(_slowImage);
         _near = ImageTexture.CreateFromImage(_nearImage);
-        ImageTexture layers = LayerTexture(_grid.Layers);
+        _layers = LayerTexture(_grid.Layers);
 
         ShaderMaterial ground = Material("res://shaders/land.gdshader"), sides = Material("res://shaders/land_side.gdshader");
         _surface = Material("res://shaders/fluid.gdshader");
@@ -167,9 +167,7 @@ public sealed partial class LandView : Node3D
         foreach (ShaderMaterial material in _materials)
         {
             heavens.Dress(material);
-            material.SetShaderParameter("layers", layers);
-            material.SetShaderParameter("slow", _slow);
-            material.SetShaderParameter("near_by", _near);
+            Maps(material);
         }
         _handles = Array.ConvertAll(_materials, m => m.GetRid());
         AddChild(_sides = new MeshInstance3D { Mesh = SideMesh(), MaterialOverride = sides, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -291,9 +289,35 @@ public sealed partial class LandView : Node3D
     private ShaderMaterial Material(string path)
     {
         var material = new ShaderMaterial { Shader = Shaders.Load(path) };
+        Measures(material);
+        return material;
+    }
+
+    private void Measures(ShaderMaterial material)
+    {
         material.SetShaderParameter("cells", (float)_grid.Width);
         material.SetShaderParameter("extent", _land.Wide);
-        return material;
+    }
+
+    private void Maps(ShaderMaterial material)
+    {
+        material.SetShaderParameter("layers", _layers);
+        material.SetShaderParameter("slow", _slow);
+        material.SetShaderParameter("near_by", _near);
+    }
+
+    /// <summary>
+    /// Lets a material of somebody else look up the land and the fluid as they are drawn: whatever state.gdshaderinc and shade.gdshaderinc need, now
+    /// and after every step from here on.
+    /// </summary>
+    public void Dress(ShaderMaterial material)
+    {
+        Measures(material);
+        Maps(material);
+        _materials = [.. _materials, material];
+        _handles = [.. _handles, material.GetRid()];
+        material.SetShaderParameter("squares", (float)_squares);
+        Bind();
     }
 
     /// <summary>The rock itself: red is how hard each band is, green a tone of its own.</summary>

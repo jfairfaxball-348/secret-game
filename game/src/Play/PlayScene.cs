@@ -20,7 +20,8 @@ public sealed partial class PlayScene : Node3D
     private readonly float[][] _near;
     private Camera3D _camera = null!;
     private double _time;
-    private int _place = -1;
+    private int _place;
+    private bool _placed;
     /// <summary>The height from which the script pours. It stays the same while the ground below is cut away.</summary>
     private float? _pourFrom;
 
@@ -136,9 +137,9 @@ public sealed partial class PlayScene : Node3D
                 Vector3 at = new Vector3(n[0], View.Seen.GroundAt(n[0], n[1]) + 1.5f, n[1]);
                 _camera.LookAtFromPosition(at + Away(n[2], n[3], n[4]), at);
             }
-            else if (place != _place)
+            else if (place != _place || !_placed)
             {
-                _place = place;
+                (_place, _placed) = (place, true);
                 Player.Begin(n[0], n[1], 0.01f, Mathf.DegToRad(n[2] + 35f));
             }
         }

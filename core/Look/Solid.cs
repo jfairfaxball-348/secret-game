@@ -9,7 +9,7 @@ namespace SecretGame.Core.Look;
 /// </summary>
 public sealed class Solid
 {
-    private enum Kind { Cone, Ball }
+    private enum Kind { Cone, Ball, Ring }
 
     /// <param name="A">One end, or the middle.</param>
     /// <param name="B">The other end, or the three radii.</param>
@@ -17,6 +17,7 @@ public sealed class Solid
     private readonly record struct Part(Kind Kind, int Bone, Vector3 A, Vector3 B, float RadiusA, float RadiusB, float Soft, bool Carves, Matrix4x4 Turn, Vector3 Squeeze);
 
     private readonly List<Part> _parts = [];
+    private readonly List<(int A, int B, int Keeps)> _apart = [];
 
     /// <summary>A limb from one place to another.</summary>
     /// <param name="soft">Over how many metres it flows into what was there before.</param>
@@ -35,6 +36,22 @@ public sealed class Solid
         return this;
     }
 
+    /// <summary>An oval ring that stands upright and looks along z, before it is turned about x by so many radians.</summary>
+    /// <param name="wide">From its middle to the middle of the band, along x, and "tall" along y.</param>
+    /// <param name="thick">How thick the band is to every side, and "deep" so many times more along z.</param>
+    public Solid Ring(int bone, Vector3 centre, float wide, float tall, float thick, float deep, float soft, float lean = 0f)
+    {
+        _parts.Add(new Part(Kind.Ring, bone, centre, new Vector3(wide, tall, thick * deep), thick, deep, soft, false, Matrix4x4.CreateRotationX(-lean), Vector3.One));
+        return this;
+    }
+
+    /// <summary>Two bones that move past each other, as legs do. Nothing hangs between them: whatever lies there stays with a third.</summary>
+    public Solid Apart(int a, int b, int keeps)
+    {
+        _apart.Add((a, b, keeps));
+        return this;
+    }
+
     private static float Away(in Part p, Vector3 at)
     {
         if (p.Kind == Kind.Cone)
@@ -47,6 +64,14 @@ public sealed class Solid
             return away * MathF.Min(p.Squeeze.X, MathF.Min(p.Squeeze.Y, p.Squeeze.Z));
         }
         Vector3 own = Vector3.Transform(at - p.A, p.Turn);
+        if (p.Kind == Kind.Ring)
+        {
+            // From the nearest place on the oval, found well enough by its slope.
+            var flat = new Vector2(own.X, own.Y);
+            float share = (flat / new Vector2(p.B.X, p.B.Y)).Length(), steepness = (flat / new Vector2(p.B.X * p.B.X, p.B.Y * p.B.Y)).Length();
+            float off = steepness < 1e-6f ? -MathF.Min(p.B.X, p.B.Y) : share * (share - 1f) / steepness;
+            return new Vector2(off, own.Z / p.RadiusB).Length() - p.RadiusA;
+        }
         float near = (own / p.B).Length(), steep = (own / (p.B * p.B)).Length();
         return steep < 1e-6f ? -MathF.Min(p.B.X, MathF.Min(p.B.Y, p.B.Z)) : near * (near - 1f) / steep;
     }
@@ -75,7 +100,7 @@ public sealed class Solid
         return new Vector3(At(at + new Vector3(e, 0, 0)) - At(at - new Vector3(e, 0, 0)), At(at + new Vector3(0, e, 0)) - At(at - new Vector3(0, e, 0)), At(at + new Vector3(0, 0, e)) - At(at - new Vector3(0, 0, e))) / (2f * e);
     }
 
-    /// <summary>Corners, the way each of them faces, the four bones each follows and how much, and triangles.</summary>
+    /// <summary>Corners, the way each of them faces, the four bones each follows and how much, and triangles, whose corners go round clockwise when seen from outside.</summary>
     public sealed record Mesh(Vector3[] Corners, Vector3[] Facing, float[] Bones, float[] Shares, int[] Triangles);
 
     /// <param name="cell">The size of its details in metres.</param>
@@ -86,7 +111,7 @@ public sealed class Solid
         foreach (Part p in _parts)
         {
             if (p.Carves) continue;
-            float widest = p.Kind == Kind.Cone ? MathF.Max(p.RadiusA, p.RadiusB) * MathF.Max(p.Squeeze.X, MathF.Max(p.Squeeze.Y, p.Squeeze.Z)) : MathF.Max(p.B.X, MathF.Max(p.B.Y, p.B.Z));
+            float widest = p.Kind == Kind.Ring ? MathF.Max(p.B.X, p.B.Y) + p.B.Z : p.Kind == Kind.Cone ? MathF.Max(p.RadiusA, p.RadiusB) * MathF.Max(p.Squeeze.X, MathF.Max(p.Squeeze.Y, p.Squeeze.Z)) : MathF.Max(p.B.X, MathF.Max(p.B.Y, p.B.Z));
             Vector3 a = p.A * p.Squeeze, b = p.Kind == Kind.Cone ? p.B * p.Squeeze : p.A, r = new(widest + 2f * cell);
             low = Vector3.Min(low, Vector3.Min(a, b) - r);
             high = Vector3.Max(high, Vector3.Max(a, b) + r);
@@ -149,9 +174,9 @@ public sealed class Solid
         foreach (var (x, y, z) in cells)
         {
             // Every edge that is crossed joins the four cells around it.
-            if (y > 0 && z > 0 && Crossed(x, y, z, x + 1, y, z, out bool inside) && All(x, y, z, 0, 1, 1, out int a, out int b, out int c, out int d)) Face(a, b, c, d, !inside);
-            if (x > 0 && z > 0 && Crossed(x, y, z, x, y + 1, z, out inside) && All(x, y, z, 1, 0, 1, out a, out b, out c, out d)) Face(a, b, c, d, inside);
-            if (x > 0 && y > 0 && Crossed(x, y, z, x, y, z + 1, out inside) && All(x, y, z, 1, 1, 0, out a, out b, out c, out d)) Face(a, b, c, d, !inside);
+            if (y > 0 && z > 0 && Crossed(x, y, z, x + 1, y, z, out bool inside) && All(x, y, z, 0, 1, 1, out int a, out int b, out int c, out int d)) Face(a, b, c, d, inside);
+            if (x > 0 && z > 0 && Crossed(x, y, z, x, y + 1, z, out inside) && All(x, y, z, 1, 0, 1, out a, out b, out c, out d)) Face(a, b, c, d, !inside);
+            if (x > 0 && y > 0 && Crossed(x, y, z, x, y, z + 1, out inside) && All(x, y, z, 1, 1, 0, out a, out b, out c, out d)) Face(a, b, c, d, inside);
         }
         bool Crossed(int ax, int ay, int az, int qx, int qy, int qz, out bool inside)
         {
@@ -184,6 +209,17 @@ public sealed class Solid
                 float d = MathF.Max(Away(p, corners[i]), 0f);
                 nearest[p.Bone] = MathF.Min(nearest[p.Bone], d);
                 least = MathF.Min(least, d);
+            }
+            foreach (var (a, b, keeps) in _apart)
+            {
+                float between = nearest[a] - nearest[b], clear = Math.Clamp(MathF.Abs(between) / (1.5f * blend), 0f, 1f);
+                if (nearest[a] > 8f || nearest[b] > 8f) continue;
+                // Each lets go of what is as near to the other, and the third takes it.
+                ref float further = ref nearest[between > 0f ? a : b], nearer = ref nearest[between > 0f ? b : a];
+                if (nearest[keeps] < 4f * blend + least) nearest[keeps] = MathF.Min(nearest[keeps], nearest[keeps] * clear + least * (1f - clear));
+                else continue;
+                further = 9f;
+                nearer += (1f - clear) * blend;
             }
             float all = 0f;
             for (int k = 0; k < 4; k++)

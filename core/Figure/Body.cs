@@ -122,13 +122,13 @@ public sealed class Body
         Vector2 move = wish.Move;
         if (move.LengthSquared() > 1f) move = Vector2.Normalize(move);
         Wanted = move;
-        Later(ref _jumpAsked, wish.Pressed.HasFlag(Deeds.Jump));
-        Later(ref _slipAsked, wish.Pressed.HasFlag(Deeds.Slip));
-        Later(ref _heavyAsked, wish.Pressed.HasFlag(Deeds.Heavy));
-        if (wish.Pressed.HasFlag(Deeds.Strike)) Tidings |= Tidings.Struck;
-        _slipHeld = wish.Held.HasFlag(Deeds.Slip);
+        Later(ref _jumpAsked, (wish.Pressed & Deeds.Jump) != 0);
+        Later(ref _slipAsked, (wish.Pressed & Deeds.Slip) != 0);
+        Later(ref _heavyAsked, (wish.Pressed & Deeds.Heavy) != 0);
+        if ((wish.Pressed & Deeds.Strike) != 0) Tidings |= Tidings.Struck;
+        _slipHeld = (wish.Held & Deeds.Slip) != 0;
         _rest = MathF.Max(0f, _rest - Dt);
-        bool jumpHeld = wish.Held.HasFlag(Deeds.Jump);
+        bool jumpHeld = (wish.Held & Deeds.Jump) != 0;
         Hanging = false;
 
         switch (Stance)
@@ -241,7 +241,7 @@ public sealed class Body
     {
         float x = At.X + level.X * Dt, z = At.Z + level.Y * Dt;
         if (!ground.Has(x, z)) { Leave(new Vector3(x, At.Y, z), level); return; }
-        float height = Support(ground, x, z), flown = At.Y + _climb * Dt;
+        float height = Carries(ground, x, z), flown = At.Y + _climb * Dt;
         if (height >= flown)
         {
             At = new Vector3(x, height, z);
@@ -302,7 +302,7 @@ public sealed class Body
 
     private void StepAir(Vector2 move, bool jumpHeld, IGround ground)
     {
-        float above = ground.Has(At.X, At.Z) ? At.Y - Support(ground, At.X, At.Z) : 99f;
+        float above = ground.Has(At.X, At.Z) ? At.Y - Carries(ground, At.X, At.Z) : 99f;
         // Whoever only stumbles over an edge, or hops along because they are light, can still jump.
         if (!_leapt && above < _t.Hop) _grace = _t.Grace;
         _grace = MathF.Max(0f, _grace - Dt);
@@ -350,7 +350,7 @@ public sealed class Body
         Vector3 to = At + speed * Dt;
         Speed = speed;
         if (!ground.Has(to.X, to.Z)) { At = to; return; }
-        float height = Support(ground, to.X, to.Z);
+        float height = Carries(ground, to.X, to.Z);
         if (to.Y > height) { At = to; return; }
         if (!ground.Has(At.X, At.Z) && height - to.Y > 1.2f)
         {
@@ -399,7 +399,7 @@ public sealed class Body
         {
             // The lighter it is, the longer it hangs there.
             Fly(new Vector3(level.X, MathF.Max(MathF.Min(Speed.Y, 0f) * 0.8f, -_weight * 9f * t), level.Y), ground);
-            if (Stance != Stance.Slip) { if (Tidings.HasFlag(Tidings.Landed)) EndSlip(ground); return; }
+            if (Stance != Stance.Slip) { if ((Tidings & Tidings.Landed) != 0) EndSlip(ground); return; }
             if (Since >= all) { Become(Stance.Air); _rest = _t.SlipRest.At(_weight); _airSlip = true; }
             return;
         }
@@ -474,7 +474,7 @@ public sealed class Body
     // ---- what it feels ---------------------------------------------------------------------------------
 
     /// <summary>What carries it at a place: the ground, or the fluid if that is deeper than somebody of this weight sinks in.</summary>
-    private float Support(IGround ground, float x, float z)
+    public float Carries(IGround ground, float x, float z)
     {
         float floor = ground.GroundAt(x, z);
         return floor + MathF.Max(ground.DepthAt(x, z) - _t.Draft.At(_weight), 0f);
@@ -484,7 +484,7 @@ public sealed class Body
     private void Feel(IGround ground)
     {
         float reach = _t.Stride;
-        float Height(float x, float z) => ground.Has(x, z) ? Support(ground, x, z) : At.Y;
+        float Height(float x, float z) => ground.Has(x, z) ? Carries(ground, x, z) : At.Y;
         Slope = new Vector2(Height(At.X + reach, At.Z) - Height(At.X - reach, At.Z), Height(At.X, At.Z + reach) - Height(At.X, At.Z - reach)) / (2f * reach);
         if (!ground.Has(At.X, At.Z)) { (Afloat, Submerged) = (false, 0f); return; }
         float depth = ground.DepthAt(At.X, At.Z);
