@@ -305,12 +305,17 @@ public sealed class Drift
         }
     }
 
-    /// <summary>Writes how churned the fluid is and how hard it lands, for each cell, as two 16-bit numbers from 0 to 1.</summary>
-    public void WriteChurn(Span<uint> into)
+    /// <summary>
+    /// Writes for each cell how churned the fluid is, how hard it lands, and its velocity along x and y, as four 16-bit numbers.
+    /// The first two run from 0 to 1, the others from <see cref="Quickest"/> one way to as much the other.
+    /// </summary>
+    public void WriteChurn(Span<ulong> into)
     {
         FlowGrid g = _grid;
         var most = new Vector<float>(65535f);
         var perFall = new Vector<float>(65535f / HardestFall);
+        var perSpeed = new Vector<float>(32767f / Quickest);
+        var still = new Vector<float>(32767.5f);
         for (int y = 0; y < g.Height; y++)
         {
             int row = g.At(0, y);
@@ -318,10 +323,17 @@ public sealed class Drift
             {
                 var churn = Vector.ConvertToUInt32(new Vector<float>(Churn, row + x) * most);
                 var fall = Vector.ConvertToUInt32(Vector.Min(new Vector<float>(g.Falls, row + x) * perFall, most));
-                (churn | Vector.ShiftLeft(fall, 16)).CopyTo(into[(y * g.Width + x)..]);
+                var alongX = Vector.ConvertToUInt32(Vector.Min(Vector.Max(new Vector<float>(g.AlongX, row + x) * perSpeed + still, Vector<float>.Zero), most));
+                var alongY = Vector.ConvertToUInt32(Vector.Min(Vector.Max(new Vector<float>(g.AlongY, row + x) * perSpeed + still, Vector<float>.Zero), most));
+                Vector.Widen(churn | Vector.ShiftLeft(fall, 16), out Vector<ulong> a0, out Vector<ulong> a1);
+                Vector.Widen(alongX | Vector.ShiftLeft(alongY, 16), out Vector<ulong> b0, out Vector<ulong> b1);
+                (a0 | Vector.ShiftLeft(b0, 32)).CopyTo(into[(y * g.Width + x)..]);
+                (a1 | Vector.ShiftLeft(b1, 32)).CopyTo(into[(y * g.Width + x + Vector<ulong>.Count)..]);
             }
         }
     }
 
     private const float HardestFall = 20f;
+    /// <summary>The fastest fluid that can be told apart from faster fluid, in m/s.</summary>
+    public const float Quickest = 16f;
 }

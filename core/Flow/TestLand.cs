@@ -7,6 +7,15 @@ public static class TestLand
 {
     public const float Extent = 100f;
 
+    /// <summary>"hill", "hollow" or "dam".</summary>
+    public static Land Named(string name, int size, ulong seed, FlowSettings? settings = null) => name switch
+    {
+        "hill" => Hill(size, seed, settings),
+        "hollow" => HillAndHollow(size, seed, settings),
+        "dam" => Dam(size, seed, settings),
+        _ => throw new ArgumentException($"There is no test land called {name}."),
+    };
+
     /// <summary>A lone hill on rough ground, higher than its rim.</summary>
     public static Land Hill(int size, ulong seed, FlowSettings? settings = null)
     {
@@ -36,6 +45,44 @@ public static class TestLand
             return 15f + hill - hollow + rim + broad * (1f - 0.6f * Smooth(0.7f, 0.95f, edge)) + fine;
         });
         land.Springs.Add(new Spring(-17f, -18f, 2.2f, land.PerStep(5)));
+        return land;
+    }
+
+    /// <summary>
+    /// A full lake in a high valley, held back by a ridge of loose matter. Below it a gorge goes down to a wide hollow.
+    /// Loose matter stands at a slope of 0.65. A gentler ridge holds the lake for good. A steeper one, as if it had only just come
+    /// down, sinks under its own weight in the first seconds, and the lake goes over it in one broad sheet.
+    /// </summary>
+    public static Land Dam(int size, ulong seed, FlowSettings? settings = null, float slope = 1.8f)
+    {
+        uint noise = (uint)Rng.For(seed, "test-dam").State;
+        const float ridge = -0.10f, full = 23.2f;
+        // The valley winds a little, and widens above the ridge and at its lower end.
+        static float Aside(float u, float v) => u - 0.10f * MathF.Sin(v * 4.2f + 0.6f);
+        Land land = Build(size, seed, settings, (u, v) =>
+        {
+            float aside = MathF.Abs(Aside(u, v)), wide = 0.13f + 0.24f * Smooth(ridge - 0.10f, ridge - 0.42f, v) + 0.42f * Smooth(0.30f, 0.75f, v);
+            float floor = 16f - 11f * Smooth(ridge + 0.04f, 0.62f, v) + 2f * Smooth(0.75f, 0.98f, v);
+            float walls = 15f * Smooth(wide * 0.45f, wide * 0.45f + 0.34f, aside) + 12f * Smooth(-0.74f, -0.95f, v);
+            float broad = Noise.Fractal(u * 1.9f + 3f, v * 1.9f - 7f, noise, 3) * 3.5f * Smooth(0.05f, 0.45f, aside);
+            float fine = Noise.Fractal(u * 7f, v * 7f, noise ^ 0x5BD1E995u, 5) * 0.7f;
+            return floor + walls + broad + fine;
+        });
+        FlowGrid g = land.Grid;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f, away = (v - ridge) * Extent / 2, aside = Aside(u, v);
+                int i = g.At(x, y);
+                // Lowest near its middle, where it will give way.
+                float crest = 23.9f + 1.3f * MathF.Min(MathF.Abs(aside + 0.02f) / 0.16f, 1f) + 0.3f * Noise.Fractal(u * 7f, v * 7f, noise ^ 0x77u, 2);
+                float top = crest - slope * (MathF.Sqrt(away * away + 1f) - 1f);
+                float loose = MathF.Max(FlowGrid.Quantise(top - g.Ground[i]), 0f);
+                g.Loose[i] = loose;
+                g.Ground[i] += loose;
+                if (v < ridge && MathF.Abs(aside) < 0.75f) g.Depth[i] = MathF.Max(FlowGrid.Quantise(full - g.Ground[i]), 0f);
+            }
+        land.PouredUnits += g.FluidUnits();
         return land;
     }
 

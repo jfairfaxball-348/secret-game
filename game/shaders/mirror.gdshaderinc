@@ -33,3 +33,11 @@ vec3 mirrored(vec3 from, vec3 dir) {
 	}
 	return sky_at(dir);
 }
+
+// What a wild surface shows: only that there is land around it up to some height, and sky above. A sharp picture would cover it
+// with thin lines, like agate, and cost ten times as much. "around" is near_by. Include silver first for soft_sky().
+vec3 mirrored_roughly(vec3 from, vec3 dir, vec4 around, float sun) {
+	float horizon = clamp((max(around.b, around.a) - from.y) * 0.13, -0.1, 0.8);
+	vec3 rock = mix(bone, slate, 0.3) * (sun_tint * 0.22 * (0.3 + 0.7 * sun) + sky_mist);
+	return mix(rock, soft_sky(dir) * 1.3, smoothstep(horizon - 0.25, horizon + 0.25, dir.y));
+}

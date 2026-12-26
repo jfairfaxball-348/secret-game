@@ -4,28 +4,50 @@ uniform sampler2D shade_before : filter_linear, repeat_disable; // r: how high t
 uniform sampler2D shade_now : filter_linear, repeat_disable;
 uniform sampler2D near_by : filter_linear, repeat_disable; // coarse. r: light of the fluid near by, g: how high that fluid stands, b: height of the land near by, a: and further around
 
-// How much of the sun reaches a place on or above the land, 0 to 1.
-float sunlit(vec3 world) {
-	vec2 uv = mesh_to_grid(world.xz / extent + 0.5);
-	vec2 shadow = mix(textureLod(shade_before, uv, 0.0).rg, textureLod(shade_now, uv, 0.0).rg, blend);
-	float soft = 0.05 + 0.016 * shadow.g;
-	return 1.0 - smoothstep(-soft, soft, shadow.r - world.y);
+const float COARSE = 64.0; // values of near_by from one side to the other
+
+// The surfaces of the land look these maps up at the corners of their mesh, which lie closer together than the values do. That
+// saves nine looks for every pixel, and lets the coarse map be smoothed properly: its plain blend shows as a row of scallops on a bank.
+// "shadow": as in the texture. "around": near_by. "brighter": how the light of the fluid grows along x and z, per metre.
+void light_at_corner(vec2 grid_uv, out vec2 shadow, out vec4 around, out vec2 brighter) {
+	shadow = mix(textureLod(shade_before, grid_uv, 0.0).rg, textureLod(shade_now, grid_uv, 0.0).rg, blend);
+	vec2 p = grid_uv * COARSE - 0.5;
+	ivec2 middle = ivec2(floor(p + 0.5));
+	vec2 f = p - vec2(middle);
+	vec2 weight[3] = { 0.5 * (0.5 - f) * (0.5 - f), 0.75 - f * f, 0.5 * (0.5 + f) * (0.5 + f) };
+	vec2 change[3] = { f - 0.5, -2.0 * f, f + 0.5 };
+	around = vec4(0.0);
+	brighter = vec2(0.0);
+	for (int j = 0; j < 3; j++) {
+		for (int i = 0; i < 3; i++) {
+			vec4 here = texelFetch(near_by, clamp(middle + ivec2(i - 1, j - 1), ivec2(0), ivec2(int(COARSE) - 1)), 0);
+			around += here * weight[i].x * weight[j].y;
+			brighter += here.r * vec2(change[i].x * weight[j].y, weight[i].x * change[j].y);
+		}
+	}
+	brighter *= COARSE / extent;
 }
 
-// How much of the sky a place sees: less in a hollow, all of it on a ridge.
-float open_sky(vec3 world) {
-	vec2 around = textureLod(near_by, mesh_to_grid(world.xz / extent + 0.5), 0.0).ba;
-	return 1.0 / (1.0 + max(around.x - world.y, 0.0) * 0.45 + max(around.y - world.y, 0.0) * 0.12);
+// How much of the sun gets past the land to a place at this height, 0 to 1.
+float sun_over(vec2 shadow, float height) {
+	float soft = 0.05 + 0.016 * shadow.g;
+	return 1.0 - smoothstep(-soft, soft, shadow.r - height);
+}
+
+// The same for any place on or above the land, looked up there and then.
+float sunlit(vec3 world) {
+	vec2 uv = mesh_to_grid(world.xz / extent + 0.5);
+	return sun_over(mix(textureLod(shade_before, uv, 0.0).rg, textureLod(shade_now, uv, 0.0).rg, blend), world.y);
+}
+
+// How much of the sky a place at this height sees: less in a hollow, all of it on a ridge.
+float open_sky(vec4 around, float height) {
+	return 1.0 / (1.0 + max(around.b - height, 0.0) * 0.45 + max(around.a - height, 0.0) * 0.12);
 }
 
 // The light that fluid casts on what stands near it.
-vec3 light_of_fluid(vec3 world, vec3 normal) {
-	vec2 uv = mesh_to_grid(world.xz / extent + 0.5);
-	const float NEXT = 1.0 / 64.0;
-	vec2 here = textureLod(near_by, uv, 0.0).rg;
-	vec2 grows = vec2(textureLod(near_by, uv + vec2(NEXT, 0.0), 0.0).r - textureLod(near_by, uv - vec2(NEXT, 0.0), 0.0).r,
-		textureLod(near_by, uv + vec2(0.0, NEXT), 0.0).r - textureLod(near_by, uv - vec2(0.0, NEXT), 0.0).r);
-	float below = here.g - world.y;
-	vec3 towards = normalize(vec3(grows.x * 3.0, clamp(below * 0.15, -0.5, 0.4), grows.y * 3.0) + normal * 0.15);
-	return glow_tint * here.r * (0.35 + 0.65 * clamp(dot(normal, towards) * 0.7 + 0.3, 0.0, 1.0)) * exp(-max(-below - 0.5, 0.0) * 0.30);
+vec3 light_of_fluid(vec4 around, vec2 brighter, float height, vec3 normal) {
+	float below = around.g - height;
+	vec3 towards = normalize(vec3(brighter.x * 9.0, clamp(below * 0.15, -0.5, 0.4), brighter.y * 9.0) + normal * 0.15);
+	return glow_tint * around.r * (0.35 + 0.65 * clamp(dot(normal, towards) * 0.7 + 0.3, 0.0, 1.0)) * exp(-max(-below - 0.5, 0.0) * 0.30);
 }

@@ -59,6 +59,35 @@ public class DriftTests
         }
     }
 
+    [Fact]
+    public void What_the_picture_is_told_about_the_flow_is_what_the_flow_does()
+    {
+        Land land = TestLand.HillAndHollow(64, 3);
+        FlowGrid g = land.Grid;
+        var drift = new Drift(g);
+        for (int i = 0; i < 300; i++)
+        {
+            land.Pour(-17f, -18f, 3f, land.PerStep(40));
+            land.Step();
+            drift.Step();
+        }
+        var told = new ulong[g.Width * g.Height];
+        drift.WriteChurn(told);
+        float fastest = 0f;
+        for (int y = 0; y < g.Height; y++)
+            for (int x = 0; x < g.Width; x++)
+            {
+                int i = g.At(x, y);
+                ulong t = told[y * g.Width + x];
+                float Told(int what) => (ushort)(t >> (16 * what)) / 65535f;
+                Assert.Equal(drift.Churn[i], Told(0), 0.001f);
+                Assert.Equal(Math.Clamp(g.AlongX[i], -Drift.Quickest, Drift.Quickest), (Told(2) * 2f - 1f) * Drift.Quickest, 0.001f);
+                Assert.Equal(Math.Clamp(g.AlongY[i], -Drift.Quickest, Drift.Quickest), (Told(3) * 2f - 1f) * Drift.Quickest, 0.001f);
+                fastest = MathF.Max(fastest, MathF.Abs(g.AlongX[i]));
+            }
+        Assert.True(fastest > 2f);
+    }
+
     /// <summary>Everything made for the eye may watch the land, and never touch it.</summary>
     [Fact]
     public void Watching_changes_nothing_and_gives_only_sound_numbers()

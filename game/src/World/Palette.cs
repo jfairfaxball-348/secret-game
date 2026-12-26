@@ -31,9 +31,9 @@ public sealed record Palette(string Name)
         Veil = new(0.34f, 0.36f, 0.32f),
         Shapes = new(0.52f, 0.53f, 0.47f),
         Sun = new(2.45f, 2.26f, 1.90f),
-        Bone = new(0.45f, 0.43f, 0.375f),
-        Slate = new(0.062f, 0.092f, 0.098f),
-        Dust = new(0.50f, 0.485f, 0.43f),
+        Bone = new(0.335f, 0.32f, 0.28f),
+        Slate = new(0.048f, 0.070f, 0.075f),
+        Dust = new(0.365f, 0.355f, 0.315f),
         Glow = new(0.74f, 0.86f, 0.88f),
     };
 

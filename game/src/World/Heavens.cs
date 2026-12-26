@@ -48,7 +48,7 @@ public sealed partial class Heavens : Node3D
             BackgroundMode = Environment.BGMode.Sky,
             Sky = new Sky { SkyMaterial = sky, ProcessMode = Sky.ProcessModeEnum.Quality, RadianceSize = Sky.RadianceSizeEnum.Size128 },
             AmbientLightSource = Environment.AmbientSource.Sky,
-            AmbientLightEnergy = 1f,
+            AmbientLightEnergy = 1.3f,
             TonemapMode = Environment.ToneMapper.Agx,
             TonemapAgxContrast = 1.45f,
             TonemapAgxWhite = 9f,

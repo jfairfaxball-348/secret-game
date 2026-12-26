@@ -4,25 +4,35 @@ shader_type spatial;
 #include "shade.gdshaderinc"
 #include "rock.gdshaderinc"
 
-varying vec2 grid_uv;
+varying vec4 lying;      // loose matter on top, bend of the layers, damp
 varying vec4 here;
 varying vec3 world;
 varying vec3 level;
+varying vec2 shadow;    // these three as in light_at_corner()
+varying vec4 around;
+varying vec2 brighter;
 varying float sun_here; // from fragment() to light()
 
 void vertex() {
 	vec4 state, along_x, along_z;
-	grid_uv = mesh_to_grid(snap_to_land(VERTEX));
+	vec2 grid_uv = mesh_to_grid(snap_to_land(VERTEX));
+	// Smoothed, for a cell is damp or not, and its square outline would show.
+	lying = smooth_look(slow, grid_uv);
 	smooth_state(grid_uv, state, along_x, along_z);
 	here = state;
 	VERTEX.y = here.r;
 	NORMAL = normalize(vec3(-along_x.r, 1.0, -along_z.r));
 	level = NORMAL;
 	world = VERTEX;
+	vec2 shadow_here, brighter_here;
+	vec4 around_here;
+	light_at_corner(grid_uv, shadow_here, around_here, brighter_here);
+	shadow = shadow_here;
+	around = around_here;
+	brighter = brighter_here;
 }
 
 void fragment() {
-	vec4 lying = texture(slow, grid_uv);
 	vec3 normal = normalize(level);
 	float blur = fwidth(world.y);
 	float groove;
@@ -37,7 +47,7 @@ void fragment() {
 	float torn = mix(texture(matter, world.xz * 0.23).g, mix(texture(matter, face_z * 0.23).g, texture(matter, face_x * 0.23).g, to_x), steep);
 	float flat_enough = clamp((normal.y - 0.775 + (mottle - 0.5) * 0.18 + (torn - 0.5) * 0.14 + (grit - 0.5) * 0.05 + groove * 0.07) * 20.0 + 0.5, 0.0, 1.0);
 	vec3 powder = dust * mix(vec3(0.70, 0.80, 0.80), vec3(1.10, 1.07, 1.03), smoothstep(0.30, 0.70, broad)) * (0.86 + 0.26 * mottle) * (0.92 + 0.18 * grit);
-	vec3 silt = dust * vec3(1.10, 1.08, 1.05) * (0.90 + 0.20 * grit);
+	vec3 silt = dust * vec3(1.10, 1.08, 1.05) * (0.74 + 0.36 * mottle) * (0.80 + 0.40 * grit);
 	vec3 colour = mix(rock * (0.92 + 0.16 * grit), powder, flat_enough * 0.90);
 	float covered = smoothstep(0.02, 0.15, lying.r + (grit - 0.5) * 0.05);
 	colour = mix(colour, silt, covered);
@@ -49,15 +59,15 @@ void fragment() {
 	craze *= 1.0 - smoothstep(0.10, 0.34, 1.0 - normal.y);
 	colour *= 1.0 - 0.42 * craze * (1.0 - 0.7 * covered);
 
-	float damp = lying.b;
-	float wet = max(smoothstep(-0.035, 0.0, here.g), damp * 0.75);
-	float shade = 1.0 - 0.45 * smoothstep(-0.30, 0.0, here.g);
-	ALBEDO = colour * mix(1.0, 0.40, wet) * shade;
+	float damp = smoothstep(0.0, 1.0, lying.b + (torn - 0.5) * 0.5 * lying.b);
+	// Far from any fluid the depth stands at -0.03, so nothing but the very shore may be judged by it.
+	float wet = max(smoothstep(-0.026, 0.0, here.g), damp * 0.75);
+	ALBEDO = colour * mix(1.0, 0.40, wet);
 	ROUGHNESS = mix(0.95, 0.32, wet);
 	SPECULAR = mix(0.22, 0.6, wet);
-	sun_here = sunlit(world);
-	AO = open_sky(world);
-	EMISSION = colour * light_of_fluid(world, normal) * shade + glow_tint * craze * smoothstep(0.05, 0.9, damp) * 0.9;
+	sun_here = sun_over(shadow, world.y);
+	AO = open_sky(around, world.y);
+	EMISSION = colour * light_of_fluid(around, brighter, world.y, normal) + glow_tint * craze * smoothstep(0.05, 0.9, damp) * 0.9;
 	vec3 bumped = normalize(normal + vec3(0.0, groove * 0.35 * (1.0 - flat_enough), 0.0));
 	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
 }

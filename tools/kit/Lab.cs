@@ -36,7 +36,7 @@ internal static class Lab
             var (size, seed, way) = runs[r];
             FlowSettings settings = new FlowSettings().Changed(Text("set", "")).Changed(way);
             string stored = Text("load", "");
-            Land land = stored.Length > 0 ? LandFile.Read(File.ReadAllBytes(stored), settings) : Text("land", "hollow") == "hill" ? TestLand.Hill(size, seed, settings) : TestLand.HillAndHollow(size, seed, settings);
+            Land land = stored.Length > 0 ? LandFile.Read(File.ReadAllBytes(stored), settings) : TestLand.Named(Text("land", "hollow"), size, seed, settings);
             LandScript script = LandScript.Parse(Text("do", ""));
             if (o.ContainsKey("dry")) land.Springs.Clear();
             long already = land.Grid.Steps;

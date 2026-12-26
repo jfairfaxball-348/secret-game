@@ -26,7 +26,7 @@ public sealed partial class TestScene : Node3D
     public Environment Environment => Heavens.Environment;
 
     /// <summary>
-    /// Options: --land=hill|hollow, --cells=256, --seed=1, --do="pour:x,y,radius,rate@from-to; ..." (see <see cref="LandScript"/>),
+    /// Options: --land=hill|hollow|dam, --cells=256, --seed=1, --do="pour:x,y,radius,rate@from-to; ..." (see <see cref="LandScript"/>),
     /// --set="Name=value;..." for any <see cref="FlowSettings"/>, --load=file to start from a saved land instead, --turn=speed of the circling camera,
     /// --view=eye x,y,z,target x,y,z for a fixed one, --fov=how wide it sees in degrees, --near=x,z,turn,distance,rise/... for the distance the game is played
     /// at: it looks at that place on the ground, where a figure of a person's height stands. Several places take turns of half a second,
@@ -44,11 +44,11 @@ public sealed partial class TestScene : Node3D
     {
         int cells = _options.Whole("cells", 256);
         FlowSettings settings = new FlowSettings().Changed(_options.Text("set", ""));
-        bool hill = _options.Text("land", "hollow") == "hill";
+        string name = _options.Text("land", "hollow");
         string saved = _options.Text("load", "");
         Land = saved.Length > 0 ? LandFile.Read(System.IO.File.ReadAllBytes(saved), settings)
-            : hill ? TestLand.Hill(cells, _options.Seed, settings) : TestLand.HillAndHollow(cells, _options.Seed, settings);
-        var script = LandScript.Parse(_options.Text("do", hill && saved.Length == 0 ? "pour:-3,1,3.5,10@0-22" : ""));
+            : TestLand.Named(name, cells, _options.Seed, settings);
+        var script = LandScript.Parse(_options.Text("do", saved.Length > 0 ? "" : name switch { "hill" => "pour:-3,1,3.5,10@0-22", "dam" => "pour:0,-28,3,30@0-30", _ => "" }));
         AddChild(Heavens = new Heavens(Palette.Half));
         AddChild(View = new LandView(Land, Heavens)
         {

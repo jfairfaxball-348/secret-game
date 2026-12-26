@@ -5,8 +5,8 @@ render_mode cull_back;
 #include "shade.gdshaderinc"
 #include "sky.gdshaderinc"
 #include "rock.gdshaderinc"
-#include "mirror.gdshaderinc"
 #include "silver.gdshaderinc"
+#include "mirror.gdshaderinc"
 
 // Where the fluid now at a place was a while ago (see Drift.cs): two layers of two numbers in each texture.
 uniform sampler2D quick_before : filter_linear, repeat_disable;
@@ -18,11 +18,15 @@ uniform sampler2D churn_now : filter_linear, repeat_disable;
 uniform vec4 shares;   // how much each layer shows
 uniform vec4 turns;    // which part of the pattern each layer shows
 const float FARTHEST = 64.0;
+const float QUICKEST = 16.0;
 
 varying vec4 here;
 varying vec4 quick;
 varying vec4 sluggish;
 varying vec2 stir;       // churn, and how hard it lands here
+varying vec2 stream;     // its velocity, in metres a second
+varying vec2 shadow;     // as in light_at_corner()
+varying vec4 around;     // near_by
 varying vec2 to_deep;    // how the depth grows, per metre
 varying vec3 world;
 varying vec3 level;
@@ -41,16 +45,19 @@ void vertex() {
 	VERTEX.y = here.r + here.g;
 	quick = back_from(smooth_map(quick_before, quick_now, uv));
 	sluggish = back_from(mix(textureLod(slow_before, uv, 0.0), textureLod(slow_now, uv, 0.0), blend));
-	stir = mix(textureLod(churn_before, uv, 0.0).rg, textureLod(churn_now, uv, 0.0).rg, blend);
+	vec4 stirred = mix(textureLod(churn_before, uv, 0.0), textureLod(churn_now, uv, 0.0), blend);
+	stir = stirred.rg;
+	stream = (stirred.ba * 65535.0 - 32767.5) * (QUICKEST / 32767.0);
+	shadow = mix(textureLod(shade_before, uv, 0.0).rg, textureLod(shade_now, uv, 0.0).rg, blend);
+	around = textureLod(near_by, uv, 0.0);
 	NORMAL = normalize(vec3(-along_x.r - along_x.g, 1.0, -along_z.r - along_z.g));
 	level = NORMAL;
 	world = VERTEX;
 }
 
-// One layer of the pattern: the fold and its slopes, all around zero, and froth.
-vec4 layer(vec2 at, float size, float turn, float soften) {
-	vec4 s = texture(silk, at / size + fract(turn * vec2(0.618, 0.414)), soften);
-	return vec4(s.r - 0.45, s.gb - 0.5, s.a);
+// One layer of the pattern: the fold and its slopes, all around zero. "wide" and "tall" say how large a pixel is on the ground.
+vec3 layer(vec2 at, float size, float turn, vec2 wide, vec2 tall) {
+	return textureGrad(silk, at / size + fract(turn * vec2(0.618, 0.414)), wide / size, tall / size).rgb - vec3(0.45, 0.5, 0.5);
 }
 
 void fragment() {
@@ -61,9 +68,28 @@ void fragment() {
 	float murk = clamp(here.b / max(here.g, 0.05) * 6.0, 0.0, 1.0);
 
 	// The pattern, carried along.
-	vec4 swift = shares.x * layer(world.xz + quick.xy, 14.0, turns.x, 0.5) + shares.y * layer(world.xz + quick.zw, 14.0, turns.y, 0.5);
-	vec4 calm = shares.z * layer(world.xz + sluggish.xy, 46.0, turns.z, 1.5) + shares.w * layer(world.xz + sluggish.zw, 46.0, turns.w, 1.5);
-	vec4 pattern = mix(calm, swift, fast);
+	vec2 wide = dFdx(world.xz), tall = dFdy(world.xz);
+	vec3 pattern = vec3(0.0);
+	float strands = 0.0;
+	if (fast < 1.0) {
+		pattern = (1.0 - fast) * (shares.z * layer(world.xz + sluggish.xy, 46.0, turns.z, wide * 2.8, tall * 2.8) + shares.w * layer(world.xz + sluggish.zw, 46.0, turns.w, wide * 2.8, tall * 2.8));
+	}
+	if (fast > 0.0) {
+		// Fast fluid is drawn out into strands: several looks along its way, as far apart in all as it goes in a third of a second.
+		// Each look covers the way to the next, or every fold would be seen four times over.
+		vec3 swift = vec3(0.0);
+		vec2 apart = stream * 0.08;
+		float pixel = 1.4 * max(length(wide), 0.6 * length(tall)), gone = length(apart);
+		vec2 on = gone > 1e-3 ? apart / gone : vec2(1.0, 0.0), aside = vec2(-on.y, on.x) * max(pixel, gone * 0.25);
+		on *= max(pixel, gone);
+		for (int i = 0; i < 4; i++) {
+			vec2 at = world.xz + apart * (float(i) - 1.5);
+			swift += shares.x * layer(at + quick.xy, 18.0, turns.x, on, aside) + shares.y * layer(at + quick.zw, 18.0, turns.y, on, aside);
+		}
+		swift *= 0.25 * mix(1.0, 1.6, smoothstep(1.0, 5.0, here.a));
+		strands = swift.r;
+		pattern += fast * swift;
+	}
 	// Whole currents of it are dark, many metres wide.
 	float dim = shares.z * texture(matter, (world.xz + sluggish.xy) / 95.0 + turns.z * 0.37).g + shares.w * texture(matter, (world.xz + sluggish.zw) / 95.0 + turns.w * 0.37).g;
 	dim = smoothstep(0.50, 0.74, dim / max(shares.z + shares.w, 0.01)) * thick;
@@ -71,8 +97,8 @@ void fragment() {
 	// Froth is small, so it is looked up closer. It gathers in rafts, and thins to threads before it goes.
 	float froth = smoothstep(0.05, 0.8, stir.x);
 	if (froth > 0.01) {
-		float bubbles = shares.x * texture(silk, (world.xz + quick.xy) / 5.0 + turns.x).a + shares.y * texture(silk, (world.xz + quick.zw) / 5.0 + turns.y).a;
-		froth = smoothstep(0.62, 1.05, froth * 0.75 + bubbles * 0.42 + swift.r * 0.55);
+		float bubbles = shares.x * texture(silk, (world.xz + quick.xy) / 3.2 + turns.x).a + shares.y * texture(silk, (world.xz + quick.zw) / 3.2 + turns.y).a;
+		froth = smoothstep(0.55, 1.05, froth * 0.80 + bubbles * 0.26 + strands * 0.75);
 	}
 
 	// A heavy fluid that does not wet the ground ends in a round edge.
@@ -82,20 +108,23 @@ void fragment() {
 	vec3 normal = normalize(level);
 	normal = normalize(normal + vec3(outward.x, 0.0, outward.y) * edge * edge * 1.3);
 	vec3 slopes = vec3(pattern.g, 0.0, pattern.b);
-	vec3 flake = normalize(normal + slopes * 1.7);
-	normal = normalize(normal + slopes * mix(0.06, 0.40, fast) * (1.0 - edge));
+	vec3 flake = normalize(normal + slopes * mix(1.7, 1.3, fast));
+	normal = normalize(normal + slopes * mix(0.06, 0.26, fast) * (1.0 - edge));
 
 	vec3 flakes = mix(FLAKES_DARK, FLAKES_BRIGHT, folds);
 	flakes = mix(flakes, vec3(0.42, 0.42, 0.37), murk * 0.5);
 	flakes = mix(flakes, vec3(0.97), froth);
-	vec3 mirror = mirrored(world + vec3(0.0, 0.02, 0.0), reflect(-view, normal));
+	sun_here = sun_over(shadow, world.y);
+	vec3 onwards = reflect(-view, normal), mirror = vec3(0.0);
+	float wild = max(fast, froth);
+	if (wild > 0.0) mirror = wild * mirrored_roughly(world, onwards, around, sun_here);
+	if (wild < 1.0) mirror += (1.0 - wild) * mirrored(world + vec3(0.0, 0.02, 0.0), onwards);
 
 	ALBEDO = vec3(0.0);
 	SPECULAR = 0.0;
 	ROUGHNESS = 1.0;
 	body = vec4(flakes, 1.0 - max(froth, murk * 0.6));
 	lie = normalize((VIEW_MATRIX * vec4(flake, 0.0)).xyz);
-	sun_here = sunlit(world);
-	EMISSION = mix(0.55, 1.0, open_sky(world)) * silver_emission(flakes, max(folds * (1.0 - murk * 0.6), froth), normal, flake, view, mirror, thick, froth);
+	EMISSION = mix(0.55, 1.0, open_sky(around, world.y)) * silver_emission(flakes, max(folds * (1.0 - murk * 0.6), froth), normal, flake, view, mirror, thick, froth);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
 }

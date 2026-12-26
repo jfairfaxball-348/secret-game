@@ -42,10 +42,10 @@ vec3 rock_at(vec3 world, vec3 facing, float bend, float blur, out float groove) 
 	float leaves = mix(texture(matter, vec2(up_leaf, world.x * 0.010)).b, texture(matter, vec2(up_leaf, world.z * 0.010 + 0.37)).b, to_x);
 	// Hard rock splits into upright pieces.
 	float upright = mix(texture(matter, vec2(world.x * 0.052, height * 0.017)).r, texture(matter, vec2(world.z * 0.052 + 0.5, height * 0.017)).r, to_x);
-	float split = mix(1.0, mix(texture(matter, world.xz * 0.07 + 0.21).r, upright, steep), hard);
-	groove = mix((leaves - 0.5) * 0.9, (split - 1.0) * 1.2 + (leaves - 0.5) * 0.25, hard);
+	float split = mix(1.0, smoothstep(0.0, 0.55, mix(texture(matter, world.xz * 0.07 + 0.21).r, upright, steep)), hard);
+	groove = mix((leaves - 0.5) * 0.9, (split - 1.0) * 0.8 + (leaves - 0.5) * 0.25, hard);
 	colour *= 0.74 + 0.52 * leaves * (1.0 - 0.4 * hard);
-	colour *= mix(1.0, 0.45 + 0.55 * split, hard);
+	colour *= mix(1.0, 0.60 + 0.40 * split, hard);
 	return colour;
 }
 

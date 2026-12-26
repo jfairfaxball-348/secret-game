@@ -27,9 +27,11 @@ vec3 soft_sky(vec3 d) {
 vec3 silver_emission(vec3 flakes, float folds, vec3 normal, vec3 flake, vec3 view, vec3 mirror, float thick, float froth) {
 	float facing = max(dot(normal, view), 0.0);
 	float shine = schlick(0.26, facing) * (1.0 - 0.8 * froth);
-	vec3 satin = soft_sky(reflect(-view, flake)) * 1.5;
+	// Silver, not steel: only some of the colour of the sky gets into it.
+	vec3 satin = soft_sky(reflect(-view, flake)) * 1.6;
+	satin = mix(vec3(dot(satin, vec3(0.25, 0.60, 0.15))), satin, 0.45);
 	vec3 round_about = mix(sky_mist * 0.6, sky_mist + sky_veil * 0.4, normal.y * 0.5 + 0.5);
-	vec3 own = glow_tint * folds * folds * folds * mix(0.10, 0.34, thick);
+	vec3 own = glow_tint * folds * folds * mix(0.10, 0.42, thick);
 	return flakes * (satin * (1.0 - froth) + round_about * mix(0.35, 1.0, froth)) * (1.0 - 0.6 * shine) + own + mirror * shine;
 }
 

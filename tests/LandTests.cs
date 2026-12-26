@@ -392,3 +392,49 @@ public class LandPictureTests
         }
     }
 }
+
+public class DamTests
+{
+    /// <summary>The level of the lake above the ridge, in metres.</summary>
+    private static float Lake(Land land)
+    {
+        int i = Grounds.CellAt(land, 0f, -28f);
+        return land.Grid.Ground[i] + land.Grid.Depth[i];
+    }
+
+    /// <summary>All the fluid that has come through and stands below the ridge or went over the far rim, in cubic metres.</summary>
+    private static double Below(Land land)
+    {
+        FlowGrid g = land.Grid;
+        double sum = 0;
+        for (int y = (int)land.CellY(8f); y < g.Height; y++)
+            for (int x = 0; x < g.Width; x++) sum += g.Depth[g.At(x, y)];
+        return sum * g.Settings.CellSize * g.Settings.CellSize + g.SpilledUnits / (double)g.UnitsOf(1);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_gentle_dam_holds_and_a_steep_one_sinks_and_lets_the_lake_go(ulong seed)
+    {
+        Land gentle = TestLand.Dam(256, seed, slope: 0.56f), steep = TestLand.Dam(256, seed);
+        float full = Lake(gentle);
+        double most = 0, before = 0;
+        for (int i = 0; i < 1800; i++)
+        {
+            gentle.Step();
+            if (i < 900) steep.Pour(0f, -28f, 3f, steep.PerStep(30));
+            steep.Step();
+            if (i % 30 != 29) continue;
+            double now = Below(steep);
+            most = Math.Max(most, now - before);
+            before = now;
+        }
+        // It may rise a little, as matter slides into it from the banks.
+        Assert.True(Lake(gentle) > full - 0.02f && Lake(gentle) < full + 0.2f && Below(gentle) < 1.0, $"left alone, the lake went from {full:F2} m to {Lake(gentle):F2} m, and {Below(gentle):F0} m\u00b3 came through");
+        Assert.True(Lake(steep) < full - 1f, $"the lake still stands at {Lake(steep):F2} m of {full:F2} m");
+        // Far more comes through in the worst second than was ever poured in one.
+        Assert.True(most > 60.0, $"at worst {most:F0} m\u00b3 came through in a second");
+        Assert.Equal(0, steep.Unaccounted);
+    }
+}

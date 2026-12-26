@@ -98,7 +98,7 @@ public sealed partial class LandView : Node3D
         _shadow = new Moving(_grid, Image.Format.Rgf, 8, "shade_before", "shade_now");
         _quick = new Moving(_grid, Image.Format.Rgba16, 8, "quick_before", "quick_now");
         _sluggish = new Moving(_grid, Image.Format.Rgba16, 8, "slow_before", "slow_now");
-        _churn = new Moving(_grid, Image.Format.Rg16, 4, "churn_before", "churn_now");
+        _churn = new Moving(_grid, Image.Format.Rgba16, 8, "churn_before", "churn_now");
         _moving = [_state, _shadow, _quick, _sluggish, _churn];
         _slowBytes = new byte[_grid.Width * _grid.Height * 16];
         _slowImage = Image.CreateEmpty(_grid.Width, _grid.Height, false, Image.Format.Rgbaf);
@@ -280,7 +280,7 @@ public sealed partial class LandView : Node3D
         _shade.Write(_shadow.As<float>());
         _drift.Write(_quick.As<ulong>(), 0);
         _drift.Write(_sluggish.As<ulong>(), 1);
-        _drift.WriteChurn(_churn.As<uint>());
+        _drift.WriteChurn(_churn.As<ulong>());
         _wet.CopyTo(_wasWet, 0);
         _picture.FindWetTiles(_wet, Tiles);
     }
