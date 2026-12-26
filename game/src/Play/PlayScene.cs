@@ -1,0 +1,151 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using Godot;
+using SecretGame.Core.Flow;
+using SecretGame.Core.Hands;
+using SecretGame.Game.Harness;
+using SecretGame.Game.World;
+using Environment = Godot.Environment;
+
+namespace SecretGame.Game.Play;
+
+/// <summary>
+/// One land, and somebody on it. Without options it is simply played. For pictures the land can also be seen from anywhere, with or without anybody.
+/// </summary>
+public sealed partial class PlayScene : Node3D
+{
+    private readonly RunOptions _options;
+    private readonly float[]? _view, _side;
+    private readonly float[][] _near;
+    private Camera3D _camera = null!;
+    private double _time;
+    private int _place = -1;
+    /// <summary>The height from which the script pours. It stays the same while the ground below is cut away.</summary>
+    private float? _pourFrom;
+
+    public Land Land { get; private set; } = null!;
+    public LandView View { get; private set; } = null!;
+    public Heavens Heavens { get; private set; } = null!;
+    public Controls Controls { get; private set; } = null!;
+    /// <summary>Nobody, if only the land is to be seen.</summary>
+    public Player? Player { get; private set; }
+    public DirectionalLight3D Sun => Heavens.Sun;
+    public Environment Environment => Heavens.Environment;
+
+    /// <summary>
+    /// The land: --land=hill|hollow|dam, --cells=256, --seed=1, --do="pour:x,y,radius,rate@from-to; ..." (see <see cref="LandScript"/>),
+    /// --set="Name=value;..." for any <see cref="FlowSettings"/>, --load=file to start from a saved land instead.
+    ///
+    /// Who is on it: --at=x,z,above,turn for where they begin, how many metres above the ground, and looking which way in degrees, --weight=0.5,
+    /// --act="move:0,1@0.5-3; jump@1.2-1.6" with --by=keys|pad to have it played (see <see cref="Fingers"/>).
+    ///
+    /// From where it is seen, if not as in play: --view=eye x,y,z,target x,y,z for a fixed place, --turn=speed for a circling one,
+    /// --side=turn,distance,rise to stay on one side of whoever is played, --near=x,z,turn,distance,rise/... for somebody who stands at that place, seen from
+    /// there; several places take turns of half a second, the first of them until half a second after --near-from=seconds. --fov=how wide in
+    /// degrees, --nobody. --quality=high|middle|low (see <see cref="Quality"/>), --unseen (see <see cref="Shaders"/>).
+    /// </summary>
+    public PlayScene(RunOptions options)
+    {
+        _options = options;
+        _view = options.Numbers("view");
+        _side = options.Numbers("side");
+        _near = options.Text("near", "").Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Select(v => v.Split(',').Select(n => float.Parse(n, CultureInfo.InvariantCulture)).ToArray()).ToArray();
+    }
+
+    public override void _Ready()
+    {
+        Shaders.Unseen = _options.Has("unseen");
+        int cells = _options.Whole("cells", 256);
+        FlowSettings settings = new FlowSettings().Changed(_options.Text("set", ""));
+        string name = _options.Text("land", "hollow");
+        string saved = _options.Text("load", "");
+        Land = saved.Length > 0 ? LandFile.Read(System.IO.File.ReadAllBytes(saved), settings)
+            : TestLand.Named(name, cells, _options.Seed, settings);
+        var script = LandScript.Parse(_options.Text("do", saved.Length > 0 ? "" : name switch { "hill" => "pour:-3,1,3.5,10@0-22", "dam" => "pour:0,-28,3,30@0-30", _ => "" }));
+        AddChild(Controls = new Controls());
+        if (_options.Has("act")) AddChild(new Fingers(Controls, _options.Text("act", ""), _options.Text("by", "keys") == "pad" ? Device.Pad : Device.Keys));
+        AddChild(Heavens = new Heavens(Palette.Half));
+        Exchange? exchange = null;
+        AddChild(View = new LandView(Land, Heavens)
+        {
+            Exact = _options.Has("out") && _options.Number("play", 0f) <= 0f,
+            BeforeWork = _ => exchange?.HandOver(),
+            BeforeStep = land =>
+            {
+                exchange?.Act();
+                if (script.PouringNow(land) is (var x, var y, var flow))
+                {
+                    int i = land.Grid.At(Mathf.RoundToInt(land.CellX(x)), Mathf.RoundToInt(land.CellY(y)));
+                    View.Pour(new Vector3(x, _pourFrom ??= land.Grid.Ground[i] + 11f, y), new Vector3(0, -2.5f, 0), flow, new Vector2(x, y));
+                }
+                else _pourFrom = null;
+                script.Act(land);
+            },
+        });
+        AddChild(_camera = new Camera3D { Fov = _options.Number("fov", 42f), Far = 1200f });
+        bool alone = _options.Has("nobody") || (_view != null || _options.Has("turn")) && !_options.Has("at");
+        if (!alone)
+        {
+            exchange = new Exchange(View, Land);
+            exchange.Carry(_options.Number("weight", 0.5f));
+            AddChild(Player = new Player(View, Heavens, Controls, exchange, _camera));
+            if (_near.Length > 0) Player.Filmed = at => (at + Vector3.Up * 1.5f + Away(_near[_place][2], _near[_place][3], _near[_place][4]), at + Vector3.Up * 1.5f, _options.Number("fov", 42f));
+            else if (_side is [var turn, var far, var rise]) Player.Filmed = at => (at + Vector3.Up * 1.1f + Away(turn, far, rise), at + Vector3.Up * 1.1f, _options.Number("fov", 42f));
+            else if (_view != null || _options.Has("turn")) Player.Filmed = _ => Fixed();
+            float[] at = _options.Numbers("at") ?? [];
+            float Of(int index, float usual) => index < at.Length ? at[index] : usual;
+            Player.Begin(Of(0, 0f), Of(1, 0f), Of(2, 45f), Mathf.DegToRad(Of(3, 0f)));
+        }
+        _camera.MakeCurrent();
+        PlaceCamera();
+        Quality.Named(_options.Text("quality", Controls.Preferences.Quality)).Apply(GetViewport(), View, Heavens);
+    }
+
+    public override void _Process(double delta)
+    {
+        _time += delta;
+        PlaceCamera();
+    }
+
+    /// <summary>From somebody to whoever films them, with angles in degrees.</summary>
+    private static Vector3 Away(float turn, float distance, float rise)
+    {
+        (turn, rise) = (Mathf.DegToRad(turn), Mathf.DegToRad(rise));
+        return new Vector3(Mathf.Sin(turn) * Mathf.Cos(rise), Mathf.Sin(rise), Mathf.Cos(turn) * Mathf.Cos(rise)) * distance;
+    }
+
+    private (Vector3, Vector3, float) Fixed()
+    {
+        float fov = _options.Number("fov", 42f);
+        if (_view is [var ex, var ey, var ez, var tx, var ty, var tz]) return (new Vector3(ex, ey, ez), new Vector3(tx, ty, tz), fov);
+        float angle = 0.62f + (float)_time * _options.Number("turn", 0.05f);
+        var target = new Vector3(0, 13, 0);
+        return (target + new Vector3(Mathf.Sin(angle) * 104f, 62f, Mathf.Cos(angle) * 104f), target, fov);
+    }
+
+    private void PlaceCamera()
+    {
+        if (_near.Length > 0)
+        {
+            int place = Mathf.Clamp((int)((_time - _options.Number("near-from", 0f)) / 0.5), 0, _near.Length - 1);
+            float[] n = _near[place];
+            if (Player == null)
+            {
+                Vector3 at = new Vector3(n[0], View.Seen.GroundAt(n[0], n[1]) + 1.5f, n[1]);
+                _camera.LookAtFromPosition(at + Away(n[2], n[3], n[4]), at);
+            }
+            else if (place != _place)
+            {
+                _place = place;
+                Player.Begin(n[0], n[1], 0.01f, Mathf.DegToRad(n[2] + 35f));
+            }
+        }
+        else if (Player == null)
+        {
+            var (eye, target, _) = Fixed();
+            _camera.LookAtFromPosition(eye, target);
+        }
+    }
+}

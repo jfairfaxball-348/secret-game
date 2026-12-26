@@ -19,8 +19,10 @@ public sealed class RunOptions
         "out", "frames", "columns", "size", "crop", "slit", "draw-all", "play", "prices", "only",
         // the land
         "land", "cells", "seed", "set", "load", "do",
+        // who is on it, and how they are played
+        "at", "weight", "act", "by", "nobody",
         // the camera
-        "view", "fov", "near", "near-from", "nobody", "turn",
+        "view", "fov", "near", "near-from", "side", "turn",
         // how much drawing: high, middle or low
         "quality",
         // as on a machine that has never started the program

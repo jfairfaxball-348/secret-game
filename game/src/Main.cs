@@ -1,6 +1,6 @@
 using Godot;
 using SecretGame.Game.Harness;
-using SecretGame.Game.World;
+using SecretGame.Game.Play;
 
 namespace SecretGame.Game;
 
@@ -10,7 +10,7 @@ public sealed partial class Main : Node
     public override void _Ready()
     {
         RunOptions options = RunOptions.FromCommandLine();
-        var scene = new TestScene(options);
+        var scene = new PlayScene(options);
         AddChild(scene);
         if (options.Has("prices")) AddChild(new PriceList(scene, options.Size("size", new Vector2I(1920, 1080)), options.Text("only", "")));
         else if (options.Has("out"))

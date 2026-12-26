@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using SecretGame.Game.Play;
 using SecretGame.Game.World;
 using Environment = Godot.Environment;
 
@@ -18,7 +19,7 @@ public sealed partial class PriceList : Node
 
     private sealed record Item(string Name, Action On, Action Off);
 
-    private readonly TestScene _scene;
+    private readonly PlayScene _scene;
     private readonly List<Item> _items = [];
     private readonly Vector2I _size;
     private FrameLog _log = null!;
@@ -30,7 +31,7 @@ public sealed partial class PriceList : Node
     private readonly string _only;
 
     /// <param name="only">Measure only features whose name contains this. Empty for all.</param>
-    public PriceList(TestScene scene, Vector2I size, string only)
+    public PriceList(PlayScene scene, Vector2I size, string only)
     {
         _scene = scene;
         _size = size;
