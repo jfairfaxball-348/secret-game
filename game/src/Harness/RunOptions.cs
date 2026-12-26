@@ -1,0 +1,56 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Godot;
+
+namespace SecretGame.Game.Harness;
+
+/// <summary>
+/// What this run was asked to do. Options follow a bare "--" on the command line, as --name=value or --name.
+/// With no options the program simply plays.
+/// </summary>
+public sealed class RunOptions
+{
+    private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
+
+    public static RunOptions FromCommandLine()
+    {
+        var options = new RunOptions();
+        foreach (string raw in OS.GetCmdlineUserArgs())
+        {
+            string text = raw.TrimStart('-');
+            int split = text.IndexOf('=');
+            options._values[split < 0 ? text : text[..split]] = split < 0 ? "" : text[(split + 1)..];
+        }
+        return options;
+    }
+
+    public bool Has(string name) => _values.ContainsKey(name);
+
+    public string Text(string name, string fallback) => _values.TryGetValue(name, out string? v) && v.Length > 0 ? v : fallback;
+
+    public int Whole(string name, int fallback) => int.TryParse(Text(name, ""), out int v) ? v : fallback;
+
+    public float Number(string name, float fallback) =>
+        float.TryParse(Text(name, ""), NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : fallback;
+
+    /// <summary>"1920x1080".</summary>
+    public Vector2I Size(string name, Vector2I fallback)
+    {
+        string[] parts = Text(name, "").Split('x');
+        return parts.Length == 2 && int.TryParse(parts[0], out int w) && int.TryParse(parts[1], out int h) ? new Vector2I(w, h) : fallback;
+    }
+
+    public ulong Seed => ulong.TryParse(Text("seed", ""), out ulong v) ? v : 1UL;
+
+    /// <summary>"10,20,30" or "start:step:count".</summary>
+    public int[] Frames(string name, int[] fallback)
+    {
+        string text = Text(name, "");
+        if (text.Length == 0) return fallback;
+        if (!text.Contains(':')) return text.Split(',').Select(int.Parse).ToArray();
+        int[] p = text.Split(':').Select(int.Parse).ToArray();
+        return Enumerable.Range(0, p[2]).Select(i => p[0] + i * p[1]).ToArray();
+    }
+}

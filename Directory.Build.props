@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <Product>secret-game</Product>
+    <Company>secret-game</Company>
+    <Authors>secret-game</Authors>
+    <Copyright></Copyright>
+    <Version>0.1.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <!-- Compiled files must not carry this machine's folders. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/src/</PathMap>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+</Project>

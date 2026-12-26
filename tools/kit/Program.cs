@@ -1,0 +1,23 @@
+using SecretGame.Kit;
+
+// Developer kit. Each verb prints plain text and returns a meaningful exit code.
+if (args.Length == 0)
+{
+    Console.WriteLine("verbs: state | stage | bench | display-off");
+    return 2;
+}
+string[] rest = args[1..];
+return args[0] switch
+{
+    "state" => MachineState.Print(),
+    "stage" => Stage.Run(rest),
+    "bench" => Bench.Run(rest),
+    "display-off" => MachineState.TurnDisplayOff(),
+    _ => Unknown(args[0]),
+};
+
+static int Unknown(string verb)
+{
+    Console.Error.WriteLine($"Unknown verb: {verb}");
+    return 2;
+}

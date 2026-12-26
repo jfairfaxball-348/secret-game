@@ -1,0 +1,186 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.Win32.SafeHandles;
+
+namespace SecretGame.Kit;
+
+/// <summary>
+/// Runs a program on a private Windows desktop. Its windows are real and fully rendered, but they are
+/// never on the player's screen, taskbar or alt-tab list, and never take the keyboard. The program and
+/// everything it starts are killed when time runs out, or if the caller itself is killed.
+///
+///   stage [--seconds N] [--cwd DIR] [--log FILE] [--home DIR] [--fresh] [--bare] [--strict] [--quiet] -- PROGRAM ARGS...
+///
+/// --home    keeps the program's settings and saves in DIR instead of the player's own profile
+/// --fresh   empties that folder first, so this is the first launch ever
+/// --bare    hides all developer tools: only Windows itself is on the path
+/// --strict  also fails when the output holds an engine or script error, because the engine exits with 0 after those
+/// --quiet   shows only the program's errors and the closing summary
+/// Exit codes: the program's own, 124 for a timeout, 125 for errors in the output under --strict.
+/// </summary>
+internal static unsafe partial class Stage
+{
+    [GeneratedRegex(@"\x1b\[[0-9;]*m")]
+    private static partial Regex Colour();
+
+    [GeneratedRegex(@"^\s*(SCRIPT ERROR|USER ERROR|USER SCRIPT ERROR|ERROR|Unhandled exception|Fatal error|SHADER ERROR)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Trouble();
+
+    public static int Run(string[] args)
+    {
+        int seconds = 120;
+        string? directory = null, log = null;
+        string? home = null;
+        bool strict = false, quiet = false, fresh = false, bare = false;
+        int i = 0;
+        for (; i < args.Length && args[i] != "--"; i++)
+            switch (args[i])
+            {
+                case "--seconds": seconds = int.Parse(args[++i]); break;
+                case "--cwd": directory = args[++i]; break;
+                case "--log": log = args[++i]; break;
+                case "--home": home = args[++i]; break;
+                case "--fresh": fresh = true; break;
+                case "--bare": bare = true; break;
+                case "--strict": strict = true; break;
+                case "--quiet": quiet = true; break;
+                default: throw new ArgumentException($"Unknown option {args[i]}");
+            }
+        string[] command = args[Math.Min(i + 1, args.Length)..];
+        if (command.Length == 0) throw new ArgumentException("Nothing to run");
+
+        if (home is not null) MoveHome(home, fresh);
+        if (bare) HideTools();
+
+        string name = $"secret-game-{Environment.ProcessId}";
+        nint desktop = Check(Native.CreateDesktop(name, 0, 0, 0, Native.GenericAll, 0));
+        nint job = Check(Native.CreateJobObject(0, 0));
+        // Extended limits, kind 9: kill everything when the last handle to the job closes.
+        var limits = new Native.JobLimits { Flags = 0x2000 };
+        Check(Native.SetInformationJobObject(job, 9, &limits, sizeof(Native.JobLimits)));
+
+        var inherit = new Native.SecurityAttributes { Length = sizeof(Native.SecurityAttributes), Inherit = 1 };
+        Check(Native.CreatePipe(out nint read, out nint write, ref inherit, 1 << 16));
+        Check(Native.SetHandleInformation(read, Native.HandleFlagInherit, 0));
+
+        string place = $"{StationName()}\\{name}";
+        var started = Stopwatch.StartNew();
+        Native.ProcessInformation process;
+        fixed (char* placePointer = place)
+        fixed (char* line = CommandLine(command) + '\0')
+        {
+            var startup = new Native.StartupInfo
+            {
+                Size = sizeof(Native.StartupInfo),
+                Desktop = (nint)placePointer,
+                Flags = Native.StartfUseStdHandles,
+                StdOutput = write,
+                StdError = write,
+            };
+            Check(Native.CreateProcess(null, line, 0, 0, true, Native.CreateSuspended | Native.CreateNoWindow, 0, directory, ref startup, out process));
+        }
+        Native.CloseHandle(write);
+        Check(Native.AssignProcessToJobObject(job, process.Process));
+        Native.ResumeThread(process.Thread);
+
+        var trouble = new List<string>();
+        using var logWriter = log is null ? null : new StreamWriter(log, false, new UTF8Encoding(false));
+        var pump = new Thread(() =>
+        {
+            using var reader = new StreamReader(new FileStream(new SafeFileHandle(read, true), FileAccess.Read), Encoding.UTF8);
+            while (reader.ReadLine() is { } raw)
+            {
+                string text = Colour().Replace(raw, "");
+                logWriter?.WriteLine(text);
+                bool bad = Trouble().IsMatch(text);
+                if (!quiet || bad) Console.WriteLine(text);
+                if (bad) lock (trouble) trouble.Add(text);
+            }
+        }) { IsBackground = true };
+        pump.Start();
+
+        bool finished = Native.WaitForSingleObject(process.Process, (uint)seconds * 1000u) == 0;
+        uint code = 124;
+        if (finished) Native.GetExitCodeProcess(process.Process, out code);
+        var peak = new Native.JobLimits();
+        Native.QueryInformationJobObject(job, 9, &peak, sizeof(Native.JobLimits), 0);
+        Native.TerminateJobObject(job, 1);
+        pump.Join(5000);
+        Native.CloseDesktop(desktop);
+        Native.CloseHandle(job);
+
+        Console.WriteLine($"stage: {(finished ? $"exit {(int)code}" : $"stopped after {seconds} s")}, {started.Elapsed.TotalSeconds:F1} s, peak {peak.PeakJobMemory / 1048576} MB");
+        if (!finished) return 124;
+        if (strict && code == 0 && trouble.Count > 0)
+        {
+            Console.WriteLine($"stage: {trouble.Count} error line(s) in the output");
+            foreach (string t in trouble.Take(10)) Console.WriteLine("  " + t);
+            return 125;
+        }
+        return (int)code;
+    }
+
+    /// <summary>The engine and Windows both find the profile through these variables, and a child inherits ours.</summary>
+    private static void MoveHome(string home, bool fresh)
+    {
+        home = Path.GetFullPath(home);
+        // Emptying a folder is only ever allowed inside a repository's own ignored .local folder.
+        if (fresh && Directory.Exists(home))
+        {
+            if (!home.Contains($"{Path.DirectorySeparatorChar}.local{Path.DirectorySeparatorChar}")) throw new ArgumentException("--fresh needs a home inside .local");
+            Directory.Delete(home, true);
+        }
+        foreach ((string variable, string folder) in ((string, string)[])[("APPDATA", "Roaming"), ("LOCALAPPDATA", "Local")])
+        {
+            string path = Path.Combine(home, folder);
+            Directory.CreateDirectory(path);
+            Environment.SetEnvironmentVariable(variable, path);
+        }
+    }
+
+    private static void HideTools()
+    {
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        Environment.SetEnvironmentVariable("PATH", $@"{windows}\System32;{windows}");
+        foreach (string key in Environment.GetEnvironmentVariables().Keys.Cast<string>().ToArray())
+            if (key.StartsWith("DOTNET", StringComparison.OrdinalIgnoreCase) || key.StartsWith("NUGET", StringComparison.OrdinalIgnoreCase) || key.StartsWith("MSBUILD", StringComparison.OrdinalIgnoreCase))
+                Environment.SetEnvironmentVariable(key, null);
+    }
+
+    private static string StationName()
+    {
+        char* buffer = stackalloc char[128];
+        return Native.GetUserObjectInformation(Native.GetProcessWindowStation(), 2, buffer, 256, out _) ? new string(buffer) : "WinSta0";
+    }
+
+    /// <summary>Quotes arguments by the rules the C runtime uses to split them again.</summary>
+    private static string CommandLine(IEnumerable<string> parts)
+    {
+        var line = new StringBuilder();
+        foreach (string part in parts)
+        {
+            if (line.Length > 0) line.Append(' ');
+            if (part.Length > 0 && !part.Any(c => c is ' ' or '\t' or '"')) { line.Append(part); continue; }
+            line.Append('"');
+            int slashes = 0;
+            foreach (char c in part)
+            {
+                if (c == '\\') { slashes++; continue; }
+                line.Append('\\', c == '"' ? slashes * 2 + 1 : slashes).Append(c);
+                slashes = 0;
+            }
+            line.Append('\\', slashes * 2).Append('"');
+        }
+        return line.ToString();
+    }
+
+    private static nint Check(nint handle) => handle != 0 ? handle : throw new Win32Exception(Marshal.GetLastPInvokeError());
+
+    private static void Check(bool ok)
+    {
+        if (!ok) throw new Win32Exception(Marshal.GetLastPInvokeError());
+    }
+}

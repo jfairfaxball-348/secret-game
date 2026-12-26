@@ -1,7 +1,9 @@
-* text=auto
-*.sh text eol=lf
+# The engine writes LF, so every clone keeps LF. Only cmd.exe needs CRLF.
+* text=auto eol=lf
+*.cmd text eol=crlf
 *.png binary
 *.ogg binary
 *.wav binary
 *.glb binary
 *.blend binary
+*.ico binary

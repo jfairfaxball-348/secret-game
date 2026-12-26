@@ -1,0 +1,183 @@
+# The one entry point:  .\sg <command> [options]      Run it with no command for the list.
+# Written without a param block on purpose, so that --options reach the game untouched.
+$ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\env.ps1"
+$command = if ($args.Count) { $args[0] } else { 'help' }
+$rest = @(if ($args.Count -gt 1) { $args[1..($args.Count - 1)] })
+$KitExe   = Join-Path $Repo 'tools\kit\bin\Debug\net10.0\SecretGame.Kit.exe'
+$TestsExe = Join-Path $Repo 'tests\bin\Debug\net10.0\SecretGame.Tests.exe'
+$GameDir  = Join-Path $Repo 'game'
+$ExportDir = Join-Path $BuildDir 'secret-game'
+$ExportExe = Join-Path $ExportDir 'secret-game.exe'
+
+function Fail([string]$message, [int]$code = 1) { Write-Host "FAILED: $message"; exit $code }
+
+function Take-Option([string]$name, [string]$default) {
+    # Removes --name=value (or --name) from the remaining options and returns its value.
+    foreach ($o in $script:rest) {
+        if ($o -eq "--$name") { $script:rest = @($script:rest | Where-Object { $_ -ne $o }); return 'yes' }
+        if ($o.StartsWith("--$name=")) { $script:rest = @($script:rest | Where-Object { $_ -ne $o }); return $o.Substring($name.Length + 3) }
+    }
+    return $default
+}
+
+function Build-Code([string]$what = 'secret-game.sln') {
+    $output = & $Dotnet build (Join-Path $Repo $what) -v quiet -nologo
+    if ($LASTEXITCODE -ne 0) { $output | Sort-Object -Unique | Out-Host; Fail "build of $what" }
+}
+
+function Import-Assets {
+    # The engine must prepare new or changed assets once. Skipped when only the inside of code files has changed.
+    $stamp = Join-Path $GameDir '.godot\imported.stamp'
+    $assets = Get-ChildItem $GameDir -Recurse -File |
+        Where-Object { $_.FullName -notlike '*\.godot\*' -and $_.Extension -notin '.cs', '.csproj', '.import', '.uid' }
+    $newest = ($assets | Measure-Object LastWriteTimeUtc -Maximum).Maximum
+    $scripts = @(Get-ChildItem (Join-Path $GameDir 'src') -Recurse -Filter *.cs).Count
+    $state = "$($assets.Count) $($newest.Ticks) $scripts"
+    if ((Test-Path $stamp) -and (Get-Content $stamp -Raw).Trim() -eq $state) { return }
+    & $KitExe stage --seconds 180 --strict --quiet --home $StageHome -- $Godot --headless --path $GameDir --import | Out-Host
+    if ($LASTEXITCODE -ne 0) { Fail 'asset import' }
+    Set-Content $stamp $state -Encoding ascii
+}
+
+function Build-All { Assert-Toolchain; Build-Code; Import-Assets }
+
+function Show-Timing([string]$file) {
+    $r = Get-Content $file -Raw | ConvertFrom-Json
+    $t = $r.timing
+    Write-Host ('{0} frames at {1}: median {2} ms, 99% under {3} ms, worst {4} ms, {5} over 16.7 ms. Graphics {6} ms. Memory {7:N0} MB. First picture after {8:N1} s.' -f `
+        $t.frames, $r.pixels, $t.frame_ms.median, $t.frame_ms.p99, $t.frame_ms.max, $t.over_16_7_ms, $t.render_gpu_ms.median, $r.process_mb, ($r.first_picture_ms / 1000))
+}
+
+$StageHome = Join-Path $Local 'stage-home'
+function Start-Staged([string[]]$program, [string[]]$gameOptions, [int]$seconds, [string]$log, [string[]]$stageOptions = @()) {
+    # Every unattended run goes through here: private desktop, own settings folder, no sound, a time limit, and
+    # errors are failures. Display sync stays off: nothing refreshes a private desktop, so waiting for it takes 46 ms a frame.
+    $stage = @('stage', '--seconds', $seconds, '--strict', '--log', $log, '--home', $StageHome) + $stageOptions
+    $stage += @('--') + $program + @('--audio-driver', 'Dummy', '--disable-vsync')
+    & $KitExe @stage @gameOptions | Out-Host
+    return $LASTEXITCODE
+}
+
+switch ($command) {
+    'setup'  { & "$PSScriptRoot\setup.ps1" @rest; exit $LASTEXITCODE }
+
+    'build'  { Build-All; Write-Host 'Build ready.' }
+
+    'test'   {
+        # .\sg test            everything
+        # .\sg test Flow       only tests whose full name contains the word
+        Assert-Toolchain; Build-Code 'tests\SecretGame.Tests.csproj'
+        $filter = @(if ($rest.Count) { '-method'; "*$($rest[0])*" })
+        & $TestsExe -noLogo @filter; exit $LASTEXITCODE
+    }
+
+    'run'    {
+        # Plays in real time. On the private stage unless --visible, which would show the game on the player's screen.
+        $visible = Take-Option 'visible' ''
+        $seconds = [int](Take-Option 'seconds' '15')
+        Build-All
+        if ($visible) { & $Godot --path $GameDir -- @rest; exit $LASTEXITCODE }
+        New-Item -ItemType Directory -Force $Captures | Out-Null
+        $code = Start-Staged @($Godot, '--path', $GameDir) (@('--', "--out=$Captures\run", "--play=$seconds") + $rest) ($seconds + 60) "$Captures\run.log"
+        if ($code -ne 0) { Fail 'run' $code }
+        Show-Timing "$Captures\run\report.json"
+    }
+
+    'capture' {
+        # .\sg capture NAME [--frames=1,60,120 | --frames=start:step:count] [--columns=3] [--size=1920x1080] [--seed=1] ...
+        # Writes frames, sheet.png and report.json into captures\NAME.
+        if ($rest.Count -and -not $rest[0].StartsWith('--')) { $name = $rest[0]; $rest = @($rest | Select-Object -Skip 1) } else { $name = 'capture' }
+        $drivers = (Take-Option 'driver' 'vulkan,d3d12') -split ','
+        $seconds = [int](Take-Option 'seconds' '120')
+        Build-All
+        $out = Join-Path $Captures $name
+        if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+        New-Item -ItemType Directory -Force $out | Out-Null
+        $code = 1
+        foreach ($d in $drivers) {
+            # The second back end is the fallback if the first cannot draw, for example after a driver reset.
+            $program = @($Godot, '--path', $GameDir, '--rendering-driver', $d, '--fixed-fps', '60')
+            $code = Start-Staged $program (@('--', "--out=$out") + $rest) $seconds "$out\log.txt"
+            if ($code -eq 0) { break }
+            Write-Host "Back end $d failed with $code."
+        }
+        if ($code -ne 0) { Fail 'capture' $code }
+        Write-Host "Captured to captures\$name"
+    }
+
+    'export' {
+        # Builds the program as the player would get it, then starts it on the private stage to prove that it runs.
+        Build-All
+        if (Test-Path $ExportDir) { Remove-Item $ExportDir -Recurse -Force }
+        New-Item -ItemType Directory -Force $ExportDir | Out-Null
+        & $KitExe stage --seconds 300 --strict --quiet --home $StageHome --log "$BuildDir\export.log" -- $Godot --headless --path $GameDir --export-release win $ExportExe
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $ExportExe)) { Get-Content "$BuildDir\export.log" -Tail 30; Fail 'export' }
+        $size = (Get-ChildItem $ExportDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
+        Write-Host ('Exported {0:N0} MB to build\secret-game. Starting it with no developer tools on the path:' -f $size)
+        foreach ($launch in 'first ever', 'second') {
+            $smoke = Join-Path $Captures "export-smoke-$($launch.Split(' ')[0])"
+            $fresh = @('--bare', '--quiet') + @(if ($launch -eq 'first ever') { '--fresh' })
+            $code = Start-Staged @($ExportExe) @('--', "--out=$smoke", '--play=2') 60 "$BuildDir\smoke.log" $fresh
+            if ($code -ne 0) { Fail "the exported program did not start and exit cleanly ($launch launch)" $code }
+            Write-Host "$launch launch: " -NoNewline; Show-Timing "$smoke\report.json"
+        }
+    }
+
+    'bench'  { Assert-Toolchain; Build-Code 'tools\kit\SecretGame.Kit.csproj'; & $KitExe bench @rest; exit $LASTEXITCODE }
+
+    'prices' {
+        # Measures what each rendering feature costs on this machine at 1920x1080.
+        Build-All
+        New-Item -ItemType Directory -Force $Captures | Out-Null
+        $driver = Take-Option 'driver' 'vulkan'
+        $program = @($Godot, '--path', $GameDir, '--rendering-driver', $driver)
+        exit (Start-Staged $program (@('--', '--prices') + $rest) 180 "$Captures\prices-$driver.txt")
+    }
+
+    'state'  { Assert-Toolchain; Build-Code 'tools\kit\SecretGame.Kit.csproj'; & $KitExe state; exit $LASTEXITCODE }
+
+    'check'  { & "$PSScriptRoot\check.ps1" @rest; exit $LASTEXITCODE }
+
+    'save'   {
+        # .\sg save 3          checks for leaks, commits everything as "Session NN: checkpoint 3", pushes
+        # .\sg save complete   the same for "Session NN: complete", after STATE.md has been updated
+        # The commit never carries the player's own git identity. --author="Name <address>" and --trailer="..." are optional.
+        $author = Take-Option 'author' 'Claude <noreply@anthropic.com>'
+        $trailer = Take-Option 'trailer' ''
+        if (-not $rest.Count -or $rest[0] -notmatch '^(\d+|complete)$') { Fail 'say which: a checkpoint number, or complete' 2 }
+        if ($author -notmatch '^(.+) <(.+)>$') { Fail 'the author must look like: Name <address>' 2 }
+        $name, $address = $Matches[1], $Matches[2]
+        & "$PSScriptRoot\check.ps1"
+        if ($LASTEXITCODE -ne 0) { Fail 'nothing was committed' }
+        $state = Get-Content (Join-Path $Repo 'STATE.md') -Raw
+        $row = if ($rest[0] -eq 'complete') { 'Sessions completed' } else { 'Next session' }
+        if ($state -notmatch "(?m)^\| $row \| (\d+)") { Fail 'STATE.md has no session number' }
+        $subject = 'Session {0:00}: {1}' -f [int]$Matches[1], $(if ($rest[0] -eq 'complete') { 'complete' } else { "checkpoint $($rest[0])" })
+        $message = @('-m', $subject) + @(if ($trailer) { '-m'; $trailer })
+        # Git reports progress on the error stream, which must not count as failure here.
+        $ErrorActionPreference = 'Continue'
+        git -C $Repo add -A
+        git -C $Repo -c "user.name=$name" -c "user.email=$address" commit --quiet @message
+        if ($LASTEXITCODE -ne 0) { Fail 'commit' }
+        git -C $Repo push --quiet
+        if ($LASTEXITCODE -ne 0) { Fail 'push' }
+        Write-Host "Saved: $subject"
+    }
+
+    default  {
+        Write-Host @'
+  .\sg setup      fetch the pinned tools into .local (once per clone)
+  .\sg build      compile everything and prepare assets
+  .\sg test       run the tests                       .\sg test WORD    only matching ones
+  .\sg run        play on a private desktop           --seconds=15
+  .\sg capture    save pictures without showing them  NAME --frames=60,120 --columns=3 --size=1920x1080
+  .\sg export     build and prove the Windows program
+  .\sg bench      time the simulation                 .\sg prices       time each rendering feature
+  .\sg state      describe this machine               .\sg check        look for leaks
+  .\sg save K     check, commit and push checkpoint K; "save complete" at the end of a session
+'@
+        if ($command -ne 'help') { exit 2 }
+    }
+}
+exit 0
