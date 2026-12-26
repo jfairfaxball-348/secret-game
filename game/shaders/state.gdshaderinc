@@ -1,12 +1,38 @@
 // Shared access to the simulation. r: ground height, g: fluid depth, b: silt, a: speed.
-uniform sampler2D state_before : filter_linear, repeat_disable;
-uniform sampler2D state_now : filter_linear, repeat_disable;
+// Beside a shore the depth goes on below zero: how far the fluid's surface, carried on, passes under the ground.
+uniform sampler2D state_before : filter_nearest, repeat_disable;
+uniform sampler2D state_now : filter_nearest, repeat_disable;
 uniform float blend = 0.0;
-uniform float cells = 192.0;
+uniform float cells = 256.0;
 uniform float extent = 100.0;
 
-vec4 state_at(vec2 uv) {
-	return mix(textureLod(state_before, uv, 0.0), textureLod(state_now, uv, 0.0), blend);
+vec4 cell_at(ivec2 cell) {
+	cell = clamp(cell, ivec2(0), ivec2(int(cells) - 1));
+	return mix(texelFetch(state_before, cell, 0), texelFetch(state_now, cell, 0), blend);
+}
+
+// The state at a place, and how it changes along x and z, per metre. It is a smooth surface through the cells (a quadratic
+// B-spline), whose slope has no jumps, so that an edge or a ridge running at a slant to the grid does not turn into saw teeth.
+// LandPicture.Smooth in core gives the same heights, for whatever stands on them.
+void smooth_state(vec2 uv, out vec4 value, out vec4 along_x, out vec4 along_z) {
+	vec2 p = uv * cells - 0.5;
+	ivec2 middle = ivec2(floor(p + 0.5));
+	vec2 f = p - vec2(middle);
+	vec2 weight[3] = { 0.5 * (0.5 - f) * (0.5 - f), 0.75 - f * f, 0.5 * (0.5 + f) * (0.5 + f) };
+	vec2 change[3] = { f - 0.5, -2.0 * f, f + 0.5 };
+	value = vec4(0.0);
+	along_x = vec4(0.0);
+	along_z = vec4(0.0);
+	for (int j = 0; j < 3; j++) {
+		for (int i = 0; i < 3; i++) {
+			vec4 here = cell_at(middle + ivec2(i - 1, j - 1));
+			value += here * weight[i].x * weight[j].y;
+			along_x += here * change[i].x * weight[j].y;
+			along_z += here * weight[i].x * change[j].y;
+		}
+	}
+	along_x *= cells / extent;
+	along_z *= cells / extent;
 }
 
 // The mesh spans the centres of the outermost cells, so that no vertex samples beyond the grid.

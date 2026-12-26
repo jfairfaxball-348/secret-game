@@ -153,6 +153,7 @@ switch ($command) {
         # .\sg lab NAME [--ways="Slip=0|Slip=0.1"] [--times=20,60,180] [--cells=256] [--seed=1,2] [--land=hill|hollow] [--do="pour:0,0,2,10@0-20"] [--set=...]
         # Runs one land many ways at once without the engine. Writes maps seen from above, a row for each way, to captures\NAME.png.
         if ($rest.Count -and -not $rest[0].StartsWith('--')) { $name = $rest[0]; $rest = @($rest | Select-Object -Skip 1) } else { $name = 'lab' }
+        Resolve-Load
         Assert-Toolchain; Build-Code 'tools\kit\SecretGame.Kit.csproj'
         & $KitExe lab "--out=$Captures\$name.png" @rest; exit $LASTEXITCODE
     }

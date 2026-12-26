@@ -45,7 +45,7 @@ public sealed partial class TestScene : Node3D
         Land = saved.Length > 0 ? LandFile.Read(System.IO.File.ReadAllBytes(saved), settings)
             : hill ? TestLand.Hill(cells, _options.Seed, settings) : TestLand.HillAndHollow(cells, _options.Seed, settings);
         var script = LandScript.Parse(_options.Text("do", hill && saved.Length == 0 ? "pour:-3,1,3.5,10@0-22" : ""));
-        AddChild(View = new LandView(Land, Land.Grid.Width) { BeforeStep = script.Act });
+        AddChild(View = new LandView(Land) { BeforeStep = script.Act });
         AddChild(Sun = new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-34, 142, 0),
@@ -97,8 +97,7 @@ public sealed partial class TestScene : Node3D
         {
             float[] n = _near[Mathf.Min((int)(_time / 0.5), _near.Length - 1)];
             FlowGrid grid = Land.Grid;
-            int cell = grid.At(Mathf.Clamp(Mathf.RoundToInt(Land.CellX(n[0])), 0, grid.Width - 1), Mathf.Clamp(Mathf.RoundToInt(Land.CellY(n[1])), 0, grid.Height - 1));
-            var feet = new Vector3(n[0], grid.Ground[cell], n[1]);
+            var feet = new Vector3(n[0], LandPicture.Smooth(grid, grid.Ground, Land.CellX(n[0]), Land.CellY(n[1])), n[1]);
             float turn = Mathf.DegToRad(n[2]), rise = Mathf.DegToRad(n[4]);
             var away = new Vector3(Mathf.Sin(turn) * Mathf.Cos(rise), Mathf.Sin(rise), Mathf.Cos(turn) * Mathf.Cos(rise));
             _camera.LookAtFromPosition(feet + Vector3.Up * 1.5f + away * n[3], feet + Vector3.Up * 1.5f);

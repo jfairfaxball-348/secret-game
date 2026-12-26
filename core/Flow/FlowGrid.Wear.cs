@@ -51,7 +51,7 @@ public sealed partial class FlowGrid
         for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
-            for (int i = row; i < row + Width; i += Vector<float>.Count)
+            for (int i = row + _from[y]; i < row + _to[y]; i += Vector<float>.Count)
             {
                 var held = Load(ref depth, i);
                 var floor = Load(ref ground, i) + held + sheer;
@@ -91,12 +91,12 @@ public sealed partial class FlowGrid
         ref float silt = ref MemoryMarshal.GetArrayDataReference(Silt);
         ref float loose = ref MemoryMarshal.GetArrayDataReference(Loose);
         ref float hardness = ref MemoryMarshal.GetArrayDataReference(Hardness);
-        ref float speeds = ref MemoryMarshal.GetArrayDataReference(_speed);
+        ref float speeds = ref MemoryMarshal.GetArrayDataReference(Speed);
         ref float falls = ref MemoryMarshal.GetArrayDataReference(_share);
         for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
-            for (int i = row; i < row + Width; i += Vector<float>.Count)
+            for (int i = row + _from[y]; i < row + _to[y]; i += Vector<float>.Count)
             {
                 var held = Load(ref depth, i);
                 var carried = Load(ref silt, i);

@@ -7,6 +7,7 @@ namespace SecretGame.Kit;
 /// <summary>
 /// Runs one land many ways at once, without the engine, and saves a sheet of maps seen from straight above:
 /// a row for each way, a column for each moment. For tuning. Numbers about each run are printed in the same order.
+/// With --load every way goes on from the same stored land, and times count from there.
 /// With --save every moment is also kept as a file that a capture can open with --load, so that pictures of a long history take seconds.
 /// </summary>
 internal static class Lab
@@ -32,15 +33,17 @@ internal static class Lab
         {
             var (size, seed, way) = runs[r];
             FlowSettings settings = new FlowSettings().Changed(Text("set", "")).Changed(way);
-            Land land = Text("land", "hollow") == "hill" ? TestLand.Hill(size, seed, settings) : TestLand.HillAndHollow(size, seed, settings);
+            string stored = Text("load", "");
+            Land land = stored.Length > 0 ? LandFile.Read(File.ReadAllBytes(stored), settings) : Text("land", "hollow") == "hill" ? TestLand.Hill(size, seed, settings) : TestLand.HillAndHollow(size, seed, settings);
             LandScript script = LandScript.Parse(Text("do", ""));
             if (o.ContainsKey("dry")) land.Springs.Clear();
+            long already = land.Grid.Steps;
             var row = rows[r] = new byte[wide * panel * 3];
             float[] before = (float[])land.Grid.Ground.Clone();
             long start = Stopwatch.GetTimestamp();
             for (int t = 0; t < times.Length; t++)
             {
-                while (land.Grid.Steps * settings.StepSeconds < times[t])
+                while ((land.Grid.Steps - already) * settings.StepSeconds < times[t])
                 {
                     script.Act(land);
                     land.Step();
@@ -48,7 +51,7 @@ internal static class Lab
                 Draw(land.Grid, row, wide, t * panel, panel);
                 if (o.ContainsKey("save")) File.WriteAllBytes($"{Path.ChangeExtension(file, null)}-{r + 1}-{times[t]:0}.land", LandFile.Write(land));
             }
-            lines[r] = $"{r + 1,2}. {size} seed {seed} {way,-40} {Describe(land, before)} {Stopwatch.GetElapsedTime(start).TotalMilliseconds / land.Grid.Steps:F2} ms/step";
+            lines[r] = $"{r + 1,2}. {size} seed {seed} {way,-40} {Describe(land, before)} {Stopwatch.GetElapsedTime(start).TotalMilliseconds / (land.Grid.Steps - already):F2} ms/step";
         });
         var all = new byte[wide * panel * runs.Length * 3];
         for (int r = 0; r < runs.Length; r++) rows[r].CopyTo(all, r * wide * panel * 3);

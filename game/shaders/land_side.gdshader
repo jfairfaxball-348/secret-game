@@ -9,10 +9,11 @@ varying vec3 world;
 
 void vertex() {
 	grid_uv = mesh_to_grid(UV);
-	float top = state_at(grid_uv).r;
+	vec4 here, along_x, along_z;
+	smooth_state(grid_uv, here, along_x, along_z);
 	vec3 at = vec3(VERTEX.x, 0.0, VERTEX.z);
 	float bottom = -7.0 + 9.0 * (grain(at * 0.11) - 0.5) + 2.5 * (grain(at * 0.6) - 0.5);
-	VERTEX.y = mix(top, bottom, UV2.y);
+	VERTEX.y = mix(here.r, bottom, UV2.y);
 	// Lower parts break inwards, more in some places than in others.
 	float inward = UV2.y * UV2.y * (4.0 + 7.0 * grain(at * 0.13 + 7.0)) + UV2.y * 1.2 * grain(vec3(VERTEX.x, VERTEX.y * 1.4, VERTEX.z) * 0.8);
 	VERTEX.xz -= NORMAL.xz * inward;

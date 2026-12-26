@@ -12,7 +12,7 @@ public sealed partial class FlowGrid
 
     private float _seconds;
     private float[] _nextX, _nextY;
-    private readonly float[] _moveX, _moveY, _siltX, _siltY, _share, _load, _felt, _speed;
+    private readonly float[] _moveX, _moveY, _siltX, _siltY, _share, _load, _felt;
 
     /// <summary>Fluid thinner than this is treated as this deep when its speed is worked out.</summary>
     private const float Shallow = 0.03f;
@@ -23,7 +23,8 @@ public sealed partial class FlowGrid
     /// <summary>Advances by one fixed step.</summary>
     public void Step(bool wear = true)
     {
-        Parts = PartsNeeded();
+        Parts = PartsFor(WakeRows());
+        SpreadAwake();
         _seconds = Settings.StepSeconds / Parts;
         float[] felt = Ground;
         for (int part = 0; part < Parts; part++)
@@ -44,23 +45,108 @@ public sealed partial class FlowGrid
         Steps++;
     }
 
+    // ---- what is awake ----------------------------------------------------------------------------------
+
+    /// <summary>
+    /// For each row, the columns between which anything can happen in this step. Most of a land is dry, or wet only with a film
+    /// too thin to move, and every pass would leave it exactly as it is. Row by row is enough: it saves about half.
+    /// </summary>
+    private readonly int[] _from, _to;
+    /// <summary>The same for the row of vertical pipes above each row of cells: wide enough for the cells on both sides.</summary>
+    private readonly int[] _pipeFrom, _pipeTo;
+    private readonly int[] _raw;
+
+    /// <summary>Work on every cell, awake or not. Slower, with the same result to the last bit. For the test that proves it.</summary>
+    public bool NothingSleeps { get; set; }
+
+    /// <summary>Finds the awake part of each row and returns the greatest depth.</summary>
+    private float WakeRows()
+    {
+        // Half as deep again is the most that sharpening can add to a film at an edge.
+        var still = new Vector<float>(Settings.ClingDepth / 1.6f);
+        var zero = Vector<float>.Zero;
+        var deepest = zero;
+        ref float depth = ref MemoryMarshal.GetArrayDataReference(Depth);
+        ref float silt = ref MemoryMarshal.GetArrayDataReference(Silt);
+        ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
+        ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
+        for (int y = 0; y < Height; y++)
+        {
+            int row = At(0, y), first = Width, last = 0;
+            for (int x = 0; x < Width; x += Vector<float>.Count)
+            {
+                int i = row + x;
+                var held = Load(ref depth, i);
+                deepest = Vector.MaxNative(deepest, held);
+                var moving = (Vector.Abs(Load(ref flowX, i)) + Vector.Abs(Load(ref flowX, i + 1))) + (Vector.Abs(Load(ref flowY, i)) + Vector.Abs(Load(ref flowY, i + Stride)));
+                if (!NothingSleeps && !Vector.GreaterThanAny(held, still) && Vector.EqualsAll(moving + Load(ref silt, i), zero)) continue;
+                if (first == Width) first = x;
+                last = x + Vector<float>.Count;
+            }
+            _raw[2 * y] = first;
+            _raw[2 * y + 1] = last;
+        }
+        float most = 0f;
+        for (int i = 0; i < Vector<float>.Count; i++) most = MathF.Max(most, deepest[i]);
+        return most;
+    }
+
+    /// <summary>
+    /// Widens the awake part by as far as fluid can get in one step, one cell for each part of it, and a little more. Then
+    /// clears old flows where rows have fallen asleep since the last step: both copies are always zero outside the awake part.
+    /// </summary>
+    private void SpreadAwake()
+    {
+        int reach = Parts + 2;
+        for (int y = 0; y < Height; y++)
+        {
+            int first = Width, last = 0;
+            for (int near = Math.Max(0, y - reach); near <= Math.Min(Height - 1, y + reach); near++)
+            {
+                first = Math.Min(first, _raw[2 * near]);
+                last = Math.Max(last, _raw[2 * near + 1]);
+            }
+            bool any = first < last;
+            int from = any ? Math.Max(0, first - reach) / Vector<float>.Count * Vector<float>.Count : 0;
+            int to = any ? Math.Min(Width, (last + reach + Vector<float>.Count - 1) / Vector<float>.Count * Vector<float>.Count) : 0;
+            Forget(FlowX, _nextX, y, _from[y], _to[y], from, to, Vector<float>.Count);
+            _from[y] = from;
+            _to[y] = to;
+        }
+        for (int y = 0; y <= Height; y++)
+        {
+            int above = Math.Max(0, y - 1), below = Math.Min(Height - 1, y);
+            bool one = _from[above] < _to[above], two = _from[below] < _to[below];
+            int from = one && two ? Math.Min(_from[above], _from[below]) : one ? _from[above] : _from[below];
+            int to = Math.Max(_to[above], _to[below]);
+            Forget(FlowY, _nextY, y, _pipeFrom[y], _pipeTo[y], from, to, 0);
+            _pipeFrom[y] = from;
+            _pipeTo[y] = to;
+        }
+    }
+
+    /// <param name="beyond">How far past the end of a row its pipes are worked out. Horizontal ones go one block on, for the right edge of the last cell.</param>
+    private void Forget(float[] one, float[] other, int y, int oldFrom, int oldTo, int from, int to, int beyond)
+    {
+        if (oldFrom >= oldTo || (from <= oldFrom && to >= oldTo)) return;
+        int row = At(0, y), end = oldTo + beyond;
+        foreach (float[] flows in (ReadOnlySpan<float[]>)[one, other])
+        {
+            if (from >= to) { flows.AsSpan(row + oldFrom, end - oldFrom).Clear(); continue; }
+            if (from > oldFrom) flows.AsSpan(row + oldFrom, Math.Min(from, end) - oldFrom).Clear();
+            int rest = Math.Max(to + beyond, oldFrom);
+            if (rest < end) flows.AsSpan(row + rest, end - rest).Clear();
+        }
+    }
+
     /// <summary>
     /// Waves in deep fluid are fast. One that crosses more than about a cell per step makes the surface explode into a
     /// checkerboard (measured: at half-metre cells one step copes with 10 m of depth and fails at 15 m), so deep fluid
     /// gets several shorter steps. The deepest cell decides, and a maximum does not depend on the order it is taken in.
     /// </summary>
-    private int PartsNeeded()
+    private int PartsFor(float deepest)
     {
-        ref float depth = ref MemoryMarshal.GetArrayDataReference(Depth);
-        var deepest = Vector<float>.Zero;
-        for (int y = 0; y < Height; y++)
-        {
-            int row = At(0, y);
-            for (int i = row; i < row + Width; i += Vector<float>.Count) deepest = Vector.MaxNative(deepest, Load(ref depth, i));
-        }
-        float most = 0f;
-        for (int i = 0; i < Vector<float>.Count; i++) most = MathF.Max(most, deepest[i]);
-        float crossed = MathF.Sqrt(2f * Settings.Gravity * most) * Settings.StepSeconds / Settings.CellSize;
+        float crossed = MathF.Sqrt(2f * Settings.Gravity * deepest) * Settings.StepSeconds / Settings.CellSize;
         return Math.Clamp((int)MathF.Ceiling(crossed / MaxCrossed), 1, MaxParts);
     }
 
@@ -72,11 +158,11 @@ public sealed partial class FlowGrid
         ref float depth = ref MemoryMarshal.GetArrayDataReference(Depth);
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
-        ref float speed = ref MemoryMarshal.GetArrayDataReference(_speed);
+        ref float speed = ref MemoryMarshal.GetArrayDataReference(Speed);
         for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
-            for (int i = row; i < row + Width; i += Vector<float>.Count)
+            for (int i = row + _from[y]; i < row + _to[y]; i += Vector<float>.Count)
             {
                 var alongX = (Load(ref flowX, i) + Load(ref flowX, i + 1)) * half;
                 var alongY = (Load(ref flowY, i) + Load(ref flowY, i + Stride)) * half;
@@ -163,19 +249,19 @@ public sealed partial class FlowGrid
         ref float depth = ref MemoryMarshal.GetArrayDataReference(Depth);
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
-        ref float speed = ref MemoryMarshal.GetArrayDataReference(_speed);
+        ref float speed = ref MemoryMarshal.GetArrayDataReference(Speed);
         // Results go to a second pair of arrays: updating in place would make each pipe depend on the order of the work.
         ref float nextX = ref MemoryMarshal.GetArrayDataReference(_nextX);
         ref float nextY = ref MemoryMarshal.GetArrayDataReference(_nextY);
         for (int y = 0; y <= Height; y++)
         {
             int row = At(0, y);
-            if (y < Height)
-                for (int i = row; i <= row + Width; i += Vector<float>.Count)
+            if (y < Height && _from[y] < _to[y])
+                for (int i = row + _from[y]; i <= row + _to[y]; i += Vector<float>.Count)
                     Store(Pipe(Load(ref depth, i - 2), Load(ref ground, i - 1), Load(ref depth, i - 1), Load(ref ground, i), Load(ref depth, i), Load(ref depth, i + 1),
                         Blend(ref flowX, i), Vector.MaxNative(Load(ref speed, i - 1), Load(ref speed, i)), k), ref nextX, i);
             // There is one more row of vertical pipes than of cells: the last one is the bottom rim.
-            for (int i = row; i < row + Width; i += Vector<float>.Count)
+            for (int i = row + _pipeFrom[y]; i < row + _pipeTo[y]; i += Vector<float>.Count)
                 Store(Pipe(Load(ref depth, i - 2 * Stride), Load(ref ground, i - Stride), Load(ref depth, i - Stride), Load(ref ground, i), Load(ref depth, i), Load(ref depth, i + Stride),
                     Blend(ref flowY, i), Vector.MaxNative(Load(ref speed, i - Stride), Load(ref speed, i)), k), ref nextY, i);
         }
@@ -235,7 +321,7 @@ public sealed partial class FlowGrid
         for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
-            for (int i = row; i < row + Width; i += Vector<float>.Count)
+            for (int i = row + _from[y]; i < row + _to[y]; i += Vector<float>.Count)
             {
                 var leaving = Vector.MaxNative(Load(ref flowX, i + 1), zero) - Vector.MinNative(Load(ref flowX, i), zero)
                     + Vector.MaxNative(Load(ref flowY, i + Stride), zero) - Vector.MinNative(Load(ref flowY, i), zero);
@@ -257,10 +343,10 @@ public sealed partial class FlowGrid
         for (int y = 0; y <= Height; y++)
         {
             int row = At(0, y);
-            if (y < Height)
-                for (int i = row; i <= row + Width; i += Vector<float>.Count)
+            if (y < Height && _from[y] < _to[y])
+                for (int i = row + _from[y]; i <= row + _to[y]; i += Vector<float>.Count)
                     Move(ref flowX, ref moveX, ref siltX, i, 1);
-            for (int i = row; i < row + Width; i += Vector<float>.Count)
+            for (int i = row + _pipeFrom[y]; i < row + _pipeTo[y]; i += Vector<float>.Count)
                 Move(ref flowY, ref moveY, ref siltY, i, Stride);
         }
     }
@@ -289,16 +375,15 @@ public sealed partial class FlowGrid
     {
         int across = Width / StretchCells, down = Height / StretchCells;
         int top = At(0, 0), bottom = At(0, Height);
-        for (int x = 0; x < Width; x++)
-        {
-            Count(x / StretchCells, -_moveY[top + x], -_siltY[top + x]);
+        for (int x = _pipeFrom[0]; x < _pipeTo[0]; x++) Count(x / StretchCells, -_moveY[top + x], -_siltY[top + x]);
+        for (int x = _pipeFrom[Height]; x < _pipeTo[Height]; x++)
             Count(across + down + (Width - 1 - x) / StretchCells, _moveY[bottom + x], _siltY[bottom + x]);
-        }
         for (int y = 0; y < Height; y++)
         {
             int left = At(0, y), right = At(Width, y);
-            Count(across + y / StretchCells, _moveX[right], _siltX[right]);
-            Count(2 * across + down + (Height - 1 - y) / StretchCells, -_moveX[left], -_siltX[left]);
+            if (_from[y] >= _to[y]) continue;
+            if (_to[y] == Width) Count(across + y / StretchCells, _moveX[right], _siltX[right]);
+            if (_from[y] == 0) Count(2 * across + down + (Height - 1 - y) / StretchCells, -_moveX[left], -_siltX[left]);
         }
 
         void Count(int stretch, float fluid, float silt)
@@ -320,7 +405,7 @@ public sealed partial class FlowGrid
         for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
-            for (int i = row; i < row + Width; i += Vector<float>.Count)
+            for (int i = row + _from[y]; i < row + _to[y]; i += Vector<float>.Count)
             {
                 Store(Load(ref depth, i) + (Load(ref moveX, i) - Load(ref moveX, i + 1))
                     + (Load(ref moveY, i) - Load(ref moveY, i + Stride)), ref depth, i);

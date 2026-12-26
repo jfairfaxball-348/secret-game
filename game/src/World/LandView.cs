@@ -16,6 +16,7 @@ public sealed partial class LandView : Node3D
 
     private readonly Land _land;
     private readonly FlowGrid _grid;
+    private readonly LandPicture _picture;
     private readonly byte[] _bytes, _slowBytes;
     private readonly Image _image, _slowImage;
     private readonly ImageTexture[] _states = new ImageTexture[2];
@@ -28,10 +29,11 @@ public sealed partial class LandView : Node3D
     /// <summary>Called before every fixed step.</summary>
     public Action<Land>? BeforeStep { get; set; }
 
-    public LandView(Land land, int meshCells)
+    public LandView(Land land)
     {
         _land = land;
         _grid = land.Grid;
+        _picture = new LandPicture(_grid);
         _bytes = new byte[_grid.Width * _grid.Height * 16];
         _slowBytes = new byte[_grid.Width * _grid.Height * 8];
         _image = Image.CreateEmpty(_grid.Width, _grid.Height, false, Image.Format.Rgbaf);
@@ -47,7 +49,7 @@ public sealed partial class LandView : Node3D
             Size = new Vector2(land.Wide, land.Deep),
             CustomAabb = new Aabb(-land.Wide / 2, -60, -land.Deep / 2, land.Wide, 160, land.Deep),
         };
-        SetMeshCells(meshCells);
+        SetMeshSquares(2 * (_grid.Width - 1));
         ShaderMaterial ground = Material("res://shaders/land.gdshader"), sides = Material("res://shaders/land_side.gdshader"), fluid = Material("res://shaders/fluid.gdshader");
         _materials = [ground, sides, fluid];
         ground.SetShaderParameter("layers", layers);
@@ -58,11 +60,14 @@ public sealed partial class LandView : Node3D
         Bind();
     }
 
-    /// <summary>How finely the surfaces are drawn. Independent of the simulation's own grid.</summary>
-    public void SetMeshCells(int cells)
+    /// <summary>
+    /// How finely the surfaces are drawn. Two squares to a cell put a corner on every middle and every edge of a cell, which is
+    /// where the smooth surface bends (see state.gdshaderinc). Slopes for lighting are worked out at the corners, so fewer look coarser.
+    /// </summary>
+    public void SetMeshSquares(int squares)
     {
-        _mesh.SubdivideWidth = cells - 2;
-        _mesh.SubdivideDepth = cells - 2;
+        _mesh.SubdivideWidth = squares - 1;
+        _mesh.SubdivideDepth = squares - 1;
     }
 
     private ShaderMaterial Material(string path)
@@ -92,7 +97,8 @@ public sealed partial class LandView : Node3D
     private ArrayMesh SideMesh()
     {
         const int rows = 24;
-        int around = _grid.Width * 2;
+        // As many as the ground's mesh has along a side, or cracks would show between the two.
+        int around = 2 * (_grid.Width - 1);
         var vertices = new Vector3[(around + 1) * 4 * (rows + 1)];
         var uv = new Vector2[vertices.Length];
         var down = new Vector2[vertices.Length];
@@ -164,22 +170,7 @@ public sealed partial class LandView : Node3D
 
     private void Encode()
     {
-        Span<float> pixels = MemoryMarshal.Cast<byte, float>(_bytes.AsSpan());
-        int p = 0;
-        for (int y = 0; y < _grid.Height; y++)
-        {
-            int row = _grid.At(0, y);
-            for (int x = 0; x < _grid.Width; x++, p += 4)
-            {
-                int i = row + x;
-                float depth = _grid.Depth[i];
-                pixels[p] = _grid.Ground[i];
-                pixels[p + 1] = depth;
-                pixels[p + 2] = _grid.Silt[i];
-                float fx = (_grid.FlowX[i] + _grid.FlowX[i + 1]) * 0.5f, fy = (_grid.FlowY[i] + _grid.FlowY[i + _grid.Stride]) * 0.5f;
-                pixels[p + 3] = MathF.Sqrt(fx * fx + fy * fy) / MathF.Max(depth, 0.05f);
-            }
-        }
+        _picture.Write(MemoryMarshal.Cast<byte, float>(_bytes.AsSpan()));
         _image.SetData(_grid.Width, _grid.Height, false, Image.Format.Rgbaf, _bytes);
     }
 

@@ -47,6 +47,8 @@ public sealed partial class FlowGrid
     /// <summary>Resistance to wear of the rock now under each cell. 1 is soft earth. Follows from <see cref="Layers"/> as the ground is cut.</summary>
     public readonly float[] Hardness;
     public readonly Layers Layers;
+    /// <summary>How fast the fluid in each cell was moving after the last step, m/s. Follows from the flows. Means nothing where there is no fluid.</summary>
+    public readonly float[] Speed;
 
     /// <summary>Flow across each cell's left edge and top edge, in m²/s. Positive runs right and down.</summary>
     public float[] FlowX { get; private set; }
@@ -89,7 +91,12 @@ public sealed partial class FlowGrid
         _share = Field();
         _load = Field();
         _felt = Field();
-        _speed = Field();
+        Speed = Field();
+        _from = new int[height];
+        _to = new int[height];
+        _pipeFrom = new int[height + 1];
+        _pipeTo = new int[height + 1];
+        _raw = new int[2 * height];
         RimUnits = new long[2 * (width + height) / StretchCells];
         RimSiltUnits = new long[RimUnits.Length];
     }

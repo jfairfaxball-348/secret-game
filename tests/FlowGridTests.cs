@@ -144,6 +144,37 @@ public class FlowStabilityTests
 
 public class FlowOracleTests
 {
+    /// <summary>Rows where nothing can move are skipped. That must be a pure saving: same state, bit for bit, at every moment.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void Skipping_what_cannot_move_changes_nothing(ulong seed)
+    {
+        Land quick = TestLand.HillAndHollow(64, seed), full = TestLand.HillAndHollow(64, seed);
+        full.Grid.NothingSleeps = true;
+        var rng = new Rng(seed);
+        for (int i = 0; i < 1500; i++)
+        {
+            // Bursts at random places, some on the rim and some very deep, with quiet between, so that rows wake and fall asleep.
+            float x = rng.Range(-50, 50), y = rng.Range(-50, 50), radius = rng.Range(2, 9), amount = rng.Range(1, 400);
+            bool pour = rng.Chance(0.02f), draw = rng.Chance(0.05f), dryUp = rng.Chance(0.006f);
+            foreach (Land land in (Land[])[quick, full])
+            {
+                if (i == 700) land.Springs.Clear();
+                if (pour) land.Pour(x, y, radius, land.Grid.UnitsOf(amount));
+                if (draw) land.Draw(y, x, radius, land.Grid.UnitsOf(amount));
+                // Everything on one side gone at once: whole rows fall asleep while their old flows are still in memory.
+                if (dryUp) for (int n = 0; n < 8; n++) land.Draw(x, y, 70f, long.MaxValue / 4);
+                land.Step();
+            }
+            if (i % 5 == 0) Assert.Equal(full.Fingerprint(), quick.Fingerprint());
+        }
+        Assert.Equal(full.Fingerprint(), quick.Fingerprint());
+        Assert.Equal(0, quick.Unaccounted);
+    }
+
     /// <summary>
     /// The same step written as plainly as possible, one cell at a time. The fast version must match it
     /// to the last bit, which also proves the result does not depend on vector width.
