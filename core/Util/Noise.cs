@@ -36,6 +36,63 @@ public static class Noise
         return (top + (bottom - top) * v) * 1.41421356f;
     }
 
+    /// <summary><see cref="Gradient"/> that begins again every so many units both ways, so that it can fill a texture without a seam.</summary>
+    public static float Tiled(float x, float y, int period, uint seed) => Tiled(x, y, period, period, seed);
+
+    /// <summary>The same with a period of its own along each axis.</summary>
+    public static float Tiled(float x, float y, int periodX, int periodY, uint seed)
+    {
+        int ix = (int)MathF.Floor(x), iy = (int)MathF.Floor(y);
+        float fx = x - ix, fy = y - iy;
+        float u = fx * fx * fx * (fx * (fx * 6f - 15f) + 10f);
+        float v = fy * fy * fy * (fy * (fy * 6f - 15f) + 10f);
+        int left = Wrap(ix, periodX), right = Wrap(ix + 1, periodX), top = Wrap(iy, periodY), bottom = Wrap(iy + 1, periodY);
+        float a = Corner(left, top, fx, fy, seed);
+        float b = Corner(right, top, fx - 1f, fy, seed);
+        float c = Corner(left, bottom, fx, fy - 1f, seed);
+        float d = Corner(right, bottom, fx - 1f, fy - 1f, seed);
+        float upper = a + (b - a) * u, lower = c + (d - c) * u;
+        return (upper + (lower - upper) * v) * 1.41421356f;
+    }
+
+    /// <summary>Several octaves of <see cref="Tiled"/>, each twice as fine as the last, normalised to roughly [-1, 1].</summary>
+    public static float TiledFractal(float x, float y, int period, uint seed, int octaves, float gain = 0.5f)
+    {
+        float sum = 0f, amplitude = 1f, total = 0f;
+        for (int i = 0; i < octaves; i++)
+        {
+            sum += Tiled(x, y, period, seed + (uint)i * 0x9E3779B9u) * amplitude;
+            total += amplitude;
+            amplitude *= gain;
+            x *= 2f;
+            y *= 2f;
+            period *= 2;
+        }
+        return sum / total;
+    }
+
+    /// <summary>
+    /// Distances from a place to the nearest and the second nearest of some scattered points, about one to a unit square,
+    /// that begin again every so many units both ways. For bubbles, grains and cracks.
+    /// </summary>
+    public static (float Nearest, float Second) TiledPoints(float x, float y, int period, uint seed)
+    {
+        int ix = (int)MathF.Floor(x), iy = (int)MathF.Floor(y);
+        float nearest = 9f, second = 9f;
+        for (int j = iy - 1; j <= iy + 1; j++)
+            for (int i = ix - 1; i <= ix + 1; i++)
+            {
+                uint h = Hash(Wrap(i, period), Wrap(j, period), seed);
+                float dx = i + 0.1f + 0.8f * (h & 0xFFFF) / 65535f - x, dy = j + 0.1f + 0.8f * (h >> 16) / 65535f - y;
+                float away = dx * dx + dy * dy;
+                if (away < nearest) (nearest, second) = (away, nearest);
+                else if (away < second) second = away;
+            }
+        return (MathF.Sqrt(nearest), MathF.Sqrt(second));
+    }
+
+    private static int Wrap(int i, int period) => (i % period + period) % period;
+
     /// <summary>Several octaves of <see cref="Gradient"/>, normalised to roughly [-1, 1].</summary>
     public static float Fractal(float x, float y, uint seed, int octaves, float lacunarity = 2.03f, float gain = 0.5f)
     {

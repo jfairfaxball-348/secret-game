@@ -19,14 +19,16 @@ public sealed partial class TestScene : Node3D
 
     public Land Land { get; private set; } = null!;
     public LandView View { get; private set; } = null!;
-    public DirectionalLight3D Sun { get; private set; } = null!;
-    public Environment Environment { get; private set; } = null!;
+    public Heavens Heavens { get; private set; } = null!;
+    public DirectionalLight3D Sun => Heavens.Sun;
+    public Environment Environment => Heavens.Environment;
 
     /// <summary>
     /// Options: --land=hill|hollow, --cells=256, --seed=1, --do="pour:x,y,radius,rate@from-to; ..." (see <see cref="LandScript"/>),
     /// --set="Name=value;..." for any <see cref="FlowSettings"/>, --load=file to start from a saved land instead, --turn=speed of the circling camera,
-    /// --view=eye x,y,z,target x,y,z for a fixed one, --near=x,z,turn,distance,rise/... for the distance the game is played
-    /// at: it looks at that place on the ground, where a figure of a person's height stands. Several places take turns of half a second.
+    /// --view=eye x,y,z,target x,y,z for a fixed one, --fov=how wide it sees in degrees, --near=x,z,turn,distance,rise/... for the distance the game is played
+    /// at: it looks at that place on the ground, where a figure of a person's height stands. Several places take turns of half a second,
+    /// the first of them until half a second after --near-from=seconds.
     /// </summary>
     public TestScene(RunOptions options)
     {
@@ -45,36 +47,15 @@ public sealed partial class TestScene : Node3D
         Land = saved.Length > 0 ? LandFile.Read(System.IO.File.ReadAllBytes(saved), settings)
             : hill ? TestLand.Hill(cells, _options.Seed, settings) : TestLand.HillAndHollow(cells, _options.Seed, settings);
         var script = LandScript.Parse(_options.Text("do", hill && saved.Length == 0 ? "pour:-3,1,3.5,10@0-22" : ""));
-        AddChild(View = new LandView(Land) { BeforeStep = script.Act });
-        AddChild(Sun = new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-34, 142, 0),
-            LightColor = new Color(1f, 0.93f, 0.82f),
-            LightEnergy = 1.5f,
-            ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 260f,
-        });
-        var sky = new Sky { SkyMaterial = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") } };
-        AddChild(new WorldEnvironment
-        {
-            Environment = Environment = new Environment
-            {
-                BackgroundMode = Environment.BGMode.Sky,
-                Sky = sky,
-                AmbientLightSource = Environment.AmbientSource.Sky,
-                AmbientLightEnergy = 0.9f,
-                TonemapMode = Environment.ToneMapper.Agx,
-                SsaoEnabled = true,
-                GlowEnabled = true,
-            },
-        });
+        AddChild(Heavens = new Heavens(Palette.Half));
+        AddChild(View = new LandView(Land, Heavens) { BeforeStep = script.Act });
         if (_near.Length > 0 && !_options.Has("nobody"))
             AddChild(_figure = new MeshInstance3D
             {
                 Mesh = new CapsuleMesh { Radius = 0.34f, Height = 1.8f },
                 MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.05f, 0.05f, 0.06f), Roughness = 0.7f },
             });
-        _camera = new Camera3D { Fov = 42f, Far = 1200f };
+        _camera = new Camera3D { Fov = _options.Number("fov", 42f), Far = 1200f };
         AddChild(_camera);
         PlaceCamera();
         _camera.MakeCurrent();
@@ -95,7 +76,7 @@ public sealed partial class TestScene : Node3D
         }
         if (_near.Length > 0)
         {
-            float[] n = _near[Mathf.Min((int)(_time / 0.5), _near.Length - 1)];
+            float[] n = _near[Mathf.Clamp((int)((_time - _options.Number("near-from", 0f)) / 0.5), 0, _near.Length - 1)];
             FlowGrid grid = Land.Grid;
             var feet = new Vector3(n[0], LandPicture.Smooth(grid, grid.Ground, Land.CellX(n[0]), Land.CellY(n[1])), n[1]);
             float turn = Mathf.DegToRad(n[2]), rise = Mathf.DegToRad(n[4]);

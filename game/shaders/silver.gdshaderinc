@@ -1,0 +1,47 @@
+// The one bright stuff in the game. Below a clear, smooth surface that mirrors, it is full of tiny flakes that lie along every
+// current and mirror too, each current another part of the sky. That is what makes slow folds of light and dark in it. It also
+// shines a little of itself. All of this goes into EMISSION and the light function, and ALBEDO stays black, so that the engine
+// adds nothing of its own. Include look and sky first.
+varying vec3 lie;        // which way the flakes face, in view space. From fragment() to light()
+varying vec4 body;       // rgb: colour of the flakes, a: how smooth the surface is
+
+const vec3 FLAKES_DARK = vec3(0.045, 0.075, 0.088);
+const vec3 FLAKES_BRIGHT = vec3(0.90, 0.92, 0.91);
+
+float schlick(float base, float facing) {
+	return base + (1.0 - base) * pow(clamp(1.0 - facing, 0.0, 1.0), 5.0);
+}
+
+// The sky as a rough mirror shows it: no shapes, no edges.
+vec3 soft_sky(vec3 d) {
+	float up = d.y;
+	vec3 level = sky_mist + sky_veil * 0.35;
+	vec3 colour = up > 0.0 ? mix(level, sky_high, smoothstep(0.0, 0.95, up)) : mix(level, sky_deep, smoothstep(0.0, 0.6, -up));
+	float around = atan(d.z, d.x) / TAU;
+	float drape = smoothstep(0.42, 0.66, textureLod(matter, vec2(around * 3.0, up * 0.11 + 0.13), 4.0).g);
+	return colour * (0.5 + 1.3 * drape);
+}
+
+// What the fluid gives off apart from the light of the sun. "folds" is how much light its currents carry, 0 to 1.
+vec3 silver_emission(vec3 flakes, float folds, vec3 normal, vec3 flake, vec3 view, vec3 mirror, float thick, float froth) {
+	float facing = max(dot(normal, view), 0.0);
+	float shine = schlick(0.26, facing) * (1.0 - 0.8 * froth);
+	vec3 satin = soft_sky(reflect(-view, flake)) * 1.5;
+	vec3 round_about = mix(sky_mist * 0.6, sky_mist + sky_veil * 0.4, normal.y * 0.5 + 0.5);
+	vec3 own = glow_tint * folds * folds * folds * mix(0.10, 0.34, thick);
+	return flakes * (satin * (1.0 - froth) + round_about * mix(0.35, 1.0, froth)) * (1.0 - 0.6 * shine) + own + mirror * shine;
+}
+
+void light() {
+	vec3 lit = LIGHT_COLOR * ATTENUATION / PI;
+	vec3 between = normalize(LIGHT + VIEW);
+	float smooth_part = body.a;
+	// Flakes: a broad sheen where they face half way between eye and light.
+	float sheen = pow(clamp(dot(lie, between), 0.0, 1.0), 22.0);
+	float even = clamp((dot(NORMAL, LIGHT) + 0.2) / 1.2, 0.0, 1.0);
+	// The surface: a hard glint.
+	float rough = mix(0.34, 0.12, smooth_part), a2 = rough * rough * rough * rough;
+	float n_h = clamp(dot(NORMAL, between), 0.0, 1.0), d = n_h * n_h * (a2 - 1.0) + 1.0;
+	float glint = min(a2 / (4.0 * d * d), 10.0) * step(0.0, dot(NORMAL, LIGHT));
+	SPECULAR_LIGHT += lit * (body.rgb * (even * mix(0.70, 0.17, smooth_part) + sheen * 1.15 * smooth_part) + glint * 0.35);
+}

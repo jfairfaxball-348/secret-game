@@ -20,7 +20,7 @@ public sealed class RunOptions
         // the land
         "land", "cells", "seed", "set", "load", "do",
         // the camera
-        "view", "near", "nobody", "turn",
+        "view", "fov", "near", "near-from", "nobody", "turn",
     };
 
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);

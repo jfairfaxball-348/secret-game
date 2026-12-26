@@ -1,12 +1,13 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 #include "state.gdshaderinc"
+#include "look.gdshaderinc"
 #include "rock.gdshaderinc"
 
 varying vec2 grid_uv;
 varying vec4 here;
 varying vec3 world;
-varying float level;
+varying vec3 level;
 
 void vertex() {
 	vec4 state, along_x, along_z;
@@ -15,20 +16,44 @@ void vertex() {
 	here = state;
 	VERTEX.y = here.r;
 	NORMAL = normalize(vec3(-along_x.r, 1.0, -along_z.r));
-	level = NORMAL.y;
-	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	level = NORMAL;
+	world = VERTEX;
 }
 
 void fragment() {
-	vec2 lying = textureLod(slow, grid_uv, 0.0).rg;
+	vec4 lying = texture(slow, grid_uv);
+	vec3 normal = normalize(level);
+	float blur = fwidth(world.y);
+	float groove;
+	vec3 rock = rock_at(world, normal, lying.g, blur, groove);
+	float steep = smoothstep(0.25, 0.55, 1.0 - normal.y);
 
-	vec3 silt = vec3(0.70, 0.675, 0.61) * (0.90 + 0.16 * grain(world * 3.1));
-	vec3 colour = mix(rock_at(world, lying.g), silt, smoothstep(0.01, 0.12, lying.r));
-	float dust = smoothstep(0.80, 0.97, level) * 0.35;
-	colour = mix(colour, vec3(0.60, 0.575, 0.51) * (0.82 + 0.25 * grain(world * 2.3)), dust);
+	// Whatever is level gathers dust, thickest where nothing ever washed it away.
+	vec2 face = vec2(along_face(world, normal), world.y * 1.6);
+	float grit = texture(matter, world.xz * 0.45).a, broad = texture(matter, world.xz * 0.017 + 0.4).g;
+	float mottle = mix(texture(matter, world.xz * 0.06).g, texture(matter, face * 0.06).g, steep);
+	float torn = mix(texture(matter, world.xz * 0.23).g, texture(matter, face * 0.23).g, steep);
+	float flat_enough = clamp((normal.y - 0.775 + (mottle - 0.5) * 0.18 + (torn - 0.5) * 0.14 + (grit - 0.5) * 0.05 + groove * 0.07) * 20.0 + 0.5, 0.0, 1.0);
+	vec3 powder = dust * mix(vec3(0.70, 0.80, 0.80), vec3(1.10, 1.07, 1.03), smoothstep(0.30, 0.70, broad)) * (0.86 + 0.26 * mottle) * (0.92 + 0.18 * grit);
+	vec3 silt = dust * vec3(1.10, 1.08, 1.05) * (0.90 + 0.20 * grit);
+	vec3 colour = mix(rock * (0.92 + 0.16 * grit), powder, flat_enough * 0.90);
+	float covered = smoothstep(0.02, 0.15, lying.r + (grit - 0.5) * 0.05);
+	colour = mix(colour, silt, covered);
 
-	float wet = smoothstep(-0.03, 0.01, here.g);
-	ALBEDO = colour * mix(1.0, 0.45, wet);
-	ROUGHNESS = mix(0.92, 0.35, wet);
-	SPECULAR = 0.35;
+	// It is fired clay, and crazed all over with fine cracks. Fluid that has gone leaves silver in them for a while.
+	float plates = texture(matter, world.xz * 0.047 + (mottle - 0.5) * 0.03).r, crazing = texture(matter, world.zx * 0.19 + 0.37).r;
+	float open_here = smoothstep(0.40, 0.62, texture(matter, world.xz * 0.031 + 0.17).g);
+	float craze = max((1.0 - smoothstep(0.02, 0.26, plates)) * mix(0.35, 1.0, open_here), (1.0 - smoothstep(0.05, 0.45, crazing)) * 0.45 * open_here);
+	craze *= 1.0 - smoothstep(0.10, 0.34, 1.0 - normal.y);
+	colour *= 1.0 - 0.42 * craze * (1.0 - 0.7 * covered);
+
+	float damp = lying.b;
+	float wet = max(smoothstep(-0.035, 0.0, here.g), damp * 0.75);
+	float shade = 1.0 - 0.45 * smoothstep(-0.30, 0.0, here.g);
+	ALBEDO = colour * mix(1.0, 0.40, wet) * shade;
+	ROUGHNESS = mix(0.95, 0.32, wet);
+	SPECULAR = mix(0.22, 0.6, wet);
+	EMISSION = colour * light_of_fluid(world, normal) * shade + glow_tint * craze * smoothstep(0.05, 0.9, damp) * 0.9;
+	vec3 bumped = normalize(normal + vec3(0.0, groove * 0.35 * (1.0 - flat_enough), 0.0));
+	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
 }

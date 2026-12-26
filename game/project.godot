@@ -37,3 +37,54 @@ project/solution_directory="../"
 
 renderer/rendering_method="forward_plus"
 rendering_device/driver.windows="vulkan"
+
+[shader_globals]
+
+sun_towards={
+"type": "vec3",
+"value": Vector3(0, 1, 0)
+}
+sun_tint={
+"type": "vec3",
+"value": Vector3(0.2, 0.2, 0.2)
+}
+sky_high={
+"type": "vec3",
+"value": Vector3(0.2, 0.2, 0.2)
+}
+sky_mist={
+"type": "vec3",
+"value": Vector3(0.2, 0.2, 0.2)
+}
+sky_deep={
+"type": "vec3",
+"value": Vector3(0.2, 0.2, 0.2)
+}
+sky_veil={
+"type": "vec3",
+"value": Vector3(0.2, 0.2, 0.2)
+}
+shape_tint={
+"type": "vec3",
+"value": Vector3(0.2, 0.2, 0.2)
+}
+bone={
+"type": "vec3",
+"value": Vector3(0.2, 0.2, 0.2)
+}
+slate={
+"type": "vec3",
+"value": Vector3(0.2, 0.2, 0.2)
+}
+dust={
+"type": "vec3",
+"value": Vector3(0.2, 0.2, 0.2)
+}
+glow_tint={
+"type": "vec3",
+"value": Vector3(0.2, 0.2, 0.2)
+}
+moment={
+"type": "float",
+"value": 0.0
+}

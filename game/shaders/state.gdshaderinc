@@ -35,6 +35,20 @@ void smooth_state(vec2 uv, out vec4 value, out vec4 along_x, out vec4 along_z) {
 	along_z *= cells / extent;
 }
 
+// The same smooth surface through any map of the land, without its slopes, from four looks at a texture that blends between cells.
+vec4 smooth_look(sampler2D map, vec2 uv) {
+	vec2 p = uv * cells - 0.5, middle = floor(p + 0.5), f = p - middle;
+	vec2 first = 0.5 * (0.5 - f) * (0.5 - f), last = 0.5 * (0.5 + f) * (0.5 + f), half_middle = 0.5 * (0.75 - f * f);
+	vec2 low = first + half_middle, high = last + half_middle;
+	vec2 a = (middle - 1.0 + half_middle / low + 0.5) / cells, b = (middle + last / high + 0.5) / cells;
+	return low.y * (low.x * textureLod(map, a, 0.0) + high.x * textureLod(map, vec2(b.x, a.y), 0.0))
+		+ high.y * (low.x * textureLod(map, vec2(a.x, b.y), 0.0) + high.x * textureLod(map, b, 0.0));
+}
+
+vec4 smooth_map(sampler2D before, sampler2D now, vec2 uv) {
+	return mix(smooth_look(before, uv), smooth_look(now, uv), blend);
+}
+
 // The land is drawn in tiles that share these numbers. Where a corner of a tile lies on the whole land, 0 to 1. Snapped to the
 // corners of the squares, and the corner put exactly there, so that neighbouring tiles agree to the last bit and no crack shows.
 uniform float squares = 510.0;
