@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Hands;
+using SecretGame.Core.Play;
 using SecretGame.Game.Harness;
 using SecretGame.Game.World;
 using Environment = Godot.Environment;
@@ -37,7 +38,7 @@ public sealed partial class PlayScene : Node3D
     public Environment Environment => Heavens.Environment;
 
     /// <summary>
-    /// The land: --land=hill|hollow|dam, --cells=256, --seed=1, --do="pour:x,y,radius,rate@from-to; ..." (see <see cref="LandScript"/>),
+    /// The land: --land=toys|hill|hollow|dam, --cells=256, --seed=1, --do="pour:x,y,radius,rate@from-to; ..." (see <see cref="LandScript"/>),
     /// --set="Name=value;..." for any <see cref="FlowSettings"/>, --load=file to start from a saved land instead.
     ///
     /// Who is on it: --at=x,z,above,turn for where they begin, how many metres above the ground, and looking which way in degrees, --weight=0.5,
@@ -63,7 +64,7 @@ public sealed partial class PlayScene : Node3D
         Shaders.Unseen = _options.Has("unseen");
         int cells = _options.Whole("cells", 256);
         FlowSettings settings = new FlowSettings().Changed(_options.Text("set", ""));
-        string name = _options.Text("land", "hollow");
+        string name = _options.Text("land", "toys");
         string saved = _options.Text("load", "");
         Land = saved.Length > 0 ? LandFile.Read(System.IO.File.ReadAllBytes(saved), settings)
             : TestLand.Named(name, cells, _options.Seed, settings);
@@ -91,11 +92,12 @@ public sealed partial class PlayScene : Node3D
                 script.Act(land);
             },
         });
+        View.AddChild(new SinkerView(View, Heavens));
         AddChild(_camera = new Camera3D { Fov = _options.Number("fov", 42f), Far = 1200f });
         bool empty = _options.Has("nobody") || (_view != null || _options.Has("turn")) && !_options.Has("at");
         if (!empty)
         {
-            exchange = new Exchange(View, Land);
+            exchange = new Exchange(Land, View);
             exchange.Carry(_options.Number("weight", 0.5f));
             var sketch = new Sketch();
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
@@ -111,7 +113,8 @@ public sealed partial class PlayScene : Node3D
             else if (_view != null || _options.Has("turn")) Player.Filmed = _ => Fixed();
             float[] at = _options.Numbers("at") ?? [];
             float Of(int index, float usual) => index < at.Length ? at[index] : usual;
-            Player.Begin(Of(0, 0f), Of(1, 0f), Of(2, 45f), Mathf.DegToRad(Of(3, 0f)));
+            bool toys = name == "toys" && saved.Length == 0;
+            Player.Begin(Of(0, toys ? ToyLand.Start.X : 0f), Of(1, toys ? ToyLand.Start.Y : 0f), Of(2, 45f), Mathf.DegToRad(Of(3, 0f)));
         }
         _camera.MakeCurrent();
         PlaceCamera();

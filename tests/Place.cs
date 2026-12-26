@@ -1,3 +1,4 @@
+using System.Numerics;
 using SecretGame.Core.Figure;
 
 namespace SecretGame.Tests;
@@ -12,4 +13,6 @@ internal sealed class Place(Func<float, float, float> height, Func<float, float,
     public bool Has(float x, float z) => MathF.Abs(x) < half && MathF.Abs(z) < half;
     public float GroundAt(float x, float z) => height(x, z);
     public float DepthAt(float x, float z) => depth?.Invoke(x, z) ?? 0f;
+    public Vector2 Flow { get; init; }
+    public Vector2 FlowAt(float x, float z) => Flow;
 }

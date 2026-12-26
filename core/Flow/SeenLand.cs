@@ -8,11 +8,15 @@ namespace SecretGame.Core.Flow;
 /// <param name="At">The middle of its foot.</param>
 /// <param name="Full">How much of what it could hold is in it, 0 to 1.</param>
 /// <param name="Hung">Where the line that it hangs from comes down, if it is one of two on one line.</param>
-public readonly record struct SeenSinker(Vector3 At, Vector3 Speed, Vector2 Tilt, float Turn, float Radius, float Tall, float Full, bool Gone, Vector2? Hung)
+public readonly record struct SeenSinker(Vector3 At, Vector3 Speed, Vector2 Tilt, float Turn, float Radius, float Tall, float Full, bool Rests, bool Gone, Vector2? Hung)
 {
     public float Top => At.Y + Tall;
+    /// <summary>How high its top is, so far from its middle. It leans.</summary>
+    public float TopAt(float dx, float dz) => Top + Tilt.X * dx + Tilt.Y * dz;
     /// <summary>How wide it is at a height above its foot.</summary>
     public float WideAt(float above) => Radius * (1f - (1f - Sinker.Narrow) * Math.Clamp(above / Tall, 0f, 1f));
+    /// <summary>See <see cref="Sinker.Mass"/>.</summary>
+    public float Mass => Sinker.MassOf(Radius, Full);
 }
 
 /// <summary>
@@ -60,7 +64,7 @@ public sealed class SeenLand : IGround
         for (int k = 0; k < all.Count; k++)
         {
             Sinker s = all[k];
-            _sinkers[_next][k] = new SeenSinker(s.At, s.Speed, s.Tilt, s.Turn, s.Radius, s.Tall, s.Full, s.Gone, s.Partner >= 0 ? s.Hung : null);
+            _sinkers[_next][k] = new SeenSinker(s.At, s.Speed, s.Tilt, s.Turn, s.Radius, s.Tall, s.Full, s.Rests, s.Gone, s.Partner >= 0 ? s.Hung : null);
         }
     }
 

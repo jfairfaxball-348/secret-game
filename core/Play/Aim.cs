@@ -1,0 +1,231 @@
+using System.Numerics;
+using SecretGame.Core.Figure;
+using SecretGame.Core.Flow;
+
+namespace SecretGame.Core.Play;
+
+/// <summary>
+/// Where somebody pours to, and from where they draw. Nobody ever has to aim. How hard they pour says how far it goes, and their own speed takes it further. It leans towards a
+/// sinker that is more or less in front of them. It never falls on a slope from which it would only run back to their feet, if the crest is near enough to reach
+/// over. And drawing finds the deepest fluid ahead, unless they stand in some already.
+/// </summary>
+public sealed class Aim(Footing ground)
+{
+    /// <summary>How far a pour goes at its weakest and at its strongest, in metres, from somebody who stands still.</summary>
+    public const float Nearest = 2.6f, Farthest = 10.5f;
+    /// <summary>A key is either down or not. So a pour begins this strong at most, and takes this long to become as strong as was asked.</summary>
+    private const float Begins = 0.35f, Swells = 0.8f;
+    /// <summary>How far off somebody can draw from, and how much lower that may lie.</summary>
+    private const float Draws = 8f, Lower = 11f;
+
+    private bool _pours, _draws;
+    private float _swollen = Begins;
+    /// <summary>How much higher than the higher end the arc goes, so that it clears whatever lies between.</summary>
+    private float _arc;
+    private int _steps;
+
+    /// <summary>How hard it is poured, 0 to 1.</summary>
+    public float Strength { get; private set; }
+    /// <summary>Where it is meant to come down, in which sinker if in any (or -1), and how fast it has to leave the hand for that.</summary>
+    public Vector3 Place { get; private set; }
+    public int Into { get; private set; } = -1;
+    public Vector3 Speed { get; private set; }
+    /// <summary>When something in the air will catch it. More than it needs to come down, if nothing will.</summary>
+    public float Seconds { get; private set; }
+
+    /// <summary>From where it is drawn, out of which sinker if out of any (or -1), and whether there is anything to draw at all.</summary>
+    public Vector3 Source { get; private set; }
+    public int Of { get; private set; } = -1;
+    public bool Found { get; private set; }
+
+    public void Begin() => (_pours, _draws, _swollen, Strength, Into, Of, Found) = (false, false, Begins, 0f, -1, -1, false);
+
+    // ---- pouring ---------------------------------------------------------------------------------------
+
+    /// <summary>Call in every step of the body.</summary>
+    /// <param name="asked">How hard is asked for, 0 to 1.</param>
+    /// <param name="rides">The sinker that they stand on, or -1.</param>
+    public void Pour(Body body, Vector3 hand, float asked, int rides)
+    {
+        _steps++;
+        if (asked <= 0f) { (_pours, _swollen, Strength, Into) = (false, Begins, 0f, -1); return; }
+        _swollen = MathF.Min(1f, _swollen + (1f - Begins) * Body.StepSeconds / Swells);
+        Strength = MathF.Min(asked, _swollen);
+        if (!_pours || _steps % 4 == 0) Choose(body, hand, rides);
+        Vector3 wanted = Launch(hand, Place, _arc);
+        // It swings over from one place to the next.
+        Speed = _pours ? Vector3.Lerp(Speed, wanted, 1f - MathF.Exp(-Body.StepSeconds / 0.07f)) : wanted;
+        _pours = true;
+        Seconds = Caught(hand);
+    }
+
+    private void Choose(Body body, Vector3 hand, int rides)
+    {
+        var at = new Vector2(body.At.X, body.At.Z);
+        Vector2 ahead = body.Ahead;
+        float far = Nearest + (Farthest - Nearest) * MathF.Pow(Strength, 1.25f) + MathF.Max(Vector2.Dot(body.Level, ahead), 0f) * 0.4f;
+        Into = Faced(at, ahead, 0.45f, far + 2.5f, rides, Into, s => s.Top < hand.Y + 7f && s.Full < 0.999f, out SeenSinker best);
+        if (Into >= 0)
+        {
+            // Where it will be by the time.
+            Vector3 top = best.At + new Vector3(0f, best.Tall, 0f), speed = Launch(hand, top, _arc = Clears(hand, top));
+            Place = top + best.Speed * MathF.Min(Falls(hand.Y, speed.Y, top.Y), 1.5f);
+            return;
+        }
+        float to = Beyond(at, ahead, far, body.At.Y);
+        Vector2 place = at + ahead * to;
+        Place = new Vector3(place.X, ground.Land.Has(place.X, place.Y) ? Surface(place) : body.At.Y - 6f, place.Y);
+        _arc = Clears(hand, Place);
+    }
+
+    /// <summary>How high the arc has to be to come over all ground between two places. As flat as it may, or it looks lame, and if nothing helps as flat as ever.</summary>
+    private float Clears(Vector3 from, Vector3 to)
+    {
+        float far = new Vector2(to.X - from.X, to.Z - from.Z).Length(), flat = 0.2f + 0.04f * far;
+        for (float arc = flat; arc < flat + 3f; arc += 0.4f)
+        {
+            Vector3 speed = Launch(from, to, arc);
+            float all = Falls(from.Y, speed.Y, to.Y);
+            bool clear = true;
+            // The last bit of the way it may come down as it likes.
+            for (int i = 1; i <= 19 && clear; i++)
+            {
+                float t = all * i / 20f;
+                Vector3 at = from + speed * t;
+                if ((1f - i / 20f) * far < 1.7f) break;
+                clear = !ground.Land.Has(at.X, at.Z) || at.Y - 0.5f * Flights.Pull * t * t > Surface(new Vector2(at.X, at.Z)) + 0.4f;
+            }
+            if (clear) return arc;
+        }
+        return flat;
+    }
+
+    private float Surface(Vector2 at) => ground.Land.GroundAt(at.X, at.Y) + ground.Land.DepthAt(at.X, at.Y);
+
+    /// <summary>How far to pour, so that it does not only run back: over the next crest, if that is near enough.</summary>
+    private float Beyond(Vector2 at, Vector2 ahead, float far, float feet)
+    {
+        float Height(float d) => at + ahead * d is var p && ground.Land.Has(p.X, p.Y) ? Surface(p) : float.MinValue;
+        if (Height(far) < feet + 0.7f) return far;
+        float highest = float.MinValue;
+        for (float d = MathF.Max(far - 1f, 1f); d < Farthest + 2f; d += 0.4f)
+        {
+            float high = Height(d);
+            // Far enough behind it, for whatever comes down there heaps up at first.
+            if (high < highest - 0.35f) return d + 1.5f;
+            highest = MathF.Max(highest, high);
+        }
+        return far;
+    }
+
+    /// <summary>The sinker that is most in front of somebody, of those that will do, or -1. The one they had before counts a little more than others.</summary>
+    /// <param name="aside">How far to the side it may be, in radians.</param>
+    private int Faced(Vector2 at, Vector2 ahead, float aside, float far, int rides, int before, Predicate<SeenSinker> will, out SeenSinker best)
+    {
+        int found = -1;
+        float least = 1f;
+        best = default;
+        foreach (var (k, s) in ground.Around)
+        {
+            Vector2 to = new Vector2(s.At.X, s.At.Z) - at;
+            float away = to.Length();
+            if (k == rides || away > far + s.Radius || !will(s)) continue;
+            float turn = MathF.Abs(MathF.Atan2(to.X * ahead.Y - to.Y * ahead.X, Vector2.Dot(to, ahead)));
+            // Close by it takes up more room.
+            turn = MathF.Max(turn - MathF.Atan(0.6f * s.Radius / MathF.Max(away, 0.5f)), 0f);
+            float cost = turn / aside + 0.03f * away - (k == before ? 0.3f : 0f);
+            if (cost < least && turn < aside * (k == before ? 1.3f : 1f)) (least, found, best) = (cost, k, s);
+        }
+        return found;
+    }
+
+    /// <summary>How fast something has to leave one place to come down at another, in an arc that goes so much higher than the higher of the two.</summary>
+    private Vector3 Launch(Vector3 from, Vector3 to, float arc)
+    {
+        var level = new Vector2(to.X - from.X, to.Z - from.Z);
+        float up = MathF.Sqrt(2f * Flights.Pull * (MathF.Max(to.Y - from.Y, 0f) + arc));
+        level /= Falls(from.Y, up, to.Y);
+        return new Vector3(level.X, up, level.Y);
+    }
+
+    /// <summary>When something that leaves a height that fast upwards comes down to another, in seconds.</summary>
+    private float Falls(float from, float up, float to) => (up + MathF.Sqrt(MathF.Max(up * up + 2f * Flights.Pull * (from - to), 0f))) / Flights.Pull;
+
+    /// <summary>When it gets into a sinker, whether that was meant or not.</summary>
+    private float Caught(Vector3 hand)
+    {
+        const float dt = 1f / 30f;
+        Vector3 at = hand, speed = Speed;
+        for (int i = 1; i < 60 && ground.Around.Length > 0; i++)
+        {
+            at += speed * dt;
+            speed.Y -= Flights.Pull * dt;
+            foreach (var (_, s) in ground.Around)
+            {
+                // Its own speed counts as well: some of them move a lot in a second.
+                Vector3 off = at - s.At - s.Speed * (i * dt);
+                if (off.Y > s.Tall || off.Y < 0f) continue;
+                float wide = s.WideAt(off.Y);
+                if (off.X * off.X + off.Z * off.Z < wide * wide) return i * dt;
+            }
+        }
+        return 9f;
+    }
+
+    // ---- drawing ---------------------------------------------------------------------------------------
+
+    /// <summary>Call in every step of the body.</summary>
+    public void Draw(Body body, Vector3 hand, float asked, int rides)
+    {
+        if (asked <= 0f) { (_draws, Of, Found) = (false, -1, false); return; }
+        if (!_draws || _steps % 4 == 0) Find(body, hand, rides);
+        _draws = Found;
+    }
+
+    private void Find(Body body, Vector3 hand, int rides)
+    {
+        var at = new Vector2(body.At.X, body.At.Z);
+        Vector2 ahead = body.Ahead;
+        Of = Faced(at, ahead, 0.6f, Draws, -1, Of, s => s.Full > 0.004f && MathF.Abs(s.Top - hand.Y) < Lower, out SeenSinker best);
+        if (Of < 0 && rides >= 0)
+            foreach (var (k, s) in ground.Around) if (k == rides && s.Full > 0.01f) (Of, best) = (k, s);
+        if (Of >= 0)
+        {
+            Source = best.At + new Vector3(0f, best.Tall, 0f);
+            Found = true;
+            return;
+        }
+        SeenLand land = ground.Land;
+        bool low = body.At.Y - (land.Has(at.X, at.Y) ? Surface(at) : -99f) < 1.5f;
+        // Whoever stands in it takes it from there.
+        if (low && Deep(at) > 0.2f) { Head(at, 0f); return; }
+        float most = 0.02f, away = 0f;
+        Vector2 where = at;
+        for (int a = -2; a <= 2; a++)
+        {
+            var (sin, cos) = MathF.SinCos(a * 0.35f);
+            var way = new Vector2(ahead.X * cos - ahead.Y * sin, ahead.X * sin + ahead.Y * cos);
+            for (float d = low ? 1.5f : 0f; d <= Draws; d += 1.3f)
+            {
+                Vector2 there = at + way * d;
+                if (!land.Has(there.X, there.Y) || MathF.Abs(Surface(there) - hand.Y) > Lower) continue;
+                float good = MathF.Min(Deep(there), 1.2f) * (1f - 0.13f * MathF.Abs(a)) * (1f - 0.06f * d);
+                if (good > most) (most, where, away) = (good, there, d);
+            }
+        }
+        // With nothing ahead it calls in what little there is around it.
+        if (away == 0f && !low) { Found = most > 0.02f && Head(where, 0f); return; }
+        Head(where, away);
+    }
+
+    private float Deep(Vector2 at) => ground.Land.DepthAt(at.X, at.Y);
+
+    /// <summary>Goes there, but not at a jump: whatever rises from there would tear.</summary>
+    private bool Head(Vector2 to, float away)
+    {
+        var from = new Vector2(Source.X, Source.Z);
+        if (_draws && (to - from).Length() is var far && far > 0.2f && far < 12f) to = from + (to - from) * (0.2f / far);
+        Source = new Vector3(to.X, ground.Land.Has(to.X, to.Y) ? Surface(to) : Source.Y, to.Y);
+        return Found = true;
+    }
+}

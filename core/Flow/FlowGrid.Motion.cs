@@ -27,6 +27,7 @@ public sealed partial class FlowGrid
         SpreadAwake();
         _seconds = Settings.StepSeconds / Parts;
         Array.Clear(RimNow);
+        Raised.Clear();
         float[] felt = Ground;
         for (int part = 0; part < Parts; part++)
         {
@@ -199,8 +200,11 @@ public sealed partial class FlowGrid
             for (int y = patch.Y0; y <= patch.Y1; y++)
                 for (int x = patch.X0; x <= patch.X1; x++)
                 {
-                    float off = patch.Away(x, y) - radius;
-                    if (off < 1.5f) _felt[At(x, y)] = MathF.Max(_felt[At(x, y)], top - MathF.Max(off, 0f) * steep);
+                    float off = patch.Away(x, y) - radius, high = top - MathF.Max(off, 0f) * steep;
+                    int i = At(x, y);
+                    if (off >= 1.5f || high <= _felt[i]) continue;
+                    Raised.Add((i, high - _felt[i]));
+                    _felt[i] = high;
                 }
         return _felt;
     }

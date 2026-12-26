@@ -38,6 +38,8 @@ public sealed class Onlooker
     public float Pitch => _pitch;
     public float Yaw => _yaw;
     public float Distance => _distance;
+    /// <summary>From the body to the place where its hands are at work, along x and z, or nothing if they are not. It looks there as well, and a little from the side: from right behind, whatever flies there would hide where it comes down.</summary>
+    public Vector2 Heeds { get; set; }
     /// <summary>How much of the shaking the player wants, 0 to 1.</summary>
     public float ShakeShare { get; set; } = 1f;
 
@@ -71,6 +73,7 @@ public sealed class Onlooker
         Vector2 ahead = Ahead;
         float towards = MathF.Max(-Vector2.Dot(level, ahead), 0f);
         Vector2 lead = level * 0.30f - ahead * (towards * 0.22f);
+        lead += Heeds * 0.28f;
         if (lead.Length() > 4.5f) lead *= 4.5f / lead.Length();
         _lead += (lead - _lead) * Share(0.55f);
         // Of somebody who walks along the bottom one sees the place above them.
@@ -99,6 +102,11 @@ public sealed class Onlooker
         {
             float off_ = MathF.Atan2(Cross(ahead, _sun), Vector2.Dot(ahead, _sun)), best = off_ >= 0f ? 1.45f : -1.45f, lacking = off_ - best;
             drift = Math.Clamp(-lacking * 1.2f, -1f, 1f) * 0.10f * MathF.Min((_still - 2.5f) / 3f, 1f);
+        }
+        if (Heeds.LengthSquared() > 6f)
+        {
+            float a = MathF.Atan2(Cross(ahead, Heeds), Vector2.Dot(ahead, Heeds)), best = a >= 0f ? 0.42f : -0.42f;
+            if (MathF.Abs(a) < 0.42f) drift = (best - a) * 1.8f * (1f - Smooth(speed, 4f));
         }
         float nudged = -nudge.X * 1.9f;
         _turn += (Math.Clamp(pull + room + drift, -1.1f, 1.1f) + nudged - _turn) * Share(nudge.X != 0f ? 0.10f : 0.22f);

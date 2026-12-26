@@ -174,6 +174,15 @@ public sealed class LandPicture
                 ((Load(ref grounds, i) + shown) * sure).CopyTo(_top, i);
             }
         }
+        // Where something stands under the fluid, what is above it is not at the bottom.
+        foreach (var (i, by) in g.Raised)
+        {
+            if (_shown[i] <= 0f) continue;
+            _shown[i] += by;
+            _sure[i] = 1f;
+            _near[i] = _shown[i];
+            _top[i] = g.Ground[i] + _shown[i];
+        }
     }
 
     /// <summary>Carries the surface on into the cells beside those where it is known, and evens out the thin ones on banks.</summary>

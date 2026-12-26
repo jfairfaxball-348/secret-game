@@ -9,7 +9,7 @@ namespace SecretGame.Core.Look;
 /// </summary>
 public sealed class Solid
 {
-    private enum Kind { Cone, Ball, Ring }
+    private enum Kind { Cone, Ball, Ring, Drum }
 
     /// <param name="A">One end, or the middle.</param>
     /// <param name="B">The other end, or the three radii.</param>
@@ -45,6 +45,20 @@ public sealed class Solid
         return this;
     }
 
+    /// <summary>A round block that stands upright, with edges that are rounded off this much.</summary>
+    public Solid Drum(int bone, Vector3 foot, float tall, float radiusFoot, float radiusTop, float edge)
+    {
+        _parts.Add(new Part(Kind.Drum, bone, foot, new Vector3(tall, edge, 0f), radiusFoot, radiusTop, 0f, false, Matrix4x4.Identity, Vector3.One));
+        return this;
+    }
+
+    /// <summary>Takes away what a limb from one place to another would fill.</summary>
+    public Solid Bore(Vector3 a, Vector3 b, float radiusA, float radiusB, float soft)
+    {
+        _parts.Add(new Part(Kind.Cone, 0, a, b, radiusA, radiusB, soft, true, Matrix4x4.Identity, Vector3.One));
+        return this;
+    }
+
     /// <summary>Two bones that move past each other, as legs do. Nothing hangs between them: whatever lies there stays with a third.</summary>
     public Solid Apart(int a, int b, int keeps)
     {
@@ -62,6 +76,16 @@ public sealed class Solid
             // Rounder than a straight cone: limbs swell.
             float away = (from - along * t).Length() - (p.RadiusA + (p.RadiusB - p.RadiusA) * t);
             return away * MathF.Min(p.Squeeze.X, MathF.Min(p.Squeeze.Y, p.Squeeze.Z));
+        }
+        if (p.Kind == Kind.Drum)
+        {
+            float edge = p.B.Y, half = 0.5f * p.B.X - edge, foot = p.RadiusA - edge, top = p.RadiusB - edge;
+            var q = new Vector2(new Vector2(at.X - p.A.X, at.Z - p.A.Z).Length(), at.Y - p.A.Y - 0.5f * p.B.X);
+            // From the flat ends, and from the side.
+            var flat = new Vector2(q.X - MathF.Min(q.X, q.Y < 0f ? foot : top), MathF.Abs(q.Y) - half);
+            Vector2 upper = new(top, half), side = new(top - foot, 2f * half);
+            Vector2 off = q - upper + side * Math.Clamp(Vector2.Dot(upper - q, side) / side.LengthSquared(), 0f, 1f);
+            return (off.X < 0f && flat.Y < 0f ? -1f : 1f) * MathF.Sqrt(MathF.Min(flat.LengthSquared(), off.LengthSquared())) - edge;
         }
         Vector3 own = Vector3.Transform(at - p.A, p.Turn);
         if (p.Kind == Kind.Ring)
@@ -112,7 +136,8 @@ public sealed class Solid
         {
             if (p.Carves) continue;
             float widest = p.Kind == Kind.Ring ? MathF.Max(p.B.X, p.B.Y) + p.B.Z : p.Kind == Kind.Cone ? MathF.Max(p.RadiusA, p.RadiusB) * MathF.Max(p.Squeeze.X, MathF.Max(p.Squeeze.Y, p.Squeeze.Z)) : MathF.Max(p.B.X, MathF.Max(p.B.Y, p.B.Z));
-            Vector3 a = p.A * p.Squeeze, b = p.Kind == Kind.Cone ? p.B * p.Squeeze : p.A, r = new(widest + 2f * cell);
+            if (p.Kind == Kind.Drum) widest = MathF.Max(p.RadiusA, p.RadiusB);
+            Vector3 a = p.A * p.Squeeze, b = p.Kind == Kind.Cone ? p.B * p.Squeeze : p.Kind == Kind.Drum ? p.A + new Vector3(0f, p.B.X, 0f) : p.A, r = new(widest + 2f * cell);
             low = Vector3.Min(low, Vector3.Min(a, b) - r);
             high = Vector3.Max(high, Vector3.Max(a, b) + r);
         }

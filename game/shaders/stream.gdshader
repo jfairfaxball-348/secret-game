@@ -6,11 +6,12 @@ render_mode cull_back, depth_prepass_alpha;
 #include "sky.gdshaderinc"
 #include "silver.gdshaderinc"
 
-// Fluid being poured (see Stream.cs). UV.x goes around the rope, UV.y along it, which is how long that bit has been falling.
-uniform sampler2D poured : filter_nearest, repeat_disable; // a column for each step. Above: from where, and how much. Below: how fast
+// Fluid that runs through the air (see Stream.cs). UV.x goes around the rope, UV.y along it, which is how long that bit has been on its way.
+uniform sampler2D poured : filter_nearest, repeat_disable; // a column for each step. Above: from where, and how much. Below: how fast, and when it is caught
+uniform vec4 hand = vec4(0.0); // if w is 1 it is drawn towards this place and not poured
 uniform int latest = 0;
 uniform float step_seconds = 0.0333;
-uniform float gravity = 7.0;
+uniform float gravity = 22.0;
 uniform float turned = 0.0;
 const int ROWS = 64;
 
@@ -30,19 +31,30 @@ void vertex() {
 	float back = max((1.0 - blend) + age / step_seconds, 0.0);
 	int newer = (latest - int(back) + 2 * ROWS) % ROWS, older = (newer - 1 + ROWS) % ROWS;
 	vec4 from = mix(texelFetch(poured, ivec2(newer, 0), 0), texelFetch(poured, ivec2(older, 0), 0), fract(back));
-	vec3 thrown = mix(texelFetch(poured, ivec2(newer, 1), 0).xyz, texelFetch(poured, ivec2(older, 1), 0).xyz, fract(back));
-	vec3 centre = from.xyz + thrown * age - vec3(0.0, 0.5 * gravity * age * age, 0.0);
-	onward = thrown - vec3(0.0, gravity * age, 0.0);
+	vec4 thrown = mix(texelFetch(poured, ivec2(newer, 1), 0), texelFetch(poured, ivec2(older, 1), 0), fract(back));
+	// Whatever catches it ends it there.
+	float ends = max(thrown.w, 0.01), way = min(age / ends, 1.0);
+	age = min(age, ends);
+	vec3 centre = from.xyz + thrown.xyz * age - vec3(0.0, 0.5 * gravity * age * age, 0.0);
+	onward = thrown.xyz - vec3(0.0, gravity * age, 0.0);
+	// The hand has moved since. The nearer it has come, the more it knows of that.
+	vec3 off = (hand.xyz - from.xyz - thrown.xyz * ends + vec3(0.0, 0.5 * gravity * ends * ends, 0.0)) * hand.w;
+	centre += off * way * way;
+	onward += off * 2.0 * way / ends;
 	float speed = max(length(onward), 0.8), radius = sqrt(max(from.a, 0.0) / (PI * speed));
+	radius *= mix(1.0, mix(1.7, 0.55, way) * sqrt(smoothstep(0.0, 0.14, way)), hand.w) * (way < 1.0 ? 1.0 : 0.0);
 	vec3 down = onward / speed;
-	vec3 side = normalize(cross(down, abs(down.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+	// It stays in the upright plane in which it was thrown, more or less. What points out of that plane is never along it.
+	vec2 level = thrown.xz + vec2(0.002, 0.001);
+	vec3 side = normalize(vec3(level.y, 0.0, -level.x));
+	side = normalize(side - down * dot(side, down));
 	vec3 front = cross(down, side);
 	// It is not round but fluted, and turns as it falls.
 	// The last corner around it is the first again, to the last bit, or the sky would shine through between them.
 	float share = UV.x > 0.999 ? 0.0 : UV.x, turn = share * TAU, born = turned - age / 8.0;
 	float flutes = strand(share, born, 3.0);
 	outwards = side * cos(turn) + front * sin(turn);
-	radius *= (0.72 + 0.56 * flutes) * sqrt(smoothstep(0.0, 0.35, age));
+	radius *= (0.72 + 0.56 * flutes) * mix(sqrt(smoothstep(0.0, 0.35, age)), 1.0, hand.w);
 	// Where it lands it spreads into what is there, on each side as low as that lies there.
 	vec3 edge = centre + outwards * radius;
 	vec4 here, along_x, along_z;

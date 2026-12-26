@@ -1,6 +1,6 @@
 using Godot;
 
-namespace SecretGame.Game.Play;
+namespace SecretGame.Game;
 
 /// <summary>Places and directions, from the engine's kind into that of core and back. They mean the same in both.</summary>
 internal static class Across

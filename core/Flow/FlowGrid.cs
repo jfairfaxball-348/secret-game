@@ -237,6 +237,9 @@ public sealed partial class FlowGrid
 
     private readonly List<(Patch Patch, float Radius, float Top)> _stands = [];
 
+    /// <summary>By how much whatever stood there in the last step was higher than the ground, for each cell where it was. If there is fluid in such a cell, that stands on top.</summary>
+    internal readonly List<(int Cell, float By)> Raised = [];
+
     /// <summary>How far a dent throws what was in it, as a multiple of its own radius.</summary>
     public const float DentThrows = 1.8f;
 

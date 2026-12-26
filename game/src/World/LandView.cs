@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Godot;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Look;
+using SecretGame.Core.Play;
 using SecretGame.Core.Util;
 
 namespace SecretGame.Game.World;
@@ -17,7 +19,7 @@ namespace SecretGame.Game.World;
 /// would be a hitch. Here nobody notices. So while a step is under way nothing else may touch the land: whoever wants to know
 /// where the ground is asks <see cref="Seen"/>, and whoever wants to change it does so in <see cref="BeforeStep"/>.
 /// </summary>
-public sealed partial class LandView : Node3D
+public sealed partial class LandView : Node3D, IShows
 {
     private const int SlowEvery = 6;
 
@@ -85,7 +87,9 @@ public sealed partial class LandView : Node3D
     private readonly RimFalls _falls;
     private readonly SprayView _spray;
 
-    private readonly Stream _stream;
+    /// <summary>Whatever somebody pours, what they draw into each hand, then what runs over a full sinker, and last what a script pours.</summary>
+    private readonly Stream[] _ropes = new Stream[Exchange.Ropes + 2];
+    private List<Knock> _knocks = [], _knocksNext = [];
     /// <summary>Where a pour lands, how wide it is there, and how much of a stir it makes, 0 to 1.</summary>
     private Vector4 _landing;
     private bool _pouring;
@@ -108,6 +112,9 @@ public sealed partial class LandView : Node3D
 
     /// <summary>The land as it is on the screen. May be asked at any time.</summary>
     public SeenLand Seen { get; }
+
+    /// <summary>What has happened to the sinkers since the last frame, for this frame only.</summary>
+    public IReadOnlyList<Knock> Knocks => _knocks;
 
     /// <summary>
     /// Called before every fixed step, on the thread of the land, while the main thread draws. It may pour, draw and press, and call
@@ -162,8 +169,9 @@ public sealed partial class LandView : Node3D
 
         ShaderMaterial ground = Material("res://shaders/land.gdshader"), sides = Material("res://shaders/land_side.gdshader");
         _surface = Material("res://shaders/fluid.gdshader");
-        ShaderMaterial falls = Material("res://shaders/falls.gdshader"), drops = Material("res://shaders/rim_drop.gdshader"), droplets = Material("res://shaders/droplet.gdshader"), stream = Material("res://shaders/stream.gdshader");
-        _materials = [ground, sides, _surface, falls, drops, droplets, stream];
+        ShaderMaterial falls = Material("res://shaders/falls.gdshader"), drops = Material("res://shaders/rim_drop.gdshader"), droplets = Material("res://shaders/droplet.gdshader");
+        ShaderMaterial[] ropes = Array.ConvertAll(_ropes, _ => Material("res://shaders/stream.gdshader"));
+        _materials = [ground, sides, _surface, falls, drops, droplets, .. ropes];
         foreach (ShaderMaterial material in _materials)
         {
             heavens.Dress(material);
@@ -179,7 +187,7 @@ public sealed partial class LandView : Node3D
         }
         AddChild(_falls = new RimFalls(land, falls, drops));
         AddChild(_spray = new SprayView(land, droplets));
-        AddChild(_stream = new Stream(land, stream));
+        for (int i = 0; i < _ropes.Length; i++) AddChild(_ropes[i] = new Stream(land, ropes[i]));
         SetMeshSquares(2 * (_grid.Width - 1));
         Bind();
         Rehearse();
@@ -221,7 +229,7 @@ public sealed partial class LandView : Node3D
     {
         foreach (MeshInstance3D tile in _fluid) tile.Visible = true;
         _falls.Rehearse();
-        _stream.Visible = true;
+        foreach (Stream rope in _ropes) rope.Visible = true;
     }
 
     /// <summary>
@@ -234,15 +242,48 @@ public sealed partial class LandView : Node3D
     /// <param name="lands">Where it lands, along x and z.</param>
     public void Pour(Vector3 from, Vector3 speed, float flow, Vector2 lands)
     {
-        _stream.Pour(from, speed, flow);
-        float arrives = MathF.Sqrt(speed.LengthSquared() + 2f * _grid.Settings.Gravity * MathF.Max(from.Y - LandPicture.Smooth(_grid, _grid.Ground, _land.CellX(lands.X), _land.CellY(lands.Y)), 0f));
+        _ropes[^1].Pour(from, speed, flow);
+        float arrives = MathF.Sqrt(speed.LengthSquared() + 2f * Flights.Pull * MathF.Max(from.Y - LandPicture.Smooth(_grid, _grid.Ground, _land.CellX(lands.X), _land.CellY(lands.Y)), 0f));
         _landing = new Vector4(lands.X, lands.Y, MathF.Sqrt(flow / (MathF.PI * MathF.Max(arrives, 1f))), _landing.W);
         _pouring = true;
     }
 
-    /// <summary>Throws up droplets where something hits the fluid. Call it in <see cref="BeforeStep"/>.</summary>
-    /// <param name="hard">How fast they leave, in m/s.</param>
-    public void Splash(Vector2 at, float radius, float hard, int many) => _spray.Splash(at, radius, hard, many);
+    void IShows.Rope(int which, System.Numerics.Vector3 from, System.Numerics.Vector3 speed, float flow, float seconds) => _ropes[which].Pour(from.Out(), speed.Out(), flow, seconds);
+
+    void IShows.Splash(System.Numerics.Vector2 at, float radius, float hard, int many) => _spray.Splash(at.Out(), radius, hard, many);
+
+    /// <summary>Where the hands are that draw, in every frame.</summary>
+    public void Hands(Vector3 left, Vector3 right)
+    {
+        _ropes[1].Towards(left);
+        _ropes[2].Towards(right);
+    }
+
+    /// <summary>Something thrown has come down on the land: the fluid there is stirred. If several things do at once, the one with the most.</summary>
+    private void Landed()
+    {
+        long most = 0;
+        foreach (Landing l in _land.Flights.News)
+        {
+            if (l.Into >= 0 || l.Units <= most) continue;
+            most = l.Units;
+            float flow = (float)(_grid.CubicMetresOf(l.Units) / _grid.Settings.StepSeconds) * Exchange.Shown;
+            _landing = new Vector4(l.At.X, l.At.Z, MathF.Sqrt(flow / (MathF.PI * MathF.Max(l.Speed.Length(), 1f))), _landing.W);
+            _pouring = true;
+        }
+        most = 0;
+        foreach (var (_, from, speed, units) in _land.Flights.Over)
+        {
+            if (units <= most) continue;
+            most = units;
+            _ropes[Exchange.Ropes].Pour(from.Out(), speed.Out(), (float)(_grid.CubicMetresOf(units) / _grid.Settings.StepSeconds) * Exchange.Shown);
+        }
+        foreach (Knock k in _land.Sinkers.News)
+        {
+            _knocksNext.Add(k);
+            if (k.Wet && !k.Together) _spray.Splash(new Vector2(k.At.X, k.At.Z), k.Radius * 1.05f, 2f + 0.28f * k.Hard, 20 + (int)(9f * k.Hard * k.Radius));
+        }
+    }
 
     /// <summary>Lets the fluid know somebody by this picture. See likeness.gdshaderinc.</summary>
     public void Know(Texture2D likeness) => _surface.SetShaderParameter("likeness", likeness);
@@ -368,6 +409,7 @@ public sealed partial class LandView : Node3D
         double step = _grid.Settings.StepSeconds;
         Laps.Clear();
         Aside.Clear();
+        _knocks.Clear();
         _clock += delta;
         // Never wait for a step that takes longer than usual: for a moment the land stands still, and everything else goes on.
         if (_helper.Busy && _clock >= Behind && (Exact || _helper.Ready)) TakeOver();
@@ -388,7 +430,7 @@ public sealed partial class LandView : Node3D
         foreach (ShaderMaterial material in _materials) material.SetShaderParameter(BlendName, (float)blend);
         _falls.Move(now);
         _spray.Move(now);
-        _stream.Move(now);
+        foreach (Stream rope in _ropes) rope.Move(now);
         var (a, b, c, d) = Drift.Shares(moment);
         _surface.SetShaderParameter(SharesName, new Vector4(a, b, c, d));
         _surface.SetShaderParameter(TurnsName, new Vector4(Drift.Turn(0, moment), Drift.Turn(1, moment) + 0.37f, Drift.Turn(2, moment) + 0.71f, Drift.Turn(3, moment) + 0.13f));
@@ -409,11 +451,12 @@ public sealed partial class LandView : Node3D
             _work.Begin();
             BeforeStep?.Invoke(_land);
             _land.Step();
+            Landed();
             _work.Lap(0);
             _drift.Step();
             _falls.Step();
             _spray.Step();
-            _stream.Step();
+            foreach (Stream rope in _ropes) rope.Step();
             // The ring of ripples comes and goes in a third of a second.
             _landing.W = Mathf.MoveToward(_landing.W, _pouring ? 1f : 0f, 3f * _grid.Settings.StepSeconds);
             if (_pouring) _drift.Churned(_land.CellX(_landing.X), _land.CellY(_landing.Y), _landing.Z / _grid.Settings.CellSize, 0.62f);
@@ -441,6 +484,7 @@ public sealed partial class LandView : Node3D
         _work.Taken.CopyTo(Aside.Taken, 0);
         _steps = _grid.Steps;
         Seen.Turn();
+        (_knocks, _knocksNext) = (_knocksNext, _knocks);
         if (!_draws) return;
         _now ^= 1;
         foreach (Moving moving in _moving) moving.Send(_now);
@@ -450,7 +494,7 @@ public sealed partial class LandView : Node3D
         _surface.SetShaderParameter(LandingName, _landing);
         _falls.Send();
         _spray.Send();
-        _stream.Send();
+        foreach (Stream rope in _ropes) rope.Send();
         if (_slowNew)
         {
             _slowSent = _grid.Steps / SlowEvery;

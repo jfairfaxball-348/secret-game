@@ -3,6 +3,7 @@ using Godot;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Hands;
+using SecretGame.Core.Play;
 using SecretGame.Core.Util;
 using SecretGame.Game.World;
 using Num2 = System.Numerics.Vector2;
@@ -20,10 +21,9 @@ public sealed partial class Player : Node3D
 
     private readonly LandView _view;
     private readonly Controls _controls;
-    private readonly Exchange _exchange;
+    private readonly Somebody _who;
     private readonly Camera3D _camera;
     private readonly Figurine _figure;
-    private readonly Bearing _bearing = new();
     private readonly Tether _tether;
     private readonly Cord _cord = new();
     private readonly Plumb _plumb = new();
@@ -37,36 +37,34 @@ public sealed partial class Player : Node3D
     private readonly Func<Num2, Num2> _meant;
     private double _clock;
     private Shown _before, _now;
-    /// <summary>How much it pours and draws at the moment, 0 to 1, as its arms show it.</summary>
-    private float _pours, _draws;
     /// <summary>The last places where it stood well, the older one first, and for how long it has been standing well.</summary>
     private Num3 _safe, _safer;
     private float _stood;
     /// <summary>How thick the haze before the eye is.</summary>
     private float _haze;
 
-    public Body Body { get; } = new();
+    public Body Body => _who.Body;
     public Onlooker Eye { get; }
     /// <summary>Where the picture is taken from, if not from the eye: from place, target and width of view as seen by whoever films it.</summary>
     public Func<Vector3, (Vector3 Eye, Vector3 Target, float Fov)>? Filmed { get; set; }
 
     public Player(LandView view, Heavens heavens, Controls controls, Exchange exchange, Camera3D camera, Hints hints)
     {
-        (_view, _controls, _exchange, _camera) = (view, controls, exchange, camera);
+        (_view, _controls, _camera) = (view, controls, camera);
+        _who = new Somebody(view.Seen, exchange);
         AddChild(_hints = hints);
         Eye = new Onlooker(heavens.Towards.In());
         _meant = Eye.Meant;
         AddChild(_figure = new Figurine(Build.Default, heavens, view));
         AddChild(_tether = new Tether(heavens, view));
         view.Know(_likeness.Picture);
-        AddChild(_traces = new Traces(view, heavens, controls, exchange, Eye, _likeness));
+        AddChild(_traces = new Traces(view, heavens, controls, _who, Eye, _likeness));
         AddChild(_veil = new Veil(heavens));
     }
 
     /// <summary>Puts it somewhere above the land, looking that way.</summary>
     public void Begin(float x, float z, float above, float yaw)
     {
-        Body.Weight = _exchange.Weight;
         _safe = _safer = new Num3(x, _view.Seen.GroundAt(x, z) + _view.Seen.DepthAt(x, z), z);
         (_stood, _haze) = (0f, 0f);
         Appear(_safe + new Num3(0f, above, 0f), default, yaw, yaw);
@@ -75,11 +73,10 @@ public sealed partial class Player : Node3D
     /// <summary>From one step to the next it is somewhere else.</summary>
     private void Appear(Num3 at, Num3 speed, float facing, float yaw)
     {
-        Body.Drop(at, speed, facing);
+        _who.Begin(at, speed, facing);
         Eye.Begin(Body, yaw);
-        _bearing.Begin(Body, _view.Seen);
-        _cord.Begin(Body, _bearing.Pose);
-        _plumb.Begin(Body, _bearing.Pose);
+        _cord.Begin(Body, _who.Bearing.Pose);
+        _plumb.Begin(Body, _who.Bearing.Pose);
         for (int i = 0; i < 2; i++) Remember();
         _clock = 0;
         Draw(1f);
@@ -90,10 +87,10 @@ public sealed partial class Player : Node3D
     {
         (_poseBefore, _poseNow) = (_poseNow, _poseBefore);
         (_cordBefore, _cordNow) = (_cordNow, _cordBefore);
-        _bearing.Pose.CopyTo(_poseNow);
+        _who.Bearing.Pose.CopyTo(_poseNow);
         _cord.CopyTo(_cordNow);
         _before = _now;
-        _now = new Shown(Body.At, Eye.Eye, Eye.Target, Eye.Fov, _bearing.Drop, _bearing.Slosh, _plumb.From, _plumb.At);
+        _now = new Shown(Body.At, Eye.Eye, Eye.Target, Eye.Fov, _who.Bearing.Drop, _who.Bearing.Slosh, _plumb.From, _plumb.At);
     }
 
     /// <summary>Where the time goes, for measuring.</summary>
@@ -103,6 +100,7 @@ public sealed partial class Player : Node3D
     {
         Laps.Clear();
         Laps.Begin();
+        foreach (Knock knock in _view.Knocks) _traces.Knocked(knock);
         _clock += Math.Min(delta, 0.1);
         int due = (int)(_clock / Body.StepSeconds);
         if (due > 0)
@@ -113,22 +111,20 @@ public sealed partial class Player : Node3D
             Tidings tidings = Tidings.None;
             for (int i = 0; i < due; i++, wish = wish.Again)
             {
-                Body.Weight += (_exchange.Weight - Body.Weight) * 0.12f;
-                Body.Step(wish, _view.Seen);
+                _who.Step(wish);
                 tidings |= Body.Tidings;
-                _bearing.Step(Body, _view.Seen);
-                _cord.Step(Body, _bearing.Pose, _view.Seen);
-                _plumb.Step(Body, _bearing.Pose, _view.Seen);
-                _traces.Step(Body, _bearing);
+                _cord.Step(Body, _who.Bearing.Pose, _who.Ground);
+                _plumb.Step(Body, _who.Bearing.Pose, _who.Ground);
+                _traces.Step();
+                Num3 busy = (_who.Pouring > 0f ? _who.Aim.Place : _who.Drawing > 0f ? _who.Aim.Source : Body.At) - Body.At;
+                Eye.Heeds = new Num2(busy.X, busy.Z);
                 Eye.Step(Body, _view.Seen, nudge);
-                Arms(wish);
                 Remember();
                 Fall();
             }
-            Work(wish);
             Num3 at = Body.At;
-            bool wet = _view.Seen.Has(at.X, at.Z) && _view.Seen.DepthAt(at.X, at.Z) > 0.08f;
-            _hints.Watch(due * Body.StepSeconds, Body, tidings, wish.Move.LengthSquared() > 0.1f, wet, _pour.Much, _draws > 0.5f && wet ? wish.Draw : 0f);
+            bool wet = _who.Ground.Has(at.X, at.Z) && _who.Ground.DepthAt(at.X, at.Z) > 0.08f;
+            _hints.Watch(due * Body.StepSeconds, Body, tidings, wish.Move.LengthSquared() > 0.1f, wet, _who.Pouring, _who.Exchange.Came > 0f ? _who.Drawing : 0f);
             Laps.Lap(0);
         }
         Draw((float)(_clock / Body.StepSeconds));
@@ -157,53 +153,6 @@ public sealed partial class Player : Node3D
         Appear(over, new Num3(0f, -fast, 0f), Body.Facing, Eye.Yaw);
     }
 
-    /// <summary>One arm holds out what it pours. Both go down to what it draws.</summary>
-    private void Arms(in Wish wish)
-    {
-        bool inside = _view.Seen.Has(Body.At.X, Body.At.Z);
-        const float quick = 1f / 12f;
-        _pours += ((inside && _exchange.Weight > 0f ? MathF.Min(wish.Pour * 3f, 1f) : 0f) - _pours) * quick;
-        _draws += ((inside && Body.OnGround ? MathF.Min(wish.Draw * 3f, 1f) : 0f) - _draws) * quick;
-        if (_pours < 1e-3f) _pours = 0f;
-        if (_draws < 1e-3f) _draws = 0f;
-        _bearing.Stooping = _draws * (1f - _pours);
-        var ahead = new Num3(Body.Ahead.X, 0f, Body.Ahead.Y);
-        var left = new Num3(ahead.Z, 0f, -ahead.X);
-        Num3 low = Body.At + ahead * 0.42f + new Num3(0f, 0.42f, 0f);
-        _bearing.Reaching[0] = (low + left * 0.17f, _draws * (1f - 0.4f * _pours));
-        _bearing.Reaching[1] = _pours > _draws ? (_bearing.Pose[Joint.ShoulderR] + ahead * 0.54f - left * 0.05f + new Num3(0f, 0.10f, 0f), _pours) : (low - left * 0.17f, _draws);
-    }
-
-    /// <summary>What runs from its hand: from where, how fast, down to where, and how much, 0 to 1.</summary>
-    private (Vector3 From, Vector3 Speed, Vector2 Lands, float Much) _pour;
-
-    /// <summary>What the body does to the land.</summary>
-    private void Work(in Wish wish)
-    {
-        Num3 at = Body.At;
-        Num2 ahead = Body.Ahead;
-        // Out of the hand, as soon as that is raised.
-        Vector3 from = _bearing.Pose[Joint.FingersR].Out();
-        // Far enough that what piles up there does not bury whoever pours.
-        var speed = new Vector3(Body.Speed.X + ahead.X * 6.5f, 2.2f + Mathf.Max(Body.Speed.Y, -8f) * 0.5f, Body.Speed.Z + ahead.Y * 6.5f);
-        bool inside = _view.Seen.Has(at.X, at.Z);
-        _pour = (from, speed, Lands(from, speed), inside && _pours > 0.5f && _exchange.Weight > 0f ? wish.Pour : 0f);
-        _exchange.Want(_pour.Much, from, speed, _pour.Lands, inside && Body.OnGround ? wish.Draw : 0f, new Vector2(at.X, at.Z));
-    }
-
-    /// <summary>Where something that leaves there comes down.</summary>
-    private Vector2 Lands(Vector3 from, Vector3 speed)
-    {
-        const float dt = 0.03f;
-        for (int i = 0; i < 120; i++)
-        {
-            speed.Y -= _exchange.Gravity * dt;
-            from += speed * dt;
-            if (_view.Seen.Has(from.X, from.Z) && from.Y < _view.Seen.GroundAt(from.X, from.Z) + _view.Seen.DepthAt(from.X, from.Z)) break;
-        }
-        return new Vector2(from.X, from.Z);
-    }
-
     private static readonly StringName Standing = "standing";
 
     private void Draw(float share)
@@ -221,8 +170,10 @@ public sealed partial class Player : Node3D
         Span<Num3> cord = stackalloc Num3[Cord.Points];
         for (int i = 0; i < cord.Length; i++) cord[i] = Num3.Lerp(_cordBefore[i], _cordNow[i], share);
         _tether.Show(cord, Num3.Lerp(_before.Drop, _now.Drop, share), Num3.Lerp(_before.From, _now.From, share), Num3.Lerp(_before.Bob, _now.Bob, share), Body.Weight, at, eye);
-        bool pours = _pour.Much > 0f;
-        _likeness.Show(_drawn, cord, Body.Weight, pours, _drawn[Joint.FingersR], _pour.Speed.In(), _exchange.Gravity, pours ? _view.Seen.GroundAt(_pour.Lands.X, _pour.Lands.Y) + _view.Seen.DepthAt(_pour.Lands.X, _pour.Lands.Y) : 0f,
-            0.7f * Mathf.Sqrt(_pour.Much * Exchange.PourRate * Exchange.Shown / (Mathf.Pi * Mathf.Max(_pour.Speed.Length(), 1f))));
+        _view.Hands(_drawn[Joint.FingersL].Out(), _drawn[Joint.FingersR].Out());
+        float pours = _who.Pouring;
+        Num3 speed = _who.Aim.Speed;
+        _likeness.Show(_drawn, cord, Body.Weight, pours > 0f, _drawn[Joint.FingersR], speed, Flights.Pull, _who.Aim.Place.Y,
+            0.7f * Mathf.Sqrt(pours * Vessel.PourRate * Exchange.Shown / (Mathf.Pi * Mathf.Max(speed.Length(), 1f))));
     }
 }

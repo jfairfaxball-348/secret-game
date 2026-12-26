@@ -24,12 +24,21 @@ public readonly record struct Landing(Vector3 At, Vector3 Speed, long Units, int
 /// </summary>
 public sealed class Flights(Land land)
 {
+    /// <summary>
+    /// How hard it falls, in m/s². On the ground fluid is slow as honey, but it is weight itself, and falls like everything heavy here: whoever pours
+    /// must not have to wait for it.
+    /// </summary>
+    public const float Pull = 22f;
+
     /// <summary>Below this it has missed the land, and falls to whatever is below it.</summary>
     private const float Lost = -40f;
 
     public readonly List<Lump> All = [];
     /// <summary>What came down in the last step.</summary>
     public readonly List<Landing> News = [];
+
+    /// <summary>What ran over the edge of a full sinker in the last step: which one, from where, how fast, and how much.</summary>
+    public readonly List<(int Which, Vector3 From, Vector3 Speed, long Units)> Over = [];
 
     /// <summary>What missed the land and fell past it, in units.</summary>
     public long LostUnits { get; internal set; }
@@ -56,7 +65,9 @@ public sealed class Flights(Land land)
     internal void Step()
     {
         News.Clear();
-        float dt = land.Grid.Settings.StepSeconds, pull = land.Grid.Settings.Gravity;
+        Over.Clear();
+        const float pull = Pull;
+        float dt = land.Grid.Settings.StepSeconds;
         int left = 0;
         // What runs over an edge is thrown again, and has its turn in the next step.
         int many = All.Count;
@@ -112,7 +123,10 @@ public sealed class Flights(Land land)
                 var level = new Vector2(l.Speed.X, l.Speed.Z);
                 way = level.LengthSquared() > 0.01f ? Vector2.Normalize(level) : way;
                 Vector2 edge = way * (s.Radius * Sinker.Narrow + 0.2f);
-                All.Add(l with { At = new Vector3(s.At.X + edge.X, s.Top - 0.1f, s.At.Z + edge.Y), Speed = new Vector3(way.X * 1.6f + s.Speed.X, 0f, way.Y * 1.6f + s.Speed.Z) });
+                l.At = new Vector3(s.At.X + edge.X, s.Top - 0.1f, s.At.Z + edge.Y);
+                l.Speed = new Vector3(way.X * 1.6f + s.Speed.X, 0f, way.Y * 1.6f + s.Speed.Z);
+                All.Add(l);
+                Over.Add((k, l.At, l.Speed, l.Units));
                 return true;
             }
             if (off >= s.WideAt(above)) continue;

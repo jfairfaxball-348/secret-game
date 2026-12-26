@@ -25,7 +25,7 @@ public class SinkerTests
             Wait(land, 20f);
             float high = s.At.Y - 10f;
             Assert.True(high < last + 0.05f, $"{high} m with {full}, {last} m with less");
-            if (full == 0f) Assert.InRange(high, 12.5f, 13.5f);
+            if (full == 0f) Assert.InRange(high, Sinkers.High - 0.3f, Sinkers.High + 0.3f);
             if (full > 0.25f) Assert.True(s.Rests && high < 0.1f, $"{high} m with {full}");
             last = high;
         }
@@ -41,7 +41,7 @@ public class SinkerTests
         for (int i = 0; i < 300; i++) { land.Sinkers.Ride(0, s.Most / 2, Vector2.Zero); land.Step(); }
         Assert.True(s.Rests);
         Wait(land, 20f);
-        Assert.InRange(s.At.Y, 22f, 23.5f);
+        Assert.InRange(s.At.Y, 10f + Sinkers.High - 0.6f, 10f + Sinkers.High + 0.3f);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class SinkerTests
     public void Whatever_is_thrown_comes_down_when_and_where_it_should()
     {
         Land land = Level();
-        float g = land.Grid.Settings.Gravity, up = 3f, level = 6f, high = 1.5f;
+        float g = Flights.Pull, up = 3f, level = 6f, high = 1.5f;
         long units = land.Grid.UnitsOf(2f);
         land.Flights.Throw(new Vector3(-6f, 10f + high, 0f), new Vector3(level, up, 0f), 1.2f, units);
         float takes = (up + MathF.Sqrt(up * up + 2f * g * high)) / g;

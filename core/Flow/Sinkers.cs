@@ -55,7 +55,8 @@ public sealed class Sinker(float radius, float tall, long most)
     internal Vector3 Pushed;
 
     /// <summary>How hard it is to get going. An empty one of middle size counts 0.3, a full one 2.3.</summary>
-    public float Mass => (0.3f + 2f * Full) * (Radius / 1.5f) * (Radius / 1.5f);
+    public float Mass => MassOf(Radius, Full);
+    public static float MassOf(float radius, float full) => (0.3f + 2f * full) * (radius / 1.5f) * (radius / 1.5f);
 }
 
 /// <summary>Something that has just happened to one of them, for whoever shows it: where, how hard, in m/s, and how full it was.</summary>
@@ -67,8 +68,8 @@ public readonly record struct Knock(int Which, Vector3 At, float Radius, float H
 /// </summary>
 public sealed class Sinkers(Land land)
 {
-    /// <summary>How high above what is below it an empty one hangs, in metres.</summary>
-    public const float High = 13f;
+    /// <summary>How high above what is below it an empty one hangs, in metres. Any higher, and it would be above the picture.</summary>
+    public const float High = 5f;
     private const float Lost = -70f;
 
     public readonly List<Sinker> All = [];
@@ -238,7 +239,7 @@ public sealed class Sinkers(Land land)
         s.On = -1;
         var (surface, share, flow) = Fluid(s);
         var level = new Vector2(s.Speed.X, s.Speed.Z);
-        float up = s.Speed.Y, mass = s.Mass;
+        float up = s.Speed.Y, mass = Sinker.MassOf(s.Radius, load);
         level += new Vector2(s.Pushed.X, s.Pushed.Z) / mass;
         up += s.Pushed.Y / mass;
 

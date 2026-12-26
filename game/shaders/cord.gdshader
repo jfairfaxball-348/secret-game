@@ -6,8 +6,10 @@ render_mode skip_vertex_transform;
 
 // The cord (see Cord.cs). Its mesh knows no places, only how far along the cord a corner lies, in points, and at which angle.
 // UV: along and angle. UV2: which of the loose strands at its end, 0 for the cord itself, and how far along that strand.
-uniform sampler2D points : filter_nearest, repeat_disable;
+uniform sampler2D points : filter_nearest, repeat_disable; // a row for each cord
 uniform float soaked = 0.0;
+instance uniform int row = 0;
+instance uniform float coarse = 1.0; // how many times as thick as that of a figure
 const float LAST = 30.0, WOUND = 12.0, FRAYS = 25.4;
 
 varying vec3 world;
@@ -15,7 +17,7 @@ varying vec3 facing;
 varying float sun_here;
 
 vec3 point_at(int i) {
-	return texelFetch(points, ivec2(clamp(i, 0, int(LAST)), 0), 0).xyz;
+	return texelFetch(points, ivec2(clamp(i, 0, int(LAST)), row), 0).xyz;
 }
 
 vec3 cord_at(float along) {
@@ -35,12 +37,13 @@ void vertex() {
 	// From further away single strands would only flicker, so the cord stays whole to its end.
 	float open = smoothstep(FRAYS, LAST, along), whole = smoothstep(0.003, 0.007, pixel);
 	float thick = mix(0.012, 0.0155, smoothstep(WOUND - 1.0, WOUND + 1.5, along)) * mix(1.0, mix(0.30, 0.65, whole), open);
+	thick *= coarse;
 	if (strand > 0.5) {
 		// The loose ones part from each other, and each waves a little for itself.
 		float turn = strand * 2.4 + UV2.y * 1.6, spread = 0.010 + open * (0.012 + 0.030 * fract(strand * 0.37)) + 0.010 * sin(UV2.y * 5.0 + strand);
-		at += (a * cos(turn) + b * sin(turn)) * spread;
-		at += vec3(sin(moment * 2.3 + strand * 1.9 + UV2.y * 3.0), 0.6 * sin(moment * 1.7 + strand), cos(moment * 2.0 + strand * 2.7 + UV2.y * 2.0)) * 0.012 * open;
-		thick = mix(0.0052, 0.0018, UV2.y) * (1.0 - whole);
+		at += (a * cos(turn) + b * sin(turn)) * spread * coarse;
+		at += vec3(sin(moment * 2.3 + strand * 1.9 + UV2.y * 3.0), 0.6 * sin(moment * 1.7 + strand), cos(moment * 2.0 + strand * 2.7 + UV2.y * 2.0)) * 0.012 * open * coarse;
+		thick = mix(0.0052, 0.0018, UV2.y) * (1.0 - whole) * coarse;
 	}
 	if (thick > 0.0) thick = max(thick, pixel * (strand > 0.5 ? 0.3 : 0.75));
 	facing = a * cos(angle) + b * sin(angle);

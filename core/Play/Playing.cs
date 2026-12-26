@@ -1,0 +1,70 @@
+using System.Numerics;
+using SecretGame.Core.Figure;
+using SecretGame.Core.Flow;
+
+namespace SecretGame.Core.Play;
+
+/// <summary>
+/// A land with somebody on it and nobody who draws it: for bots, tests, and whoever wants to know what would happen. The land takes thirty steps a second and
+/// whoever is on it 120, by the same rules and in the same order as in play, and as there they see the land a little late.
+/// </summary>
+public sealed class Playing
+{
+    private const int Between = 4;
+    private readonly LandPicture _picture;
+
+    public Land Land { get; }
+    public SeenLand Seen { get; }
+    public Exchange Exchange { get; }
+    public Somebody Who { get; }
+    public float Seconds { get; private set; }
+
+    public Playing(Land land, float x, float z, float above = 0.01f, float weight = 0.5f, float facing = 0f)
+    {
+        Land = land;
+        _picture = new LandPicture(land.Grid);
+        Seen = new SeenLand(land.Grid);
+        for (int i = 0; i < 2; i++) Show();
+        Exchange = new Exchange(land);
+        Exchange.Carry(weight);
+        Who = new Somebody(Seen, Exchange);
+        Who.Begin(new Vector3(x, Seen.GroundAt(x, z) + Seen.DepthAt(x, z) + above, z), facing: facing);
+    }
+
+    private void Show()
+    {
+        Seen.Take(Land, _picture);
+        Seen.Turn();
+    }
+
+    /// <summary>A thirtieth of a second.</summary>
+    public void Step(Wish wish)
+    {
+        Exchange.HandOver();
+        Exchange.Act();
+        Land.Step();
+        Show();
+        for (int i = 0; i < Between; i++, wish = wish.Again)
+        {
+            Seen.Blend = (i + 1f) / Between;
+            Who.Step(wish);
+        }
+        Seconds += Land.Grid.Settings.StepSeconds;
+    }
+
+    public void For(float seconds, Wish wish = default)
+    {
+        for (float t = 0f; t < seconds - 1e-3f; t += Land.Grid.Settings.StepSeconds, wish = wish.Again) Step(wish);
+    }
+
+    /// <summary>All fluid there is, in units: on the land, in the air, in sinkers and in whoever is there. Only springs, drains and rims change it.</summary>
+    public long Everything
+    {
+        get
+        {
+            long sum = Exchange.Carried + Land.Grid.FluidUnits() + Land.Flights.Units + Land.Flights.LostUnits + Land.Sinkers.LostUnits + Land.Grid.SpilledUnits + Land.DrainedUnits - Land.SprungUnits;
+            foreach (Sinker s in Land.Sinkers.All) sum += s.Held;
+            return sum;
+        }
+    }
+}

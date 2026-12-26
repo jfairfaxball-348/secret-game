@@ -7,12 +7,13 @@ public static class TestLand
 {
     public const float Extent = 100f;
 
-    /// <summary>"hill", "hollow" or "dam".</summary>
+    /// <summary>"hill", "hollow", "dam" or "toys".</summary>
     public static Land Named(string name, int size, ulong seed, FlowSettings? settings = null) => name switch
     {
         "hill" => Hill(size, seed, settings),
         "hollow" => HillAndHollow(size, seed, settings),
         "dam" => Dam(size, seed, settings),
+        "toys" => ToyLand.Make(size, seed, settings),
         _ => throw new ArgumentException($"There is no test land called {name}."),
     };
 
@@ -86,7 +87,7 @@ public static class TestLand
         return land;
     }
 
-    private static Land Build(int size, ulong seed, FlowSettings? settings, Func<float, float, float> height)
+    internal static Land Build(int size, ulong seed, FlowSettings? settings, Func<float, float, float> height)
     {
         var grid = new FlowGrid(size, size, (settings ?? new FlowSettings()) with { CellSize = Extent / size });
         uint noise = (uint)Rng.For(seed, "test-layers").State;
@@ -116,7 +117,7 @@ public static class TestLand
         }
     }
 
-    private static float Smooth(float from, float to, float x)
+    internal static float Smooth(float from, float to, float x)
     {
         float t = Math.Clamp((x - from) / (to - from), 0f, 1f);
         return t * t * (3f - 2f * t);
