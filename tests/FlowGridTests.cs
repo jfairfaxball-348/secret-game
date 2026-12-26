@@ -44,6 +44,23 @@ public class FlowConservationTests
 public class FlowStabilityTests
 {
     [Fact]
+    public void Still_fluid_clears_completely()
+    {
+        var grid = new FlowGrid(64, 64, new FlowSettings { Rim = Rim.Wall });
+        grid.SetGround((x, y) => 2f);
+        for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++)
+            {
+                grid.Depth[grid.At(x, y)] = 1f;
+                grid.Silt[grid.At(x, y)] = 0.05f - 0.05f % FlowGrid.Unit;
+            }
+        long solid = grid.GroundUnits() + grid.SiltUnits();
+        for (int i = 0; i < 600; i++) grid.Step();
+        Assert.Equal(0, grid.SiltUnits());
+        Assert.Equal(solid, grid.GroundUnits());
+    }
+
+    [Fact]
     public void Extreme_pours_stay_finite_and_never_go_negative()
     {
         var grid = TestLand.Create(64, 5);

@@ -35,9 +35,13 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 ### Session 02: Weight
 
-- Build the real fluid: virtual pipes, sources, drains, pour, draw, edges that overflow.
-- Add erosion, silt and rock hardness.
-- Make it stable at extremes, deterministic and saveable.
+*Session 01 went further than planned and left a working core in `core/Flow`: flow, overflow counted at the rim, wear, silt, sliding ground, exact conservation, determinism, and stability to 45 m of depth, with 25 tests. Read "The fluid" in `TECH.md` first. Do not rebuild it. Spend the session on behaviour.*
+
+- Finish it as a thing to play with: draw as well as pour, both exact to the unit, both with a reach and a rate. Springs, drains, and overflow reported per stretch of rim, because the cascade in Session 16 needs to know where it fell.
+- Give the ground depth: layers of different hardness under the surface, so that a cut reveals ledges, undercuts itself and makes falls. At present hardness is one number per column.
+- Make channels that last. Wear and silt are first guesses: tune them until a hill grows a few strong rivers with banks and a delta, not many equal trickles, and until still pools clear.
+- Choose the grid. 192 costs 0.15 ms and 384 costs 1.1 ms, so choose by looking at captures from play distance, not by speed.
+- Save and load the whole state exactly, small on disk, with a version number.
 
 **Done when**
 
@@ -51,6 +55,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Write the land material: strata, wetness, cut faces, dust.
 - Build sky, light and the first palette. Put the five far shapes in the sky from today.
 - Tune flow speed and viscosity until watching is a pleasure.
+- *From Session 01:* `TECH.md` lists what every rendering feature costs, and there are 10 ms to spend. Weak today: the fluid only mirrors a blue sky, so from afar it reads as water; shorelines step along the grid; land and fluid meet without a contact line; the land's sides are open. Heavy, round fronts with a bright crest are what already looks right. Keep them.
 
 **Done when**
 

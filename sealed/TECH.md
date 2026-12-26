@@ -75,7 +75,7 @@ Proven in Session 01 with the **lid closed and the display off**, on both graphi
 
 - Every staged run lives on its own private Windows desktop (`tools/kit/Stage.cs`). Its window is real and fully rendered, but never on the player's screen, taskbar or alt-tab list, and it cannot take the keyboard. It has a time limit, and dies with its parent.
 - Staged runs use the silent audio driver and keep settings and saves in `.local\stage-home`, never in the player's profile.
-- **Display sync must stay off in staged runs.** Nothing refreshes a private desktop, so with sync on each frame waits about 46 ms. `sg` turns it off. The game itself keeps it on for the player.
+- **Display sync must stay off in staged runs.** Nothing refreshes a private desktop, so with sync on each frame waits about 46 ms, and about half a second when the display is off. `sg` turns it off. The game itself keeps it on for the player.
 - If the first back end cannot draw, `sg capture` retries with the second. Force one with `--driver=d3d12`.
 - Not tested: a locked session. The private desktop is never the active one anyway, so locking should change nothing.
 
@@ -92,7 +92,7 @@ Target: 60 frames a second at 1920x1080, which is 16.7 ms.
 | Everything else on the main thread | 5 ms | under 0.5 ms |
 | Process memory | 3 GB | 0.7 GB |
 | Video memory | 2.5 GB of 4 | 0.2 GB |
-| Launch to first picture | 10 s to playing | 3.4 s first ever, 1.8 s after |
+| Launch to first picture | 10 s to playing | 3.3 s first ever, 2.7 s after |
 | Managed rubbish per frame | near 0 | 0.9 KB |
 
 Handing a 1080p frame from the NVIDIA chip to the panel costs about 6 ms, but overlaps with drawing the next one. So a light scene never beats 7 ms a frame, and a heavy one costs only 1 to 2 ms more than its graphics time.
@@ -160,4 +160,6 @@ The width must be a multiple of 16. `At(x, y)` gives the array index, and rows a
 - `Environment` is ambiguous between the engine and .NET. Put `using Environment = Godot.Environment;` after the other usings.
 - The first frames after a feature is switched on include compiling its shaders. Let 14 or more pass before timing.
 - The graphics chip changes its clock speed constantly. Compare a feature with a baseline measured right beside it, never with an old number.
-- The agent's shell sees a private copy of `%APPDATA%`. A folder created there from here is not the one the player's own programs see.
+- The compiler leaves a helper process running for ten minutes after a build. It holds files in `.local\tools`, so stop it before deleting that folder.
+- Inside the Claude desktop app, the shell sees a private copy of `%APPDATA%`. A folder created there from here is not the one the player's own programs see.
+- `Edit > replace all` on code is how a session breaks its own work. After a mechanical change, run `.\sg capture` before and after and compare the pictures with `cmp`.

@@ -158,17 +158,17 @@ public sealed class FlowGrid
         for (int part = 0; part < Parts; part++)
         {
             RefreshRim();
-            Accelerate(0, Height);
+            Accelerate();
             (FlowX, _nextX) = (_nextX, FlowX);
             (FlowY, _nextY) = (_nextY, FlowY);
-            Limit(0, Height);
-            Transfer(0, Height);
+            Limit();
+            Transfer();
             CountSpill();
-            Apply(0, Height);
+            Apply();
         }
         if (wear)
         {
-            Wear(0, Height);
+            Wear();
             if ((Steps & 3) == 0) Slump();
         }
         Steps++;
@@ -234,7 +234,7 @@ public sealed class FlowGrid
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void Store(Vector<float> v, ref float origin, int i) => v.StoreUnsafe(ref origin, (nuint)i);
 
-    private void Accelerate(int fromRow, int toRow)
+    private void Accelerate()
     {
         var s = Settings;
         var push = new Vector<float>(s.Gravity * _seconds / s.CellSize);
@@ -251,18 +251,17 @@ public sealed class FlowGrid
         // Results go to a second pair of arrays: updating in place would make each pipe depend on the order of the work.
         ref float nextX = ref MemoryMarshal.GetArrayDataReference(_nextX);
         ref float nextY = ref MemoryMarshal.GetArrayDataReference(_nextY);
-        for (int y = fromRow; y <= toRow; y++)
+        for (int y = 0; y <= Height; y++)
         {
             int row = At(0, y);
-            if (y < toRow)
+            if (y < Height)
                 for (int i = row; i <= row + Width; i += Vector<float>.Count)
                     Store(Pipe(Load(ref ground, i - 1), Load(ref depth, i - 1), Load(ref ground, i), Load(ref depth, i),
                         Blend(ref flowX, i), push, drag, cling, fastest), ref nextX, i);
-            // The last row of vertical pipes belongs to whoever owns the bottom edge.
-            if (y < toRow || toRow == Height)
-                for (int i = row; i < row + Width; i += Vector<float>.Count)
-                    Store(Pipe(Load(ref ground, i - Stride), Load(ref depth, i - Stride), Load(ref ground, i), Load(ref depth, i),
-                        Blend(ref flowY, i), push, drag, cling, fastest), ref nextY, i);
+            // There is one more row of vertical pipes than of cells: the last one is the bottom rim.
+            for (int i = row; i < row + Width; i += Vector<float>.Count)
+                Store(Pipe(Load(ref ground, i - Stride), Load(ref depth, i - Stride), Load(ref ground, i), Load(ref depth, i),
+                    Blend(ref flowY, i), push, drag, cling, fastest), ref nextY, i);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -284,7 +283,7 @@ public sealed class FlowGrid
         return Vector.ConditionalSelect(Vector.GreaterThan(film, cling), next, Vector<float>.Zero);
     }
 
-    private void Limit(int fromRow, int toRow)
+    private void Limit()
     {
         var perStep = new Vector<float>(_seconds / Settings.CellSize);
         var tiny = new Vector<float>(1e-9f);
@@ -297,7 +296,7 @@ public sealed class FlowGrid
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
         ref float share = ref MemoryMarshal.GetArrayDataReference(_share);
         ref float load = ref MemoryMarshal.GetArrayDataReference(_load);
-        for (int y = fromRow; y < toRow; y++)
+        for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
             for (int i = row; i < row + Width; i += Vector<float>.Count)
@@ -311,7 +310,7 @@ public sealed class FlowGrid
         }
     }
 
-    private void Transfer(int fromRow, int toRow)
+    private void Transfer()
     {
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
@@ -319,15 +318,14 @@ public sealed class FlowGrid
         ref float moveY = ref MemoryMarshal.GetArrayDataReference(_moveY);
         ref float siltX = ref MemoryMarshal.GetArrayDataReference(_siltX);
         ref float siltY = ref MemoryMarshal.GetArrayDataReference(_siltY);
-        for (int y = fromRow; y <= toRow; y++)
+        for (int y = 0; y <= Height; y++)
         {
             int row = At(0, y);
-            if (y < toRow)
+            if (y < Height)
                 for (int i = row; i <= row + Width; i += Vector<float>.Count)
                     Move(ref flowX, ref moveX, ref siltX, i, 1);
-            if (y < toRow || toRow == Height)
-                for (int i = row; i < row + Width; i += Vector<float>.Count)
-                    Move(ref flowY, ref moveY, ref siltY, i, Stride);
+            for (int i = row; i < row + Width; i += Vector<float>.Count)
+                Move(ref flowY, ref moveY, ref siltY, i, Stride);
         }
     }
 
@@ -368,7 +366,7 @@ public sealed class FlowGrid
         SpilledSiltUnits += silt;
     }
 
-    private void Apply(int fromRow, int toRow)
+    private void Apply()
     {
         ref float depth = ref MemoryMarshal.GetArrayDataReference(Depth);
         ref float silt = ref MemoryMarshal.GetArrayDataReference(Silt);
@@ -376,7 +374,7 @@ public sealed class FlowGrid
         ref float moveY = ref MemoryMarshal.GetArrayDataReference(_moveY);
         ref float siltX = ref MemoryMarshal.GetArrayDataReference(_siltX);
         ref float siltY = ref MemoryMarshal.GetArrayDataReference(_siltY);
-        for (int y = fromRow; y < toRow; y++)
+        for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
             for (int i = row; i < row + Width; i += Vector<float>.Count)
@@ -389,7 +387,7 @@ public sealed class FlowGrid
         }
     }
 
-    private void Wear(int fromRow, int toRow)
+    private void Wear()
     {
         var s = Settings;
         var half = new Vector<float>(0.5f);
@@ -405,7 +403,7 @@ public sealed class FlowGrid
         ref float hardness = ref MemoryMarshal.GetArrayDataReference(Hardness);
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
-        for (int y = fromRow; y < toRow; y++)
+        for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
             for (int i = row; i < row + Width; i += Vector<float>.Count)
@@ -418,9 +416,11 @@ public sealed class FlowGrid
                 var carried = Load(ref silt, i);
                 var room = capacity * flow * speed - carried;
                 var rate = Vector.ConditionalSelect(Vector.GreaterThan(room, Vector<float>.Zero), pick / Load(ref hardness, i), settle);
-                // Positive takes from the ground, negative gives back. Truncation keeps it from giving more than it carries.
+                // Positive takes from the ground, negative gives back. Giving back is never less than one unit, or the
+                // last traces would be cut to nothing every step and hang in still fluid for ever.
                 var taken = Vector.Truncate(room * rate * perUnit) * unit;
-                taken = Vector.MaxNative(taken, -carried);
+                var givingBack = Vector.LessThan(room, Vector<float>.Zero);
+                taken = Vector.ConditionalSelect(givingBack, Vector.MaxNative(Vector.MinNative(taken, -unit), -carried), taken);
                 Store(Load(ref ground, i) - taken, ref ground, i);
                 Store(carried + taken, ref silt, i);
             }
