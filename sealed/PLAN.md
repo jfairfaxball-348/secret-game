@@ -55,7 +55,13 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Write the land material: strata, wetness, cut faces, dust.
 - Build sky, light and the first palette. Put the five far shapes in the sky from today.
 - Tune flow speed and viscosity until watching is a pleasure.
-- *From Session 01:* `TECH.md` lists what every rendering feature costs, and there are 10 ms to spend. Weak today: the fluid only mirrors a blue sky, so from afar it reads as water; shorelines step along the grid; land and fluid meet without a contact line; the land's sides are open. Heavy, round fronts with a bright crest are what already looks right. Keep them.
+- *From Sessions 01 and 02.* The scene takes 4 ms of graphics time, so there are about 6 to spend, and `TECH.md` lists what each feature costs. Shores are smooth lines now, rock shows its layers wherever it is cut, and the land has broken sides. What is weak, worst first:
+  1. From play distance the fluid still reads as pale blue water, because it only mirrors an even sky.
+  2. A steady stream looks frozen. Surges a fifth of its depth high run down it and cannot be seen. The material must show speed, direction and thickness. `FlowGrid` knows the velocity in every cell, but `LandPicture` passes on only its size.
+  3. Small bright beads hang along slanting banks, and dotted bright lines at the lips of falls: normals flip where thin fluid passes from cell to cell. A silver material will make them louder. Where fluid is thin, try a normal taken from a smoother surface.
+  4. A height grid cannot overhang, so falls are steep sheets. The lip, the sheet and the spray have to be drawn on top. Nothing falls past the rim yet either: `Grid.RimUnits` and `Grid.StretchAt` say how much and where.
+  5. Land and fluid meet without a contact line.
+- Keep the heavy, round fronts with a bright crest. They are what already looks right.
 
 **Done when**
 
@@ -69,6 +75,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Build the camera that never needs aiming, and keeps terrain shape readable.
 - Procedural animation: lean, stretch, trailing cloth, prints, landing.
 - Controller and keyboard input, rebinding and device-aware prompts.
+- *From Session 02:* feet must ask `LandPicture.Smooth` for the height of the ground. Hard layers make ledges with drops of 1 to 4 m on every slope that was ever flooded, so choose the jump and the step with those in view. The fluid is drawn up to one step (33 ms) late. The body must not be.
 
 **Done when**
 
@@ -82,6 +89,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Show weight on the body so clearly that no bar is needed.
 - Slams crater, heavy steps mark, floods push.
 - Make a small toy land with ten interesting things to do and no goals.
+- *From Session 02:* `Land.Pour`, `Draw` and `Press` are ready and exact. `Press` is made for slams, heavy steps and wind. A surprise worth keeping: whoever draws hard at a lake bed digs a hole, heaps a cone of silt around it, and the fluid then climbs that cone to reach them. Silt stays behind when fluid is drawn.
 
 **Done when**
 
@@ -109,6 +117,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Generate shards from a seed: at least eight forms with different rock, springs, rims, ledges and hazards.
 - Check each one can be crossed, gives fluid somewhere to go, and has something worth noticing.
 - Encounter and landmark placement with quiet stretches built in.
+- *From Session 02:* give every land cells of 100/256 m, since the physics was tuned at that size, and make the outer few metres of rock several times tougher, as `TestLand` does, or every river saws through the rim and drains its lake. One spring of 5 to 7 m³/s makes one strong river in about ten minutes, and it needs a hollow at its foot to build a delta. A land takes 20 to 55 ms to make, so make it on another thread.
 
 **Done when**
 
@@ -134,6 +143,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The body that stays, the weight that carves, waking above, going back.
 - Save system: continuous, atomic, versioned, with backups and migration.
 - Resume at the exact moment.
+- *From Session 02:* `LandFile` saves a land exactly, with a version and a checksum. It takes 18 ms, so copy the arrays on the main thread and pack them on another. `Version_1_still_opens` in the tests is the pattern for every later format.
 
 **Done when**
 
@@ -186,6 +196,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Generate a slope for each character and run the real fluid on it.
 - At least 24 abilities waking in basins, with combinations worth steering toward.
 - Channels that deepen, dams, and rain to start over.
+- *From Session 02:* a 128 x 128 grid costs 0.1 ms a step, so the slope can really run beside a land.
 
 **Done when**
 
@@ -226,6 +237,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The view into the depths: a wordless vertical map that is lovely to look at.
 - Benefits and tensions that travel downstream.
 - The Chorus: spreading, efficient and eerie.
+- *From Session 02:* overflow is counted exactly, fluid and silt apart, for every stretch of 8 cells of rim (`Grid.RimUnits`, `RimSiltUnits`, `StretchAt`).
 
 **Done when**
 
@@ -238,6 +250,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Growth over real time with fast early gain and a flat tail. Handle clock changes safely.
 - Choose the single most interesting change and show it wordlessly.
 - The gentle return after a long absence.
+- *From Session 02:* the full simulation covers 100 seconds of one land in about one second. It can fill in a few minutes, but not days.
 
 **Done when**
 

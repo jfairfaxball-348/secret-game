@@ -17,7 +17,7 @@ namespace SecretGame.Kit;
 /// --home    keeps the program's settings and saves in DIR instead of the player's own profile
 /// --fresh   empties that folder first, so this is the first launch ever
 /// --bare    hides all developer tools: only Windows itself is on the path
-/// --strict  also fails when the output holds an engine or script error, because the engine exits with 0 after those
+/// --strict  also fails when the output holds an engine or script error, because the engine exits with 0 after those, or never
 /// --quiet   shows only the program's errors and the closing summary
 /// Exit codes: the program's own, 124 for a timeout, 125 for errors in the output under --strict.
 /// </summary>
@@ -102,8 +102,17 @@ internal static unsafe partial class Stage
         }) { IsBackground = true };
         pump.Start();
 
-        bool finished = Native.WaitForSingleObject(process.Process, (uint)seconds * 1000u) == 0;
-        uint code = 124;
+        // After an error the engine often carries on with an empty scene. A strict run has failed by then, so it gets a moment to
+        // say the rest and is stopped, instead of sitting there until its time is up.
+        bool finished = false, failed = false;
+        for (double until = seconds; !finished && started.Elapsed.TotalSeconds < until;)
+        {
+            finished = Native.WaitForSingleObject(process.Process, 100) == 0;
+            if (failed || !strict) continue;
+            lock (trouble) failed = trouble.Count > 0;
+            if (failed) until = Math.Min(until, started.Elapsed.TotalSeconds + 3);
+        }
+        uint code = failed ? 125u : 124u;
         if (finished) Native.GetExitCodeProcess(process.Process, out code);
         var peak = new Native.JobLimits();
         Native.QueryInformationJobObject(job, 9, &peak, sizeof(Native.JobLimits), 0);
@@ -112,9 +121,9 @@ internal static unsafe partial class Stage
         Native.CloseDesktop(desktop);
         Native.CloseHandle(job);
 
-        Console.WriteLine($"stage: {(finished ? $"exit {(int)code}" : $"stopped after {seconds} s")}, {started.Elapsed.TotalSeconds:F1} s, peak {peak.PeakJobMemory / 1048576} MB");
-        if (!finished) return 124;
-        if (strict && code == 0 && trouble.Count > 0)
+        Console.WriteLine($"stage: {(finished ? $"exit {(int)code}" : failed ? "stopped because of an error" : $"stopped after {seconds} s")}, {started.Elapsed.TotalSeconds:F1} s, peak {peak.PeakJobMemory / 1048576} MB");
+        if (!finished && !failed) return 124;
+        if (strict && (code == 0 || !finished) && trouble.Count > 0)
         {
             Console.WriteLine($"stage: {trouble.Count} error line(s) in the output");
             foreach (string t in trouble.Take(10)) Console.WriteLine("  " + t);

@@ -16,11 +16,12 @@ internal static class Lab
     {
         if (args.FirstOrDefault(a => !a.StartsWith("--")) is string stray) { Console.WriteLine($"Not an option: {stray}"); return 2; }
         var o = args.Select(a => a.TrimStart('-').Split('=', 2)).ToDictionary(p => p[0], p => p.Length > 1 ? p[1] : "", StringComparer.OrdinalIgnoreCase);
+        string[] known = ["out", "ways", "times", "seed", "cells", "panel", "set", "load", "land", "do", "dry", "save"];
+        if (o.Keys.FirstOrDefault(k => !known.Contains(k, StringComparer.OrdinalIgnoreCase)) is string odd) { Console.WriteLine($"There is no option called {odd}."); return 2; }
         string Text(string name, string fallback) => o.TryGetValue(name, out string? v) && v.Length > 0 ? v : fallback;
         string file = Text("out", "lab.png");
         string[] ways = Text("ways", "").Split('|');
         float[] times = Text("times", "20,60,180,420").Split(',').Select(t => float.Parse(t, CultureInfo.InvariantCulture)).ToArray();
-        int zoom = int.Parse(Text("zoom", "1"));
         ulong[] seeds = Text("seed", "1").Split(',').Select(ulong.Parse).ToArray();
         int[] sizes = Text("cells", "256").Split(',').Select(int.Parse).ToArray();
         int panel = int.Parse(Text("panel", "384"));

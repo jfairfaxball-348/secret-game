@@ -59,6 +59,11 @@ function Build-All {
     Assert-Toolchain; Build-Code; Import-Assets
 }
 
+function Build-Kit {
+    if (Take-Option 'built' '') { return }
+    Assert-Toolchain; Build-Code 'tools\kit\SecretGame.Kit.csproj'
+}
+
 function Show-Timing([string]$file) {
     $r = Get-Content $file -Raw | ConvertFrom-Json
     $t = $r.timing
@@ -126,6 +131,8 @@ switch ($command) {
             $code = Start-Staged $program (@('--', "--out=$out") + $rest) $seconds "$out\log.txt"
             if ($code -eq 0) { break }
             Write-Host "Back end $d failed with $code."
+            # A mistake in our own code or options would only fail again.
+            if (Select-String -Path "$out\log.txt" -Pattern 'Exception:' -Quiet) { break }
         }
         if ($code -ne 0) { Fail 'capture' $code }
         Write-Host "Captured to captures\$name"
@@ -149,14 +156,14 @@ switch ($command) {
         }
     }
 
-    'bench'  { Assert-Toolchain; Build-Code 'tools\kit\SecretGame.Kit.csproj'; & $KitExe bench @rest; exit $LASTEXITCODE }
+    'bench'  { Build-Kit; & $KitExe bench @rest; exit $LASTEXITCODE }
 
     'lab'    {
         # .\sg lab NAME [--ways="Slip=0|Slip=0.1"] [--times=20,60,180] [--cells=256] [--seed=1,2] [--land=hill|hollow] [--do="pour:0,0,2,10@0-20"] [--set=...]
         # Runs one land many ways at once without the engine. Writes maps seen from above, a row for each way, to captures\NAME.png.
         if ($rest.Count -and -not $rest[0].StartsWith('--')) { $name = $rest[0]; $rest = @($rest | Select-Object -Skip 1) } else { $name = 'lab' }
         Resolve-Load
-        Assert-Toolchain; Build-Code 'tools\kit\SecretGame.Kit.csproj'
+        Build-Kit
         & $KitExe lab "--out=$Captures\$name.png" @rest; exit $LASTEXITCODE
     }
 
@@ -169,7 +176,7 @@ switch ($command) {
         exit (Start-Staged $program (@('--', '--prices') + $rest) 180 "$Captures\prices-$driver.txt")
     }
 
-    'state'  { Assert-Toolchain; Build-Code 'tools\kit\SecretGame.Kit.csproj'; & $KitExe state; exit $LASTEXITCODE }
+    'state'  { Build-Kit; & $KitExe state; exit $LASTEXITCODE }
 
     'check'  { & "$PSScriptRoot\check.ps1" @rest; exit $LASTEXITCODE }
 

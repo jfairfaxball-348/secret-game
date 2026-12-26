@@ -17,6 +17,14 @@ Newest last. Format: number, session, decision, reason. Supersede old entries ra
 13. **S01. Nothing is installed on the machine.** The engine, the SDK and the export templates are portable copies in `.local/tools`, with their checksums pinned in `tools/setup.ps1`.
 14. **S01. Commits go through `sg save`.** It refuses to commit personal details, hints or stray files, writes only the allowed subjects, and uses a neutral author. The first commit of Session 01 (`391f633`) went out under the player's own git identity before this existed. Pushed history is not rewritten, so it stays.
 
+15. **S02. The grid is 256 x 256 with cells of 100/256 m, and every land uses that size of cell.** Chosen from captures at play distance: 192 is visibly coarser at banks and ledges, 384 looks almost the same and takes 6 ms a step in the worst case. Skin, cohesion and slopes were tuned at this size, so a larger land gets more cells and not larger ones.
+16. **S02. Rock is one stack of thin bands that each column shifts and toughens; loose matter is kept apart from it.** This makes ledges, falls and undermined banks out of two simple rules (hard rock wears and topples less, loose matter slides), and costs two numbers a cell. A list of layers for each column would have been slower and no better to look at. Real overhangs are impossible on a height grid and are not attempted.
+17. **S02. Flows are kept in whole units too, so a save is exact, to the last bit.** Tuning is not saved: old lands follow new settings. Changes of format keep a reader and a file of the old kind for ever.
+18. **S02. Motion is carried along by the fluid (`Carry` = 1), and drag goes by the square of the speed of the whole cell.** This adds to decision 12. Without the first, streams on even slopes broke into a ladder of separate waves. Without the second, every river turned to follow the grid. Stronger smoothing also kept streams whole but ironed out every surge, and surges are most of what there is to watch.
+19. **S02. Drawing calls fluid in, and calls less the more has gathered.** Taking only what lies under the drawer was dull. Calling at full strength all the time heaped a lake 16 m high.
+20. **S02. The renderer draws a smooth surface through the cells, for ground and fluid alike,** and a shore is where the two cross. It removed the staircase from shores, ledges and ridges at almost no cost. Anything that stands on the ground has to use the same formula (`LandPicture.Smooth`).
+21. **S02. The tools refuse whatever they do not understand,** and a staged run ends as soon as a script fails. A lost argument had made an hour of pictures show something else than was asked for.
+
 ## Tools installed
 
 All of these are portable copies inside `.local/`. `.\sg setup` fetches the first three; the build fetches the rest.

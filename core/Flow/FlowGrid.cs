@@ -6,9 +6,10 @@ namespace SecretGame.Core.Flow;
 /// <summary>
 /// A thick fluid running over a height grid of layered ground, wearing it down and leaving silt where it slows.
 ///
-/// Method: every edge between two cells is a pipe holding a flow. A step accelerates each pipe by the
-/// difference in surface height, damps it by a laminar drag solved implicitly (so thick, slow fluid
-/// stays stable), limits every cell to giving away less than it holds, then moves the fluid.
+/// Method: every edge between two cells is a pipe holding a flow. In a step each pipe takes on some of the motion of
+/// the pipes beside it and of those the fluid has just come through, is pushed by the difference in surface height, and is
+/// damped by the drag of the ground, solved implicitly (so thick, slow fluid stays stable). Then every cell is
+/// limited to giving away less than it holds, and the fluid moves.
 ///
 /// Two properties are load-bearing and must survive any rewrite:
 /// 1. Exact conservation. Every field is a whole number of <see cref="Unit"/>, and every

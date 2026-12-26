@@ -12,6 +12,17 @@ namespace SecretGame.Game.Harness;
 /// </summary>
 public sealed class RunOptions
 {
+    /// <summary>Every option there is. A misspelt one must fail, or a run would show something else than was asked for without a word.</summary>
+    private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // what to do: save pictures of these frames, play for so many seconds, or time each rendering feature
+        "out", "frames", "columns", "size", "draw-all", "play", "prices", "only",
+        // the land
+        "land", "cells", "seed", "set", "load", "do",
+        // the camera
+        "view", "near", "nobody", "turn",
+    };
+
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
 
     public static RunOptions FromCommandLine()
@@ -22,7 +33,9 @@ public sealed class RunOptions
             if (!raw.StartsWith("--")) throw new ArgumentException($"Not an option: {raw}");
             string text = raw[2..];
             int split = text.IndexOf('=');
-            options._values[split < 0 ? text : text[..split]] = split < 0 ? "" : text[(split + 1)..];
+            string name = split < 0 ? text : text[..split];
+            if (!Known.Contains(name)) throw new ArgumentException($"There is no option called {name}. New ones are listed in RunOptions.");
+            options._values[name] = split < 0 ? "" : text[(split + 1)..];
         }
         return options;
     }
