@@ -45,14 +45,18 @@ public sealed class Land
     }
 
     /// <summary>
-    /// Calls fluid in from all around within reach, uphill if need be, and takes up to this many units of what has
-    /// arrived near the middle. Returns what was taken. Call it once a step for as long as it goes on.
+    /// Takes up to this many units of what lies near the middle, and calls in more from all around within reach, uphill if
+    /// need be. It calls less the more has gathered already, so a lake only sinks while a film on a slope comes running.
+    /// Returns what was taken. Call it once a step for as long as it goes on.
     /// </summary>
     public long Draw(float x, float y, float reach, long units)
     {
         FlowSettings s = Grid.Settings;
-        Press(x, y, reach, -s.DrawSlope * reach);
-        long taken = Grid.Draw(CellX(x), CellY(y), Cells(reach * s.DrawMouth), units);
+        float mouth = Cells(reach * s.DrawMouth);
+        double enough = units * (s.DrawStore / s.StepSeconds);
+        double lacking = 1 - Grid.Within(CellX(x), CellY(y), mouth) / Math.Max(enough, 1);
+        if (lacking > 0) Press(x, y, reach, -s.DrawSlope * reach * (float)lacking);
+        long taken = Grid.Draw(CellX(x), CellY(y), mouth, units);
         DrawnUnits += taken;
         return taken;
     }

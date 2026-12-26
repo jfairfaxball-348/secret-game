@@ -14,6 +14,7 @@ internal static class Lab
 {
     public static int Run(string[] args)
     {
+        if (args.FirstOrDefault(a => !a.StartsWith("--")) is string stray) { Console.WriteLine($"Not an option: {stray}"); return 2; }
         var o = args.Select(a => a.TrimStart('-').Split('=', 2)).ToDictionary(p => p[0], p => p.Length > 1 ? p[1] : "", StringComparer.OrdinalIgnoreCase);
         string Text(string name, string fallback) => o.TryGetValue(name, out string? v) && v.Length > 0 ? v : fallback;
         string file = Text("out", "lab.png");

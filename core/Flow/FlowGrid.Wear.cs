@@ -22,7 +22,8 @@ public sealed partial class FlowGrid
         MeasureSpeed();
         FindFalls();
         Wear();
-        if (Steps % SlideEvery == 0) Slide();
+        // Straight across the edges of cells one time and across their corners the next, or every heap would be a pyramid.
+        if (Steps % SlideEvery == 0) Slide(Steps % (2 * SlideEvery) != 0);
         // The rock at the surface changes slowly, so a few rows are looked up each step.
         LookUpHardness((int)(Steps % LookUpEvery), LookUpEvery);
     }
@@ -130,19 +131,22 @@ public sealed partial class FlowGrid
         }
     }
 
-    private void Slide()
+    private void Slide(bool cornerwise)
     {
+        // Each cell looks at two others: the ones to the left and above, or the two above it at the corners.
+        int backA = cornerwise ? Stride + 1 : 1, backB = cornerwise ? Stride - 1 : Stride;
+        float apart = Settings.CellSize * (cornerwise ? MathF.Sqrt(2f) : 1f);
         ref float ground = ref MemoryMarshal.GetArrayDataReference(Ground);
         ref float loose = ref MemoryMarshal.GetArrayDataReference(Loose);
         ref float hardness = ref MemoryMarshal.GetArrayDataReference(Hardness);
-        // Scratch: everything that goes over each edge, and the part of it that was loose before it went.
-        ref float allX = ref MemoryMarshal.GetArrayDataReference(_moveX);
-        ref float allY = ref MemoryMarshal.GetArrayDataReference(_moveY);
-        ref float looseX = ref MemoryMarshal.GetArrayDataReference(_siltX);
-        ref float looseY = ref MemoryMarshal.GetArrayDataReference(_siltY);
-        var gentle = new Vector<float>(Settings.LooseSlope * Settings.CellSize);
-        var earth = new Vector<float>(0.5f * Settings.EarthSlope * Settings.CellSize);
-        var cliff = new Vector<float>(Settings.CliffSlope * Settings.CellSize);
+        // Scratch: everything that goes from each of those two into this cell, and the part of it that was loose before it went.
+        ref float allA = ref MemoryMarshal.GetArrayDataReference(_moveX);
+        ref float allB = ref MemoryMarshal.GetArrayDataReference(_moveY);
+        ref float looseA = ref MemoryMarshal.GetArrayDataReference(_siltX);
+        ref float looseB = ref MemoryMarshal.GetArrayDataReference(_siltY);
+        var gentle = new Vector<float>(Settings.LooseSlope * apart);
+        var earth = new Vector<float>(0.5f * Settings.EarthSlope * apart);
+        var cliff = new Vector<float>(Settings.CliffSlope * apart);
         var portion = new Vector<float>(0.2f * PerUnit);
         var quarter = new Vector<float>(0.25f * PerUnit);
         var unit = new Vector<float>(Unit);
@@ -150,31 +154,43 @@ public sealed partial class FlowGrid
         for (int y = 0; y <= Height; y++)
         {
             int row = At(0, y);
+            // Ground never falls off the rim.
+            if (y == 0 || y == Height)
+            {
+                foreach (float[] scratch in (ReadOnlySpan<float[]>)[_moveX, _moveY, _siltX, _siltY]) scratch.AsSpan(row - 1, Width + 2).Clear();
+                continue;
+            }
             for (int i = row; i <= row + Width; i += Vector<float>.Count)
             {
-                Edge(ref ground, ref loose, ref hardness, ref allX, ref looseX, i, 1);
-                Edge(ref ground, ref loose, ref hardness, ref allY, ref looseY, i, Stride);
+                Edge(ref ground, ref loose, ref hardness, ref allA, ref looseA, i, backA);
+                Edge(ref ground, ref loose, ref hardness, ref allB, ref looseB, i, backB);
             }
-            // Ground never falls off the rim.
-            _moveX[row] = _siltX[row] = _moveX[row + Width] = _siltX[row + Width] = 0f;
-            if (y != 0 && y != Height) continue;
-            _moveY.AsSpan(row, Width).Clear();
-            _siltY.AsSpan(row, Width).Clear();
+            foreach (int x in (ReadOnlySpan<int>)[-1, 0, Width])
+                _moveX[row + x] = _siltX[row + x] = 0f;
+            foreach (int x in (ReadOnlySpan<int>)[-1, cornerwise ? Width - 1 : Width, Width])
+                _moveY[row + x] = _siltY[row + x] = 0f;
+        }
+        // The top row has no neighbours above it, but across the left edges of its cells it slides like any other.
+        if (!cornerwise)
+        {
+            int row = At(0, 0);
+            for (int i = row; i <= row + Width; i += Vector<float>.Count) Edge(ref ground, ref loose, ref hardness, ref allA, ref looseA, i, backA);
+            foreach (int x in (ReadOnlySpan<int>)[0, Width]) _moveX[row + x] = _siltX[row + x] = 0f;
         }
         for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
             for (int i = row; i < row + Width; i += Vector<float>.Count)
             {
-                var left = Load(ref allX, i);
-                var right = Load(ref allX, i + 1);
-                var above = Load(ref allY, i);
-                var below = Load(ref allY, i + Stride);
-                Store(Load(ref ground, i) + (left - right) + (above - below), ref ground, i);
+                var inA = Load(ref allA, i);
+                var outA = Load(ref allA, i + backA);
+                var inB = Load(ref allB, i);
+                var outB = Load(ref allB, i + backB);
+                Store(Load(ref ground, i) + (inA - outA) + (inB - outB), ref ground, i);
                 // What arrives is loose. What leaves takes away only the loose part of itself.
-                var gained = (Vector.MaxNative(left, zero) - Vector.MinNative(right, zero)) + (Vector.MaxNative(above, zero) - Vector.MinNative(below, zero));
-                var lost = (Vector.MaxNative(Load(ref looseX, i + 1), zero) - Vector.MinNative(Load(ref looseX, i), zero))
-                    + (Vector.MaxNative(Load(ref looseY, i + Stride), zero) - Vector.MinNative(Load(ref looseY, i), zero));
+                var gained = (Vector.MaxNative(inA, zero) - Vector.MinNative(outA, zero)) + (Vector.MaxNative(inB, zero) - Vector.MinNative(outB, zero));
+                var lost = (Vector.MaxNative(Load(ref looseA, i + backA), zero) - Vector.MinNative(Load(ref looseA, i), zero))
+                    + (Vector.MaxNative(Load(ref looseB, i + backB), zero) - Vector.MinNative(Load(ref looseB, i), zero));
                 Store(Load(ref loose, i) + gained - lost, ref loose, i);
             }
         }

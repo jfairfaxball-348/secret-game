@@ -3,7 +3,9 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\env.ps1"
 $command = if ($args.Count) { $args[0] } else { 'help' }
-$rest = @(if ($args.Count -gt 1) { $args[1..($args.Count - 1)] })
+# Copied, because PowerShell remembers which arguments looked like its own parameters and passes those on without quotes,
+# so that everything after a space in "--do=pour:...; draw:..." would be lost without a word.
+$rest = @(if ($args.Count -gt 1) { $args[1..($args.Count - 1)] | ForEach-Object { [string]::Copy($_) } })
 $KitExe   = Join-Path $Repo 'tools\kit\bin\Debug\net10.0\SecretGame.Kit.exe'
 $TestsExe = Join-Path $Repo 'tests\bin\Debug\net10.0\SecretGame.Tests.exe'
 $GameDir  = Join-Path $Repo 'game'

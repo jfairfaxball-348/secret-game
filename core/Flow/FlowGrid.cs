@@ -92,6 +92,8 @@ public sealed partial class FlowGrid
         _load = Field();
         _felt = Field();
         Speed = Field();
+        _alongX = Field();
+        _alongY = Field();
         _from = new int[height];
         _to = new int[height];
         _pipeFrom = new int[height + 1];
@@ -163,17 +165,25 @@ public sealed partial class FlowGrid
         return given;
     }
 
+    /// <summary>How many units lie in a round patch, counting less towards its edge, as <see cref="Draw"/> does.</summary>
+    public double Within(float centreX, float centreY, float radius)
+    {
+        Patch patch = PatchOf(centreX, centreY, radius);
+        double within = 0;
+        for (int y = patch.Y0; y <= patch.Y1; y++)
+            for (int x = patch.X0; x <= patch.X1; x++) within += patch.Soft(x, y) * (Depth[At(x, y)] * PerUnit);
+        return within;
+    }
+
     /// <summary>
     /// Takes up to this many units from a round patch, most from where it is deepest and nearest. Returns what was really
     /// taken. What the fluid was carrying stays behind.
     /// </summary>
     public long Draw(float centreX, float centreY, float radius, long units)
     {
-        Patch patch = PatchOf(centreX, centreY, radius);
-        double within = 0;
-        for (int y = patch.Y0; y <= patch.Y1; y++)
-            for (int x = patch.X0; x <= patch.X1; x++) within += patch.Soft(x, y) * (Depth[At(x, y)] * PerUnit);
+        double within = Within(centreX, centreY, radius);
         if (within <= 0 || units <= 0) return 0;
+        Patch patch = PatchOf(centreX, centreY, radius);
         double part = Math.Min(1, units / within);
         long taken = 0;
         for (int y = patch.Y0; y <= patch.Y1; y++)

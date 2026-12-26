@@ -55,6 +55,13 @@ public sealed record FlowSettings
     /// </summary>
     public float Roughness { get; init; } = 0.35f;
 
+    /// <summary>
+    /// How fast motion is carried along by the fluid, as a multiple of the fluid's own speed. Without it a stream on a steep,
+    /// even slope breaks into a ladder of separate waves. Swellings in a stream run at one and a half times its speed, so
+    /// from there on up they can no longer outrun what feeds them, and it stays whole on any slope.
+    /// </summary>
+    public float Carry { get; init; } = 1.5f;
+
     public float MaxSpeed { get; init; } = 12f;
 
     /// <summary>How strongly drawing calls fluid in: the slope it feels towards the middle, rise over run.</summary>
@@ -62,6 +69,9 @@ public sealed record FlowSettings
 
     /// <summary>The part of the reach from which fluid is really taken. From farther out it is only called in.</summary>
     public float DrawMouth { get; init; } = 0.35f;
+
+    /// <summary>How much must have gathered at the mouth before it stops calling, in seconds of drawing. More makes a higher heap there.</summary>
+    public float DrawStore { get; init; } = 0.5f;
 
     // ---- wear ------------------------------------------------------------------------------------------
 
@@ -90,10 +100,10 @@ public sealed record FlowSettings
     public float LooseSlope { get; init; } = 0.65f;
 
     /// <summary>Steepest slope that ground of hardness 1 keeps before it topples. Harder ground stands steeper in proportion.</summary>
-    public float EarthSlope { get; init; } = 1.6f;
+    public float EarthSlope { get; init; } = 1.3f;
 
     /// <summary>The steepest face that any ground can hold.</summary>
-    public float CliffSlope { get; init; } = 9f;
+    public float CliffSlope { get; init; } = 5f;
 
     public Rim Rim { get; init; } = Rim.Spill;
 

@@ -103,7 +103,7 @@ public class FlowStabilityTests
     public static TheoryData<float, float> CellsAndDepths()
     {
         var data = new TheoryData<float, float>();
-        foreach (float cell in (float[])[100f / 192f, 100f / 384f])
+        foreach (float cell in (float[])[100f / 192f, 100f / 256f, 100f / 384f])
             foreach (float depth in (float[])[1f, 5f, 12f, 20f, 45f]) data.Add(cell, depth);
         return data;
     }
@@ -245,26 +245,29 @@ public class FlowOracleTests
             return MathF.Min(MathF.Max(next, -limit), limit);
         }
 
-        private float SpeedAt(int x, int y)
-        {
-            if (!Inside(x, y)) return 0f;
-            float along = (_x[x, y] + _x[x + 1, y]) * 0.5f, down = (_y[x, y] + _y[x, y + 1]) * 0.5f;
-            return MathF.Sqrt(along * along + down * down) / MathF.Max(Depth[x, y], 0.03f);
-        }
+        private float AlongX(int x, int y) => Inside(x, y) ? (_x[x, y] + _x[x + 1, y]) * 0.5f / MathF.Max(Depth[x, y], 0.03f) : 0f;
+        private float AlongY(int x, int y) => Inside(x, y) ? (_y[x, y] + _y[x, y + 1]) * 0.5f / MathF.Max(Depth[x, y], 0.03f) : 0f;
+        private float SpeedAt(int x, int y) => MathF.Sqrt(AlongX(x, y) * AlongX(x, y) + AlongY(x, y) * AlongY(x, y));
 
-        private float Blend(float[,] flow, int x, int y)
+        /// <summary>The flow of one pipe after its neighbours have shared theirs. The pipe lies between cells (x - dx, y - dy) and (x, y).</summary>
+        private float Blend(float[,] flow, int x, int y, int dx, int dy)
         {
             float Near(int i, int j) => flow[Math.Clamp(i, 0, flow.GetLength(0) - 1), Math.Clamp(j, 0, flow.GetLength(1) - 1)];
-            float c = FlowGrid.Cohesion(_s, _s.StepSeconds);
-            return (1f - c) * flow[x, y] + c * 0.25f * ((Near(x - 1, y) + Near(x + 1, y)) + (Near(x, y - 1) + Near(x, y + 1)));
+            float c = FlowGrid.Cohesion(_s, _s.StepSeconds), own = 1f - c, others = c * 0.25f, carry = 0.5f * _s.Carry * _s.StepSeconds / _s.CellSize;
+            float alongX = carry * (AlongX(x - dx, y - dy) + AlongX(x, y)), alongY = carry * (AlongY(x - dx, y - dy) + AlongY(x, y));
+            float left = MathF.Max(alongX, 0f), right = MathF.Max(-alongX, 0f), above = MathF.Max(alongY, 0f), below = MathF.Max(-alongY, 0f);
+            float total = (left + right) + (above + below), part = MathF.Min(1f, own / (total + 1e-6f));
+            return (own - total * part) * flow[x, y]
+                + (((others + left * part) * Near(x - 1, y) + (others + right * part) * Near(x + 1, y))
+                + ((others + above * part) * Near(x, y - 1) + (others + below * part) * Near(x, y + 1)));
         }
 
         public void Step()
         {
             var nextX = new float[_n + 1, _n];
             var nextY = new float[_n, _n + 1];
-            for (int y = 0; y < _n; y++) for (int x = 0; x <= _n; x++) nextX[x, y] = Pipe(Blend(_x, x, y), x - 1, y, x, y);
-            for (int y = 0; y <= _n; y++) for (int x = 0; x < _n; x++) nextY[x, y] = Pipe(Blend(_y, x, y), x, y - 1, x, y);
+            for (int y = 0; y < _n; y++) for (int x = 0; x <= _n; x++) nextX[x, y] = Pipe(Blend(_x, x, y, 1, 0), x - 1, y, x, y);
+            for (int y = 0; y <= _n; y++) for (int x = 0; x < _n; x++) nextY[x, y] = Pipe(Blend(_y, x, y, 0, 1), x, y - 1, x, y);
             _x = nextX;
             _y = nextY;
             var share = new float[_n, _n];

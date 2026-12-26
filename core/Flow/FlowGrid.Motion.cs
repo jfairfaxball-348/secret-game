@@ -13,6 +13,8 @@ public sealed partial class FlowGrid
     private float _seconds;
     private float[] _nextX, _nextY;
     private readonly float[] _moveX, _moveY, _siltX, _siltY, _share, _load, _felt;
+    /// <summary>Velocity of the fluid in each cell, m/s. <see cref="Speed"/> is its length.</summary>
+    private readonly float[] _alongX, _alongY;
 
     /// <summary>Fluid thinner than this is treated as this deep when its speed is worked out.</summary>
     private const float Shallow = 0.03f;
@@ -150,7 +152,7 @@ public sealed partial class FlowGrid
         return Math.Clamp((int)MathF.Ceiling(crossed / MaxCrossed), 1, MaxParts);
     }
 
-    /// <summary>How fast the fluid in each cell is moving, all directions together.</summary>
+    /// <summary>How fast the fluid in each cell is moving, and which way.</summary>
     private void MeasureSpeed()
     {
         var half = new Vector<float>(0.5f);
@@ -159,14 +161,19 @@ public sealed partial class FlowGrid
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
         ref float speed = ref MemoryMarshal.GetArrayDataReference(Speed);
+        ref float speedX = ref MemoryMarshal.GetArrayDataReference(_alongX);
+        ref float speedY = ref MemoryMarshal.GetArrayDataReference(_alongY);
         for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
             for (int i = row + _from[y]; i < row + _to[y]; i += Vector<float>.Count)
             {
-                var alongX = (Load(ref flowX, i) + Load(ref flowX, i + 1)) * half;
-                var alongY = (Load(ref flowY, i) + Load(ref flowY, i + Stride)) * half;
-                Store(Vector.SquareRoot(alongX * alongX + alongY * alongY) / Vector.MaxNative(Load(ref depth, i), shallow), ref speed, i);
+                var deep = Vector.MaxNative(Load(ref depth, i), shallow);
+                var alongX = (Load(ref flowX, i) + Load(ref flowX, i + 1)) * half / deep;
+                var alongY = (Load(ref flowY, i) + Load(ref flowY, i + Stride)) * half / deep;
+                Store(alongX, ref speedX, i);
+                Store(alongY, ref speedY, i);
+                Store(Vector.SquareRoot(alongX * alongX + alongY * alongY), ref speed, i);
             }
         }
     }
@@ -245,11 +252,14 @@ public sealed partial class FlowGrid
         float cohesion = Cohesion(Settings, _seconds);
         var own = new Vector<float>(1f - cohesion);
         var others = new Vector<float>(cohesion * 0.25f);
+        var carry = new Vector<float>(0.5f * Settings.Carry * _seconds / Settings.CellSize);
         ref float ground = ref MemoryMarshal.GetArrayDataReference(felt);
         ref float depth = ref MemoryMarshal.GetArrayDataReference(Depth);
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
         ref float speed = ref MemoryMarshal.GetArrayDataReference(Speed);
+        ref float speedX = ref MemoryMarshal.GetArrayDataReference(_alongX);
+        ref float speedY = ref MemoryMarshal.GetArrayDataReference(_alongY);
         // Results go to a second pair of arrays: updating in place would make each pipe depend on the order of the work.
         ref float nextX = ref MemoryMarshal.GetArrayDataReference(_nextX);
         ref float nextY = ref MemoryMarshal.GetArrayDataReference(_nextY);
@@ -259,16 +269,32 @@ public sealed partial class FlowGrid
             if (y < Height && _from[y] < _to[y])
                 for (int i = row + _from[y]; i <= row + _to[y]; i += Vector<float>.Count)
                     Store(Pipe(Load(ref depth, i - 2), Load(ref ground, i - 1), Load(ref depth, i - 1), Load(ref ground, i), Load(ref depth, i), Load(ref depth, i + 1),
-                        Blend(ref flowX, i), Vector.MaxNative(Load(ref speed, i - 1), Load(ref speed, i)), k), ref nextX, i);
+                        Blend(ref flowX, ref speedX, ref speedY, i, 1), Vector.MaxNative(Load(ref speed, i - 1), Load(ref speed, i)), k), ref nextX, i);
             // There is one more row of vertical pipes than of cells: the last one is the bottom rim.
             for (int i = row + _pipeFrom[y]; i < row + _pipeTo[y]; i += Vector<float>.Count)
                 Store(Pipe(Load(ref depth, i - 2 * Stride), Load(ref ground, i - Stride), Load(ref depth, i - Stride), Load(ref ground, i), Load(ref depth, i), Load(ref depth, i + Stride),
-                    Blend(ref flowY, i), Vector.MaxNative(Load(ref speed, i - Stride), Load(ref speed, i)), k), ref nextY, i);
+                    Blend(ref flowY, ref speedX, ref speedY, i, Stride), Vector.MaxNative(Load(ref speed, i - Stride), Load(ref speed, i)), k), ref nextY, i);
         }
 
+        // What a pipe carries on with: its own motion, a little of that of the four beside it, and in place of some of its own
+        // that of the ones upstream, which the fluid has brought along.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        Vector<float> Blend(ref float flow, int i) => own * Load(ref flow, i)
-            + others * ((Load(ref flow, i - 1) + Load(ref flow, i + 1)) + (Load(ref flow, i - Stride) + Load(ref flow, i + Stride)));
+        Vector<float> Blend(ref float flow, ref float speedX, ref float speedY, int i, int back)
+        {
+            var zero = Vector<float>.Zero;
+            var alongX = carry * (Load(ref speedX, i - back) + Load(ref speedX, i));
+            var alongY = carry * (Load(ref speedY, i - back) + Load(ref speedY, i));
+            var left = Vector.MaxNative(alongX, zero);
+            var right = Vector.MaxNative(-alongX, zero);
+            var above = Vector.MaxNative(alongY, zero);
+            var below = Vector.MaxNative(-alongY, zero);
+            var total = (left + right) + (above + below);
+            // Never more than it has to give up.
+            var part = Vector.MinNative(Vector<float>.One, own / (total + new Vector<float>(1e-6f)));
+            return (own - total * part) * Load(ref flow, i)
+                + (((others + left * part) * Load(ref flow, i - 1) + (others + right * part) * Load(ref flow, i + 1))
+                + ((others + above * part) * Load(ref flow, i - Stride) + (others + below * part) * Load(ref flow, i + Stride)));
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
