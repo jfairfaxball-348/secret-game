@@ -7,10 +7,9 @@ namespace SecretGame.Game.Harness;
 public static class Report
 {
     /// <summary>What the run was drawn with. Holds nothing that identifies the machine's owner.</summary>
-    public static Godot.Collections.Dictionary Environment(Viewport viewport)
+    public static Godot.Collections.Dictionary Environment()
     {
-        Vector2 size = viewport.GetVisibleRect().Size;
-        Vector2I pixels = viewport.GetTexture() is { } texture ? new Vector2I(texture.GetWidth(), texture.GetHeight()) : new Vector2I((int)size.X, (int)size.Y);
+        Vector2I pixels = DisplayServer.WindowGetSize();
         return new Godot.Collections.Dictionary
         {
             ["engine"] = Engine.GetVersionInfo()["string"],

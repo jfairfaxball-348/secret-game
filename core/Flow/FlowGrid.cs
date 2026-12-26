@@ -41,8 +41,10 @@ public sealed class FlowGrid
     public readonly float[] Hardness;
 
     /// <summary>Flow across each cell's left edge and top edge, in m²/s. Positive runs right and down.</summary>
-    public readonly float[] FlowX, FlowY;
+    public float[] FlowX { get; private set; }
+    public float[] FlowY { get; private set; }
 
+    private float[] _nextX, _nextY;
     private readonly float[] _moveX, _moveY, _siltX, _siltY, _share, _load;
 
     /// <summary>Everything that has gone over the rim since the start, in units.</summary>
@@ -57,7 +59,8 @@ public sealed class FlowGrid
         Width = width;
         Height = height;
         Stride = Pad + width + Pad;
-        int n = Stride * (height + 2);
+        // One row above, and two below: the lowest pipes sit on the bottom edge and look at a neighbour beyond it.
+        int n = Stride * (height + 3);
         Ground = new float[n];
         Depth = new float[n];
         Silt = new float[n];
@@ -65,6 +68,8 @@ public sealed class FlowGrid
         Array.Fill(Hardness, 1f);
         FlowX = new float[n];
         FlowY = new float[n];
+        _nextX = new float[n];
+        _nextY = new float[n];
         _moveX = new float[n];
         _moveY = new float[n];
         _siltX = new float[n];
@@ -144,6 +149,8 @@ public sealed class FlowGrid
     {
         RefreshRim();
         Accelerate(0, Height);
+        (FlowX, _nextX) = (_nextX, FlowX);
+        (FlowY, _nextY) = (_nextY, FlowY);
         Limit(0, Height);
         Transfer(0, Height);
         CountSpill();
@@ -174,6 +181,20 @@ public sealed class FlowGrid
             Ground[top + x - Stride] = wall ? WallHeight : Ground[top + x] - drop;
             Ground[bottom + x + Stride] = wall ? WallHeight : Ground[bottom + x] - drop;
         }
+        // Beyond the rim, motion looks like its nearest neighbour inside, so that the edge itself exerts no drag.
+        FlowX.AsSpan(top, Width + 1).CopyTo(FlowX.AsSpan(top - Stride));
+        FlowX.AsSpan(bottom, Width + 1).CopyTo(FlowX.AsSpan(bottom + Stride));
+        FlowY.AsSpan(top, Width).CopyTo(FlowY.AsSpan(top - Stride));
+        FlowY.AsSpan(bottom + Stride, Width).CopyTo(FlowY.AsSpan(bottom + 2 * Stride));
+        for (int y = 0; y <= Height; y++)
+        {
+            int left = At(0, y), right = At(Width - 1, y);
+            FlowY[left - 1] = FlowY[left];
+            FlowY[right + 1] = FlowY[right];
+            if (y == Height) break;
+            FlowX[left - 1] = FlowX[left];
+            FlowX[right + 2] = FlowX[right + 1];
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -189,23 +210,32 @@ public sealed class FlowGrid
         var drag = new Vector<float>(3f * s.Viscosity * s.StepSeconds);
         var cling = new Vector<float>(s.ClingDepth);
         var fastest = new Vector<float>(s.MaxSpeed);
+        var own = new Vector<float>(1f - s.Cohesion);
+        var others = new Vector<float>(s.Cohesion * 0.25f);
         ref float ground = ref MemoryMarshal.GetArrayDataReference(Ground);
         ref float depth = ref MemoryMarshal.GetArrayDataReference(Depth);
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
+        // Results go to a second pair of arrays: updating in place would make each pipe depend on the order of the work.
+        ref float nextX = ref MemoryMarshal.GetArrayDataReference(_nextX);
+        ref float nextY = ref MemoryMarshal.GetArrayDataReference(_nextY);
         for (int y = fromRow; y <= toRow; y++)
         {
             int row = At(0, y);
             if (y < toRow)
                 for (int i = row; i <= row + Width; i += Vector<float>.Count)
                     Store(Pipe(Load(ref ground, i - 1), Load(ref depth, i - 1), Load(ref ground, i), Load(ref depth, i),
-                        Load(ref flowX, i), push, drag, cling, fastest), ref flowX, i);
+                        Blend(ref flowX, i), push, drag, cling, fastest), ref nextX, i);
             // The last row of vertical pipes belongs to whoever owns the bottom edge.
             if (y < toRow || toRow == Height)
                 for (int i = row; i < row + Width; i += Vector<float>.Count)
                     Store(Pipe(Load(ref ground, i - Stride), Load(ref depth, i - Stride), Load(ref ground, i), Load(ref depth, i),
-                        Load(ref flowY, i), push, drag, cling, fastest), ref flowY, i);
+                        Blend(ref flowY, i), push, drag, cling, fastest), ref nextY, i);
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        Vector<float> Blend(ref float flow, int i) => own * Load(ref flow, i)
+            + others * ((Load(ref flow, i - 1) + Load(ref flow, i + 1)) + (Load(ref flow, i - Stride) + Load(ref flow, i + Stride)));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

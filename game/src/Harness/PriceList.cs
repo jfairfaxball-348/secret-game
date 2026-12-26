@@ -71,8 +71,8 @@ public sealed partial class PriceList : Node
 
         if (_index < 0)
         {
-            ViewportTexture picture = GetViewport().GetTexture();
-            GD.Print($"{RenderingServer.GetVideoAdapterName()}, {RenderingServer.GetCurrentRenderingDriverName()}, {picture.GetWidth()}x{picture.GetHeight()}");
+            Vector2I picture = DisplayServer.WindowGetSize();
+            GD.Print($"{RenderingServer.GetVideoAdapterName()}, {RenderingServer.GetCurrentRenderingDriverName()}, {picture.X}x{picture.Y}");
             GD.Print($"{"plain scene: land, fluid, one light, sky",-52} {gpu,6:F2} ms   (whole frame {_log.MedianFrame:F1} ms)");
             _before = gpu;
             Next();

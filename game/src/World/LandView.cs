@@ -71,6 +71,8 @@ public sealed partial class LandView : Node3D
             if (++done > 4) { _clock = 0; break; }
             BeforeStep?.Invoke(_grid);
             _grid.Step();
+            // Captures skip drawing most frames. Preparing pictures nobody will see would be most of their cost.
+            if (!RenderingServer.RenderLoopEnabled) continue;
             Encode();
             _now ^= 1;
             _states[_now].Update(_image);

@@ -35,6 +35,10 @@ public sealed class RunOptions
     public float Number(string name, float fallback) =>
         float.TryParse(Text(name, ""), NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : fallback;
 
+    /// <summary>"1,2.5,-3", or null when absent.</summary>
+    public float[]? Numbers(string name) =>
+        Text(name, "") is { Length: > 0 } text ? text.Split(',').Select(t => float.Parse(t, CultureInfo.InvariantCulture)).ToArray() : null;
+
     /// <summary>"1920x1080".</summary>
     public Vector2I Size(string name, Vector2I fallback)
     {

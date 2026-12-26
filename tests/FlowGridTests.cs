@@ -127,7 +127,7 @@ public class FlowOracleTests
         private readonly FlowSettings _s;
         private readonly float[,] _ground;
         public readonly float[,] Depth;
-        private readonly float[,] _x, _y;
+        private float[,] _x, _y;
 
         public PlainFlow(FlowGrid source)
         {
@@ -162,10 +162,20 @@ public class FlowOracleTests
             return MathF.Min(MathF.Max(next, -limit), limit);
         }
 
+        private float Blend(float[,] flow, int x, int y)
+        {
+            float Near(int i, int j) => flow[Math.Clamp(i, 0, flow.GetLength(0) - 1), Math.Clamp(j, 0, flow.GetLength(1) - 1)];
+            return (1f - _s.Cohesion) * flow[x, y] + _s.Cohesion * 0.25f * ((Near(x - 1, y) + Near(x + 1, y)) + (Near(x, y - 1) + Near(x, y + 1)));
+        }
+
         public void Step()
         {
-            for (int y = 0; y < _n; y++) for (int x = 0; x <= _n; x++) _x[x, y] = Pipe(_x[x, y], x - 1, y, x, y);
-            for (int y = 0; y <= _n; y++) for (int x = 0; x < _n; x++) _y[x, y] = Pipe(_y[x, y], x, y - 1, x, y);
+            var nextX = new float[_n + 1, _n];
+            var nextY = new float[_n, _n + 1];
+            for (int y = 0; y < _n; y++) for (int x = 0; x <= _n; x++) nextX[x, y] = Pipe(Blend(_x, x, y), x - 1, y, x, y);
+            for (int y = 0; y <= _n; y++) for (int x = 0; x < _n; x++) nextY[x, y] = Pipe(Blend(_y, x, y), x, y - 1, x, y);
+            _x = nextX;
+            _y = nextY;
             var share = new float[_n, _n];
             for (int y = 0; y < _n; y++)
                 for (int x = 0; x < _n; x++)

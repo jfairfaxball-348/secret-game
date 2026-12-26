@@ -7,51 +7,76 @@ using Godot;
 namespace SecretGame.Game.Harness;
 
 /// <summary>
-/// Saves chosen frames of whatever is on screen, one contact sheet of all of them, and a report with timings.
-/// Then quits. Run the engine with --fixed-fps so that frame numbers mean the same moment on every machine.
+/// Drives an unattended run, then quits. It works in one of two ways.
 ///
-/// The size is enforced here, not on the engine's command line: when the lid is closed or the window is on a
-/// private desktop, Windows rescales a new window by the display's scale factor after it has been created.
+/// Pictures: advances the scene by exact steps and saves the chosen frames, a contact sheet of all of them, and a
+/// report. Frames nobody asked for are simulated but not drawn, so minutes of play take seconds. Needs --fixed-fps
+/// on the engine's command line, so that frame N is the same moment on every run.
+///
+/// Play: runs in real time for some seconds and reports how smooth it was, with one picture at the end.
+///
+/// The size of what is drawn is the window's size. Do not ask the main viewport's texture for it: with a stretched
+/// canvas the engine (4.8) multiplies that answer by the stretch, and it comes out wrong. Saved pictures are right.
 /// </summary>
 public sealed partial class CaptureDirector : Node
 {
+    /// <summary>Exit code when the window or a picture did not have the requested size.</summary>
+    public const int WrongSize = 4;
+
+    /// <summary>Frames drawn before each kept one, so that effects which build up over time have settled.</summary>
+    private const int Lead = 16;
+
     private readonly string _folder;
     private readonly int[] _frames;
     private readonly int _columns;
     private readonly Vector2I _size;
     private readonly float _play;
+    private readonly bool _drawAll;
     private readonly List<Image> _taken = [];
     private FrameLog _log = null!;
     private int _frame, _next, _waited;
     private double _firstPicture;
-    private bool _saving;
+    private bool _ready, _done;
 
-    /// <summary>Exit code when the picture never reached the requested size.</summary>
-    public const int WrongSize = 4;
-
-    /// <summary>Extra facts a shot wants in its report.</summary>
+    /// <summary>Extra facts a scene wants in its report.</summary>
     public Godot.Collections.Dictionary Notes { get; } = [];
 
-    /// <param name="play">When above zero: ignore the frame list, play for this many real seconds, then save the last picture.</param>
-    public CaptureDirector(string folder, int[] frames, int columns, Vector2I size, float play)
+    /// <param name="play">When above zero: ignore the frame list and play for this many real seconds.</param>
+    /// <param name="drawAll">Draw every frame, for things that only move when drawn, such as particles.</param>
+    public CaptureDirector(string folder, int[] frames, int columns, Vector2I size, float play, bool drawAll)
     {
-        _play = play;
         _folder = folder;
-        _size = size;
-        _frames = play > 0 ? [int.MaxValue] : frames.OrderBy(f => f).ToArray();
+        _frames = frames.OrderBy(f => f).ToArray();
         _columns = Math.Max(1, columns);
+        _size = size;
+        _play = play;
+        _drawAll = drawAll || play > 0;
         ProcessPriority = 1000;
+        ProcessMode = ProcessModeEnum.Always;
     }
 
     public override void _Ready()
     {
         Directory.CreateDirectory(_folder);
+        // The scene waits until the window has its final size, so that frame 1 is always its first step.
+        GetTree().Paused = true;
         _log = new FrameLog(GetViewport());
         Fit();
         RenderingServer.FramePostDraw += AfterDraw;
     }
 
-    public override void _ExitTree() => RenderingServer.FramePostDraw -= AfterDraw;
+    public override void _ExitTree()
+    {
+        RenderingServer.FramePostDraw -= AfterDraw;
+        RenderingServer.RenderLoopEnabled = true;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_ready || _done) return;
+        _frame++;
+        RenderingServer.RenderLoopEnabled = _drawAll || _next >= _frames.Length || _frames[_next] - _frame <= Lead;
+    }
 
     private void Fit()
     {
@@ -62,35 +87,59 @@ public sealed partial class CaptureDirector : Node
         window.Size = _size;
     }
 
+    private bool CheckSize()
+    {
+        Vector2I actual = DisplayServer.WindowGetSize();
+        if (actual == _size) return true;
+        if (++_waited > 30) Give($"asked for a window of {_size.X}x{_size.Y}, got {actual.X}x{actual.Y}");
+        return false;
+    }
+
+    private void Give(string reason)
+    {
+        GD.PrintErr($"ERROR: {reason}");
+        _done = true;
+        GetTree().Quit(WrongSize);
+    }
+
     private void AfterDraw()
     {
-        if (_saving) return;
-        if (_frame == 0)
+        if (_done) return;
+        if (!_ready)
         {
-            ViewportTexture picture = GetViewport().GetTexture();
-            if (picture.GetWidth() != _size.X || picture.GetHeight() != _size.Y)
-            {
-                if (++_waited <= 30) { CallDeferred(MethodName.Fit); return; }
-                GD.PrintErr($"ERROR: asked for {_size.X}x{_size.Y}, got {picture.GetWidth()}x{picture.GetHeight()}");
-                _saving = true;
-                GetTree().Quit(WrongSize);
-                return;
-            }
+            if (!CheckSize()) return;
+            _ready = true;
+            _firstPicture = Report.SinceLaunch();
+            GetTree().Paused = false;
+            return;
         }
-        if (_frame == 0) _firstPicture = Report.SinceLaunch();
-        _frame++;
-        _log.Tick();
-        if (_play > 0 && Report.SinceLaunch() - _firstPicture > _play * 1000) _frames[0] = _frame;
-        if (_next < _frames.Length && _frame >= _frames[_next])
+        if (_play > 0)
         {
-            Image image = GetViewport().GetTexture().GetImage();
-            image.Convert(Image.Format.Rgb8);
-            Check(image.SavePng(Path.Combine(_folder, $"frame_{_frames[_next]:D5}.png")));
-            _taken.Add(image);
-            _next++;
+            _log.Tick();
+            if (Report.SinceLaunch() - _firstPicture > _play * 1000 && Keep("last")) Finish();
+            return;
         }
-        if (_next < _frames.Length) return;
-        _saving = true;
+        if (_next < _frames.Length && _frame >= _frames[_next] && !Keep($"frame_{_frames[_next++]:D5}")) return;
+        if (_next >= _frames.Length) Finish();
+    }
+
+    private bool Keep(string name)
+    {
+        Image image = GetViewport().GetTexture().GetImage();
+        if (image.GetSize() != _size)
+        {
+            Give($"asked for a picture of {_size.X}x{_size.Y}, got {image.GetWidth()}x{image.GetHeight()}");
+            return false;
+        }
+        image.Convert(Image.Format.Rgb8);
+        Check(image.SavePng(Path.Combine(_folder, name + ".png")));
+        _taken.Add(image);
+        return true;
+    }
+
+    private void Finish()
+    {
+        _done = true;
         SaveSheet();
         SaveReport();
         GetTree().Quit();
@@ -113,18 +162,18 @@ public sealed partial class CaptureDirector : Node
 
     private void SaveReport()
     {
-        Godot.Collections.Dictionary report = Report.Environment(GetViewport());
-        report["captured_frames"] = _frames;
+        Godot.Collections.Dictionary report = Report.Environment();
         report["first_picture_ms"] = Math.Round(_firstPicture);
-        report["vsync"] = DisplayServer.WindowGetVsyncMode().ToString();
-        report["timing"] = _log.Summary();
+        report["frames_simulated"] = _frame;
+        if (_play > 0) report["timing"] = _log.Summary();
+        else report["pictures"] = _frames;
         foreach (Variant key in Notes.Keys) report[key] = Notes[key];
         File.WriteAllText(Path.Combine(_folder, "report.json"), Json.Stringify(report, "  "));
-        GD.Print($"captured {_taken.Count} frame(s)");
+        GD.Print($"saved {_taken.Count} picture(s) from {_frame} frame(s)");
     }
 
     private static void Check(Error error)
     {
-        if (error != Error.Ok) throw new IOException($"Could not save a capture: {error}");
+        if (error != Error.Ok) throw new IOException($"Could not save a picture: {error}");
     }
 }

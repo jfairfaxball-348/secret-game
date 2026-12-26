@@ -45,8 +45,8 @@ function Build-All { Assert-Toolchain; Build-Code; Import-Assets }
 function Show-Timing([string]$file) {
     $r = Get-Content $file -Raw | ConvertFrom-Json
     $t = $r.timing
-    Write-Host ('{0} frames at {1}: median {2} ms, 99% under {3} ms, worst {4} ms, {5} over 16.7 ms. Graphics {6} ms. Memory {7:N0} MB. First picture after {8:N1} s.' -f `
-        $t.frames, $r.pixels, $t.frame_ms.median, $t.frame_ms.p99, $t.frame_ms.max, $t.over_16_7_ms, $t.render_gpu_ms.median, $r.process_mb, ($r.first_picture_ms / 1000))
+    Write-Host ('{0} frames at {1}: median {2} ms, 99% under {3} ms, worst {4} ms, {5} over 16.7 ms. Graphics {6} ms. Memory {7:N0} MB. First picture after {8:N1} s. {9} KB of rubbish a frame.' -f `
+        $t.frames, $r.pixels, $t.frame_ms.median, $t.frame_ms.p99, $t.frame_ms.max, $t.over_16_7_ms, $t.render_gpu_ms.median, $r.process_mb, ($r.first_picture_ms / 1000), $t.managed_kb_per_frame)
 }
 
 $StageHome = Join-Path $Local 'stage-home'

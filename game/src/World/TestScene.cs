@@ -10,6 +10,7 @@ public sealed partial class TestScene : Node3D
     private readonly ulong _seed;
     private readonly int _cells;
     private readonly float _turn;
+    private readonly float[]? _view;
     private Camera3D _camera = null!;
     private double _time;
 
@@ -18,8 +19,10 @@ public sealed partial class TestScene : Node3D
     public DirectionalLight3D Sun { get; private set; } = null!;
     public Environment Environment { get; private set; } = null!;
 
-    public TestScene(ulong seed, int cells, float turn)
+    /// <param name="view">Optional fixed camera for close looks: eye x, y, z, then target x, y, z.</param>
+    public TestScene(ulong seed, int cells, float turn, float[]? view)
     {
+        _view = view;
         _seed = seed;
         _cells = cells;
         _turn = turn;
@@ -72,6 +75,11 @@ public sealed partial class TestScene : Node3D
 
     private void PlaceCamera()
     {
+        if (_view is [var ex, var ey, var ez, var tx, var ty, var tz])
+        {
+            _camera.LookAtFromPosition(new Vector3(ex, ey, ez), new Vector3(tx, ty, tz));
+            return;
+        }
         float angle = 0.62f + (float)_time * _turn;
         var target = new Vector3(0, 13, 0);
         _camera.LookAtFromPosition(target + new Vector3(Mathf.Sin(angle) * 104f, 62f, Mathf.Cos(angle) * 104f), target);

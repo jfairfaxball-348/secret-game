@@ -10,6 +10,12 @@ internal static class Bench
     public static int Run(string[] args)
     {
         Console.WriteLine($"vectors of {Vector<float>.Count} floats, {Environment.ProcessorCount} threads");
+        // The runtime compiles hot code twice, the second time in the background. Let that finish before timing anything.
+        for (int i = 0; i < 4; i++)
+        {
+            Measure(64, wear: i % 2 == 0);
+            Thread.Sleep(150);
+        }
         Console.WriteLine("  grid      flow only      with wear      99th pct   per cell   spilled");
         foreach (int size in (int[])[128, 192, 256, 384, 512])
         {

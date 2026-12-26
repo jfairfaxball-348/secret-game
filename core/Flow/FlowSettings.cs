@@ -19,6 +19,12 @@ public sealed record FlowSettings
     /// <summary>Kinematic viscosity, m²/s. Water is a millionth; this is thick enough to have a visible front.</summary>
     public float Viscosity { get; init; } = 0.02f;
 
+    /// <summary>
+    /// How much each pipe takes on the motion of the four beside it every step, 0 to 1. This is viscosity between
+    /// neighbouring strands. Without it, moving fronts break up into a jagged comb one cell wide.
+    /// </summary>
+    public float Cohesion { get; init; } = 0.3f;
+
     /// <summary>Films thinner than this cling where they are.</summary>
     public float ClingDepth { get; init; } = 0.004f;
 
