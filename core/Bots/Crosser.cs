@@ -6,7 +6,8 @@ namespace SecretGame.Core.Bots;
 
 /// <summary>
 /// Goes from where it is to a place, as somebody would who has never been here: straight on, looking only a few steps ahead, jumping at what is
-/// too high, and trying another way when it gets nowhere. It has the same buttons as a person and is as slow to react, and it knows no paths.
+/// too high, and trying another way when it gets nowhere. When nothing helps for a long time it lets go of some of its weight, because whoever is lighter
+/// gets higher. It has the same buttons as a person and is as slow to react, and it knows no paths.
 /// So if it ever cannot get out of somewhere, neither could a person who does not think long about it.
 /// </summary>
 public sealed class Crosser
@@ -18,11 +19,14 @@ public sealed class Crosser
     private Rng _rng;
     private Wish _wish;
     private Vector2 _since, _detour;
-    private int _steps, _detourFor, _jumpFor, _restFor, _tries;
+    private int _steps, _detourFor, _jumpFor, _restFor, _tries, _noNearer, _pourFor;
+    private float _nearest;
 
     public Vector2 Goal { get; set; }
     /// <summary>How often it got nowhere for a while and had to try something else.</summary>
     public int Detours { get; private set; }
+    /// <summary>How often it saw no other way than to let go of some weight.</summary>
+    public int Pours { get; private set; }
 
     public Crosser(ulong seed) => _rng = _start = Rng.For(seed, "crosser");
 
@@ -30,6 +34,7 @@ public sealed class Crosser
     {
         Goal = goal;
         (_steps, _detourFor, _jumpFor, _restFor, _tries, Detours) = (0, 0, 0, 0, 0, 0);
+        (_noNearer, _pourFor, _nearest, Pours) = (0, 0, float.MaxValue, 0);
         _wish = default;
     }
 
@@ -43,6 +48,14 @@ public sealed class Crosser
         Vector2 to = Goal - at;
         float far = to.Length();
         Vector2 way = far > 1e-3f ? to / far : Vector2.UnitY;
+        // For a quarter of a minute it has been no nearer than before.
+        if (far < _nearest - 1f) (_nearest, _noNearer) = (far, 0);
+        else if (++_noNearer > 150 && body.Weight > 0.05f)
+        {
+            (_noNearer, _pourFor) = (60, 9);
+            Pours++;
+        }
+        if (_pourFor > 0) _pourFor--;
         // Every second and a half: has it come any nearer than a step or two?
         if (_steps % (15 * Reaction) == 1 && _steps > 1)
         {
@@ -83,7 +96,7 @@ public sealed class Crosser
         }
         // The light ones let themselves be carried over whatever lies below.
         if (body.Hanging && far > 6f && Up(3f) > -8f && Up(3f) < 1f) held |= Deeds.Jump;
-        return _wish = new Wish(way * (far < 1.5f ? MathF.Max(far / 1.5f, 0.35f) : 1f), held, pressed);
+        return _wish = new Wish(way * (far < 1.5f ? MathF.Max(far / 1.5f, 0.35f) : 1f), held, pressed, _pourFor > 0 ? 1f : 0f);
     }
 
     /// <summary>Starts again with the same luck.</summary>

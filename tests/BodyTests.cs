@@ -345,6 +345,27 @@ public sealed class BodyTests
         Assert.Equal(Trip(), Trip());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Whoever_is_too_heavy_for_a_pit_gets_out_of_it_by_letting_go_of_weight(bool pours)
+    {
+        // Seven metres deep, with walls that are nearly upright.
+        Place pit = new((x, z) => Math.Clamp((MathF.Sqrt(x * x + z * z) - 4f) * 6f, 0f, 7f));
+        var body = new Body { Weight = 1f };
+        body.Drop(new Vector3(0f, 0.1f, 0f));
+        var bot = new Crosser(2);
+        bot.Begin(new Vector2(30f, 0f));
+        int steps = 0;
+        while ((bot.Goal - new Vector2(body.At.X, body.At.Z)).Length() > 1.5f && steps++ < 80 * 120)
+        {
+            Wish wish = bot.Decide(body, pit);
+            if (pours) body.Weight = MathF.Max(0f, body.Weight - wish.Pour * Vessel.PourRate / Vessel.Most * Body.StepSeconds);
+            body.Step(wish, pit);
+        }
+        Assert.Equal(pours, steps < 80 * 120);
+    }
+
     /// <summary>What fluid has made of a small land after a minute.</summary>
     internal static SeenLand Worn(string kind, ulong seed, int size = 128)
     {

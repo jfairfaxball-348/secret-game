@@ -179,6 +179,29 @@ switch ($command) {
         exit (Start-Staged @($Godot, '--path', $GameDir) (@('--', '--at=0,0,0.1,0') + $rest) 180 "$Captures\react.txt")
     }
 
+    'hands'  {
+        # .\sg hands [--act="..."]
+        # Plays the same script once with keys alone and once with a controller alone. Every act has to be in it, and the pictures have to be the same to the last bit.
+        # Whoever makes a new act work adds it to the script and to the list of what must have been done.
+        $act = Take-Option 'act' 'draw@0.8-2.2;move:0,1@2.4-3.4;jump@2.9-3.2;move:1,0@3.4-4.2;slip@3.7-3.8;pour@4.4-5.4;move:0,-1@5.5-6.2;jump@5.6-6.1;heavy@5.95-6.1;heavy@7.4-7.5;eye:1,0@7.9-8.3;eye:0,1@8.3-8.6;move:-1,0@8.6-9.2;slip@8.8-9.5'
+        $must = 'Up', 'Jump', 'Heavy', 'Slip', 'Pour', 'Draw'
+        Build-All
+        $made = @{}
+        foreach ($by in 'keys', 'pad') {
+            $out = Join-Path $Captures "hands-$by"
+            if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+            New-Item -ItemType Directory -Force $out | Out-Null
+            $code = Start-Staged @($Godot, '--path', $GameDir, '--fixed-fps', '60') @('--', "--out=$out", '--land=dam', '--do=pour:0,-28,3,30@0-3', '--at=0,-30,0.1,0', '--weight=0.3', "--act=$act", "--by=$by", '--size=960x540', '--columns=6', '--frames=30:18:33') 120 "$out\log.txt" @('--quiet')
+            if ($code -ne 0) { Fail "playing with $by" $code }
+            $done = (Get-Content "$out\report.json" -Raw | ConvertFrom-Json).facts.done.Split(' ')
+            foreach ($one in $must) { if ($done -notcontains $one) { Fail "with $by nobody did: $one" } }
+            $made[$by] = @(Get-ChildItem $out -Filter 'frame_*.png' | Sort-Object Name | Get-FileHash | ForEach-Object Hash)
+        }
+        $differ = @(0..($made['keys'].Count - 1) | Where-Object { $made['keys'][$_] -ne $made['pad'][$_] })
+        if ($made['keys'].Count -ne $made['pad'].Count -or $differ.Count) { Fail "keys and controller do not do the same: $($differ.Count) of $($made['keys'].Count) pictures differ" }
+        Write-Host "Keys alone and a controller alone did all of it ($($must -join ', ')), and $($made['keys'].Count) pictures are the same to the last bit."
+    }
+
     'bench'  { Build-Kit; & $KitExe bench @rest; exit $LASTEXITCODE }
 
     'lab'    {
@@ -253,6 +276,7 @@ switch ($command) {
   .\sg capture    save pictures without showing them  NAME --frames=60,120 --columns=3 --size=1920x1080
   .\sg export     build and prove the Windows program
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature
+  .\sg hands      keys and controller do the same
   .\sg react      how soon a press is answered       --react=20 --rates=60,30
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
   .\sg walk       numbers of moving, and bots         --feel --trips=20 --seed=1,2,3 --worst

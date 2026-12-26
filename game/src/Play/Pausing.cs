@@ -36,6 +36,9 @@ public sealed partial class Pausing : CanvasLayer
     /// <summary>Something was changed that others have to follow.</summary>
     public Action? Changed { get; init; }
 
+    /// <summary>What is not to be seen while this is.</summary>
+    public CanvasLayer? Hides { get; init; }
+
     public Pausing(Controls controls, Sketch sketch)
     {
         (_controls, _sketch, _choosing) = (controls, sketch, new Choosing(controls.Preferences, Always));
@@ -53,7 +56,9 @@ public sealed partial class Pausing : CanvasLayer
         (_open, _time, _presses) = (0f, 0f, _controls.Hands.Presses);
         _controls.Newest = null;
         _controls.Still();
+        Signs.Forget();
         GetTree().Paused = true;
+        if (Hides != null) Hides.Visible = false;
         _sheet.QueueRedraw();
     }
 
@@ -63,6 +68,7 @@ public sealed partial class Pausing : CanvasLayer
         _controls.Hands.Forget();
         _controls.Save();
         GetTree().Paused = false;
+        if (Hides != null) Hides.Visible = true;
         _sheet.QueueRedraw();
     }
 
@@ -123,16 +129,16 @@ public sealed partial class Pausing : CanvasLayer
 
     private void Draw(Sheet sheet)
     {
-        if (!_choosing.Open) return;
+        if (!_choosing.Open && !sheet.Rehearses) return;
         Vector2 room = sheet.Room;
-        float share = _open;
-        sheet.DrawRect(new Rect2(Vector2.Zero, room), new Color(Pen.Edge, 0.70f * share));
+        float share = sheet.Rehearses ? 1f : _open;
+        sheet.DrawRect(new Rect2(Vector2.Zero, room), new Color(Pen.Edge, 0.70f * _open));
         // For large signs and small ones alike, and for wide windows and narrow ones.
         int many = Choosing.Deeds.Length;
         float every = MathF.Min(232f, (room.X - 90f) / many), metre = every * 0.30f, high = every * 0.27f, ground = room.Y * 0.50f, left = room.X * 0.5f - every * (many - 1) * 0.5f;
         foreach (bool edge in (ReadOnlySpan<bool>)[true, false])
         {
-            var pen = new Pen(sheet, edge, share, Pen.Dim);
+            var pen = new Pen(sheet.Ink, edge, share, Pen.Dim);
             pen.Line(new Vector2(0f, ground), new Vector2(room.X, ground), 1.6f);
             for (int i = 0; i < many; i++) DrawDeed(pen, i, new Vector2(left + every * i, ground), metre, high);
             DrawWords(pen, room, every);

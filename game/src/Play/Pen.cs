@@ -7,7 +7,7 @@ namespace SecretGame.Game.Play;
 /// Draws strokes on a flat layer. Whoever draws with it does so twice, first with the dark edge and then with the chalk, so that it can be read on
 /// anything and never needs a panel behind it. It does not fade: strokes begin thin and grow, as if they were being cut.
 /// </summary>
-public readonly struct Pen(CanvasItem on, bool edge, float share, Color? chalk = null)
+public readonly struct Pen(Ink on, bool edge, float share, Color? chalk = null)
 {
     public static readonly Color Chalk = new(0.93f, 0.92f, 0.88f), Dim = new(0.47f, 0.52f, 0.52f), Edge = new(0.012f, 0.040f, 0.050f), Silver = new(0.36f, 0.51f, 0.55f);
 
@@ -24,17 +24,13 @@ public readonly struct Pen(CanvasItem on, bool edge, float share, Color? chalk =
     public void Line(Vector2 a, Vector2 b, float wide)
     {
         float width = Width(wide);
-        if (width < 0.3f) return;
-        if (a.DistanceSquaredTo(b) > 0.01f) on.DrawLine(a, b, _colour, width, true);
-        if (width < 2.5f) return;
-        on.DrawCircle(a, width * 0.5f, _colour, true, -1f, true);
-        on.DrawCircle(b, width * 0.5f, _colour, true, -1f, true);
+        if (width >= 0.3f) on.Stroke(a, b, width, _colour);
     }
 
-    public void Dot(Vector2 at, float radius) => on.DrawCircle(at, Width(radius * 2f) * 0.5f, _colour, true, -1f, true);
+    public void Dot(Vector2 at, float radius) => Line(at, at, radius * 2f);
 
     /// <summary>The outline of a circle.</summary>
-    public void Ring(Vector2 at, float radius, float wide) => on.DrawCircle(at, radius, _colour, false, Width(wide), true);
+    public void Ring(Vector2 at, float radius, float wide) => on.Ring(at, radius, Width(wide), _colour);
 
     public void Path(System.ReadOnlySpan<Vector2> corners, float wide, bool closed = false)
     {

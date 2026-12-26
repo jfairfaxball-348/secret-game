@@ -47,14 +47,21 @@ internal static class Walk
         Parallel.For(0, jobs.Length, limited, j => results[j] = Cross(seen[jobs[j].land], jobs[j].weight, (ulong)(jobs[j].trip + 1)));
 
         Console.WriteLine();
+        Console.WriteLine("land        from lowest to highest   mean slope   steeper than 45 / 60 degrees   ledges of 1 m / 2 m in 100 m of straight way");
+        for (int k = 0; k < lands.Length; k++)
+        {
+            Rough r = Measure(seen[k]);
+            Console.WriteLine($"{lands[k].Name,-12}{r.Relief,18:F1} m {r.Slope,14:F2} {100f * r.Steep,13:F1}% /{100f * r.Steeper,5:F1}% {r.Ledges,21:F1} /{r.High,4:F1}");
+        }
+        Console.WriteLine();
         Console.WriteLine($"Lands ready after {made:F1} s, trips done after {System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds:F1} s.");
         Console.WriteLine($"{jobs.Length} trips over {lands.Length} lands, worn for {worn:0} s. Pace is the way as the crow flies by the time it took, in m/s.");
-        Console.WriteLine("weight   arrived   pace: median, slowest in ten   detours a trip   longest stop: median, worst   fell off");
+        Console.WriteLine("weight   arrived   pace: median, slowest in ten   detours a trip   longest stop: median, worst   fell off   had to get lighter");
         foreach (float weight in weights)
         {
             Trip[] of = results.Where((_, j) => jobs[j].weight == weight).ToArray();
             float[] pace = of.Select(t => t.Far / t.Seconds).Order().ToArray(), stop = of.Select(t => t.Stop).Order().ToArray();
-            Console.WriteLine($"{weight,6:F2} {of.Count(t => t.Arrived),5}/{of.Length,-4} {pace[pace.Length / 2],10:F1} {pace[pace.Length / 10],8:F1} {of.Average(t => t.Detours),23:F1} {stop[stop.Length / 2],19:F1} s {stop[^1],6:F1} s {of.Count(t => t.Fell),10}");
+            Console.WriteLine($"{weight,6:F2} {of.Count(t => t.Arrived),5}/{of.Length,-4} {pace[pace.Length / 2],10:F1} {pace[pace.Length / 10],8:F1} {of.Average(t => t.Detours),23:F1} {stop[stop.Length / 2],19:F1} s {stop[^1],6:F1} s {of.Count(t => t.Fell),10} {of.Count(t => t.Pours > 0),15}");
         }
         Console.WriteLine();
         Console.WriteLine("weight   the eye: hidden from it, longest   nearest to the ground   fastest turn   looks down by");
@@ -68,11 +75,41 @@ internal static class Walk
                 Console.WriteLine($"  {lands[jobs[j].land].Name}, weight {jobs[j].weight:F2}, trip {jobs[j].trip + 1}: hidden for {results[j].Look.Longest:F2} s at {results[j].Look.At.X:F1}, {results[j].Look.At.Y:F1}");
         if (o.ContainsKey("worst"))
             foreach (int j in Enumerable.Range(0, jobs.Length).OrderByDescending(j => results[j].Arrived ? results[j].Stop : 1000f + results[j].Stop).Take(12))
-                Console.WriteLine($"  {lands[jobs[j].land].Name}, weight {jobs[j].weight:F2}, trip {jobs[j].trip + 1}: {(results[j].Arrived ? "arrived" : "NOT arrived")} after {results[j].Seconds:F1} s, stood {results[j].Stop:F1} s at {results[j].StopAt.X:F1}, {results[j].StopAt.Y:F1}, detours {results[j].Detours}");
+                Console.WriteLine($"  {lands[jobs[j].land].Name}, weight {jobs[j].weight:F2}, trip {jobs[j].trip + 1}: {(results[j].Arrived ? "arrived" : "NOT arrived")} after {results[j].Seconds:F1} s, stood {results[j].Stop:F1} s at {results[j].StopAt.X:F1}, {results[j].StopAt.Y:F1}, detours {results[j].Detours}, let go of weight {results[j].Pours} times");
         return results.All(r => r.Arrived) ? 0 : 1;
     }
 
-    private readonly record struct Trip(bool Arrived, bool Fell, float Far, float Seconds, int Detours, float Stop, Vector2 StopAt, Look Look = default);
+    /// <summary>How rough a land is. A ledge is a rise or a drop of so much within one metre.</summary>
+    private readonly record struct Rough(float Relief, float Slope, float Steep, float Steeper, float Ledges, float High);
+
+    private static Rough Measure(IGround ground)
+    {
+        const float half = 47f, step = 0.25f;
+        float low = 1e9f, high = -1e9f, slopes = 0f, way = 0f;
+        int all = 0, steep = 0, steeper = 0, ledges = 0, highs = 0;
+        for (float line = -half; line <= half; line += 2f)
+            foreach (bool turned in (ReadOnlySpan<bool>)[false, true])
+            {
+                float At(float along) => turned ? ground.GroundAt(line, along) : ground.GroundAt(along, line);
+                float free = -99f, freeHigh = -99f;
+                for (float along = -half; along + 1f <= half; along += step)
+                {
+                    float here = At(along), one = MathF.Abs(At(along + 1f) - here);
+                    float x = turned ? line : along, z = turned ? along : line, e = 0.2f;
+                    float slope = new Vector2(ground.GroundAt(x + e, z) - ground.GroundAt(x - e, z), ground.GroundAt(x, z + e) - ground.GroundAt(x, z - e)).Length() / (2f * e);
+                    (low, high, slopes, all) = (MathF.Min(low, here), MathF.Max(high, here), slopes + slope, all + 1);
+                    if (slope > 1f) steep++;
+                    if (slope > 1.732f) steeper++;
+                    // One ledge is counted once, however many samples lie on it.
+                    if (one >= 1f && along > free) (ledges, free) = (ledges + 1, along + 1f);
+                    if (one >= 2f && along > freeHigh) (highs, freeHigh) = (highs + 1, along + 1f);
+                }
+                way += 2f * half - 1f;
+            }
+        return new Rough(high - low, slopes / all, (float)steep / all, (float)steeper / all, ledges * 100f / way, highs * 100f / way);
+    }
+
+    private readonly record struct Trip(bool Arrived, bool Fell, float Far, float Seconds, int Detours, int Pours, float Stop, Vector2 StopAt, Look Look);
 
     /// <summary>What the eye saw of a trip: for how much of it the body was hidden and for how long at a time, how close it came to the ground, how fast it turned, and how steeply it looked.</summary>
     private readonly record struct Look(float Hidden, float Longest, float Clear, float Turned, float Steep, Vector2 At);
@@ -98,7 +135,10 @@ internal static class Walk
         Vector2 hiddenAt = default;
         while (body.Steps * Body.StepSeconds < patience)
         {
-            body.Step(bot.Decide(body, ground), ground);
+            Wish wish = bot.Decide(body, ground);
+            // What it pours is not in this land, where it would only help: the way up from it is shorter then.
+            body.Weight = MathF.Max(0f, body.Weight - wish.Pour * Vessel.PourRate / Vessel.Most * Body.StepSeconds);
+            body.Step(wish, ground);
             float yaw = eye.Yaw;
             eye.Step(body, ground);
             turned = MathF.Max(turned, MathF.Abs(MathF.IEEERemainder(eye.Yaw - yaw, MathF.Tau)) / Body.StepSeconds);
@@ -117,10 +157,10 @@ internal static class Walk
             if ((at - anchor).Length() > 2f) (anchor, since) = (at, body.Steps);
             float stood = (body.Steps - since) * Body.StepSeconds;
             if (stood > worst) (worst, worstAt) = (stood, anchor);
-            if (body.At.Y < -40f) return new Trip(false, true, (to - from).Length(), body.Steps * Body.StepSeconds, bot.Detours, worst, worstAt, Seen());
-            if ((to - at).Length() < 1.5f) return new Trip(true, false, (to - from).Length(), body.Steps * Body.StepSeconds, bot.Detours, worst, worstAt, Seen());
+            if (body.At.Y < -40f) return new Trip(false, true, (to - from).Length(), body.Steps * Body.StepSeconds, bot.Detours, bot.Pours, worst, worstAt, Seen());
+            if ((to - at).Length() < 1.5f) return new Trip(true, false, (to - from).Length(), body.Steps * Body.StepSeconds, bot.Detours, bot.Pours, worst, worstAt, Seen());
         }
-        return new Trip(false, false, (to - from).Length(), patience, bot.Detours, worst, worstAt);
+        return new Trip(false, false, (to - from).Length(), patience, bot.Detours, bot.Pours, worst, worstAt, default);
     }
 
     /// <summary>Whether nothing of the land is in between.</summary>

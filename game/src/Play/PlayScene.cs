@@ -98,8 +98,9 @@ public sealed partial class PlayScene : Node3D
             exchange = new Exchange(View, Land);
             exchange.Carry(_options.Number("weight", 0.5f));
             var sketch = new Sketch();
-            AddChild(Player = new Player(View, Heavens, Controls, exchange, _camera, new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") }));
-            AddChild(_pausing = new Pausing(Controls, sketch) { Changed = Follow });
+            var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
+            AddChild(Player = new Player(View, Heavens, Controls, exchange, _camera, hints));
+            AddChild(_pausing = new Pausing(Controls, sketch) { Changed = Follow, Hides = hints });
             if (!alone)
             {
                 Controls.Lost = _pausing.Open;
@@ -116,6 +117,17 @@ public sealed partial class PlayScene : Node3D
         PlaceCamera();
         if (_options.Has("quality")) Controls.Preferences.Quality = _options.Text("quality", "high");
         Follow();
+    }
+
+    /// <summary>For the report of a run: what has been done in it, and how it ended.</summary>
+    public Godot.Collections.Dictionary Facts()
+    {
+        var facts = new Godot.Collections.Dictionary { ["done"] = string.Join(" ", Controls.Preferences.Known.Order()), ["paused"] = GetTree().Paused };
+        if (Player == null) return facts;
+        facts["at"] = Player.Body.At.Out();
+        facts["weight"] = Math.Round(Player.Body.Weight, 3);
+        facts["yaw"] = Math.Round(Mathf.RadToDeg(Player.Eye.Yaw), 1);
+        return facts;
     }
 
     /// <summary>Does what the player has set.</summary>

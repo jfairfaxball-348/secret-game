@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Game.World;
 
@@ -14,7 +15,7 @@ namespace SecretGame.Game.Play;
 public sealed class Exchange(LandView view, Land land)
 {
     /// <summary>How much somebody can carry, in m³, and how fast they can pour and draw it, in m³ a second.</summary>
-    public const float Most = 42f, PourRate = 13f, DrawRate = 15f;
+    public const float Most = Vessel.Most, PourRate = Vessel.PourRate, DrawRate = Vessel.DrawRate;
     /// <summary>What runs from a hand is drawn as if it were only this much of what it is, or it would be thicker than whoever pours it.</summary>
     public const float Shown = 0.17f;
     /// <summary>From how far around fluid comes when it is called.</summary>

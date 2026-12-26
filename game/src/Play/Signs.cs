@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using SecretGame.Core.Hands;
 using SecretGame.Core.Look;
@@ -34,8 +35,15 @@ public static class Signs
         return Make.Unknown;
     }
 
+    private static readonly Dictionary<int, string> Names = [];
+
+    /// <summary>The player may have changed to another keyboard, or to another layout. Then the keys have other names.</summary>
+    public static void Forget() => Names.Clear();
+
     /// <summary>What a key is called on this keyboard, by where it is. Empty for those that have a drawing instead.</summary>
-    private static string Name(int code)
+    private static string Name(int code) => Names.TryGetValue(code, out string? name) ? name : Names[code] = Look(code);
+
+    private static string Look(int code)
     {
         var where = (Key)code;
         switch (where)

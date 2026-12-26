@@ -25,6 +25,9 @@ public sealed class Holding(Bindings bindings)
 
     /// <summary>What was used last. What is shown to the player follows it.</summary>
     public Device Last { get; private set; } = Device.Keys;
+    /// <summary>For the time until something is used.</summary>
+    public void Assume(Device device) => Last = device;
+
     /// <summary>Counts whatever was pressed, bound or not, so that somebody who waits for "anything" need not look at each.</summary>
     public int Presses { get; private set; }
 

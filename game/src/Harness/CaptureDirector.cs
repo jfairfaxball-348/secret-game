@@ -53,8 +53,8 @@ public sealed partial class CaptureDirector : Node
     /// <summary>Where the scene's own time goes. When set, a timed run reports it.</summary>
     public SecretGame.Core.Util.Laps[] Laps { get; init; } = [];
 
-    /// <summary>Extra facts a scene wants in its report.</summary>
-    public Godot.Collections.Dictionary Notes { get; } = [];
+    /// <summary>What a scene knows at the end and wants in the report.</summary>
+    public Func<Godot.Collections.Dictionary>? Facts { get; init; }
 
     /// <param name="play">When above zero: ignore the frame list and play for this many real seconds.</param>
     /// <param name="drawAll">Draw every frame, for things that only move when drawn, such as particles.</param>
@@ -207,7 +207,7 @@ public sealed partial class CaptureDirector : Node
         report["frames_simulated"] = _frame;
         if (_play > 0) report["timing"] = _log.Summary();
         else report["pictures"] = _frames;
-        foreach (Variant key in Notes.Keys) report[key] = Notes[key];
+        if (Facts != null) report["facts"] = Facts();
         File.WriteAllText(Path.Combine(_folder, "report.json"), Json.Stringify(report, "  "));
         GD.Print($"saved {_taken.Count} picture(s) from {_frame} frame(s)");
     }

@@ -94,7 +94,7 @@ public sealed partial class Hints : CanvasLayer
         } ? 1f : 0f;
         foreach (bool edge in (ReadOnlySpan<bool>)[true, false])
         {
-            var pen = new Pen(sheet, edge, _share);
+            var pen = new Pen(sheet.Ink, edge, _share);
             pen.Line(foot + new Vector2(-1.6f * Metre, 0f), foot + new Vector2(1.6f * Metre, 0f), 1.6f);
             _sketch.Draw(pen, _act, picture, foot, Metre);
             if (four) Signs.DrawFour(pen, bindings, device, [Act.Up, Act.Left, Act.Down, Act.Right], make, middle, High * 0.72f, Mathf.PosMod(_time * 2.2f, Mathf.Tau));

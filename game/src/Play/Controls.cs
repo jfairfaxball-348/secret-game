@@ -69,6 +69,15 @@ public sealed partial class Controls : Node
         try { if (_keeps && File.Exists(File_)) Preferences.Read(File.ReadAllText(File_)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.Print("The settings could not be read. They are as usual."); }
         Input.JoyConnectionChanged += Connected;
+        if (!_keeps) return;
+        // Whoever has a controller at hand will want to use it. If not, the first key says so.
+        foreach (int pad in Input.GetConnectedJoypads())
+        {
+            if (!Input.IsJoyKnown(pad)) continue;
+            Uses(pad);
+            Hands.Assume(Device.Pad);
+            break;
+        }
     }
 
     public override void _ExitTree() => Input.JoyConnectionChanged -= Connected;
@@ -120,6 +129,7 @@ public sealed partial class Controls : Node
 
     public override void _Notification(int what)
     {
+        if (what == NotificationWMCloseRequest) Save();
         if (what != NotificationApplicationFocusOut) return;
         // Nobody tells a window behind another one that a key was let go.
         Hands.Release();

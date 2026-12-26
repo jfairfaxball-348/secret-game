@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Godot;
 using SecretGame.Core.Hands;
+using SecretGame.Core.Util;
 using SecretGame.Game.Play;
 
 namespace SecretGame.Game.Harness;
@@ -15,7 +16,9 @@ namespace SecretGame.Game.Harness;
 ///   move:0,1@0.5-3; jump@1.2-1.6; pour:0.5@2-4
 ///
 /// Times are seconds since the start. Moves are right and up, "eye" is the same for the camera, and all others are names of <see cref="Act"/>. Something
-/// that is not bound to any act can be pressed too: key:P, button:3, axis:5+ (names and numbers are the engine's).
+/// that is not bound to any act can be pressed too: key:P, button:3, axis:5+ (names and numbers are the engine's). A long script can be kept in a file:
+/// then it is @ and the whole path. "random:7" does whatever comes to mind for ten minutes, and always the same for the same number. That finds what nobody
+/// thought of.
 /// </summary>
 public sealed partial class Fingers : Node
 {
@@ -34,6 +37,12 @@ public sealed partial class Fingers : Node
         // Before the controls are asked for anything in the same frame, as if it had come from Windows.
         ProcessPriority = -200;
         ProcessMode = ProcessModeEnum.Always;
+        if (script.StartsWith("random:"))
+        {
+            Invent(Rng.For(ulong.Parse(script[7..], CultureInfo.InvariantCulture), "fingers"));
+            return;
+        }
+        if (script.StartsWith('@')) script = System.IO.File.ReadAllText(script[1..]);
         foreach (string entry in script.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string[] at = entry.Split('@');
@@ -55,6 +64,32 @@ public sealed partial class Fingers : Node
                 if (y != 0f) _parts.Add(new Doing(y > 0f ? eye ? Act.EyeUp : Act.Up : eye ? Act.EyeDown : Act.Down, MathF.Abs(y), from, to));
             }
             else _parts.Add(new Doing(Enum.Parse<Act>(what[0], true), values[0], from, to));
+        }
+    }
+
+    /// <summary>Goes somewhere for a while, and does something else about every second. Now and then it pauses, and presses whatever it likes there too.</summary>
+    private void Invent(Rng rng)
+    {
+        Act[] likes = [Act.Jump, Act.Jump, Act.Jump, Act.Jump, Act.Slip, Act.Slip, Act.Heavy, Act.Heavy, Act.Pour, Act.Pour, Act.Draw, Act.Draw, Act.EyeLeft, Act.EyeUp, Act.Strike, Act.Focus, Act.Gear, Act.Depths];
+        for (double t = 0.5; t < 600;)
+        {
+            double end = t + rng.Range(0.4f, 3.5f);
+            if (rng.Chance(0.88f))
+            {
+                var (x, y) = MathF.SinCos(rng.Range(0f, MathF.Tau));
+                _parts.Add(new Doing(x > 0f ? Act.Right : Act.Left, MathF.Abs(x), t, end));
+                _parts.Add(new Doing(y > 0f ? Act.Up : Act.Down, MathF.Abs(y), t, end));
+            }
+            for (double at = t + rng.Range(0f, 1.6f); at < end; at += rng.Range(0.1f, 1.6f))
+                _parts.Add(new Doing(likes[rng.Next(likes.Length)], rng.Range(0.3f, 1f), at, at + rng.Range(0.05f, 1.5f)));
+            if (rng.Chance(0.04f))
+            {
+                // Long enough to press something there, too short to find the way out of the game.
+                double back = end + rng.Range(0.5f, 4f);
+                _parts.Add(new Doing(Act.Pause, 1f, end, end + 0.1));
+                _parts.Add(new Doing(Act.Pause, 1f, back, back + 0.1));
+            }
+            t = end;
         }
     }
 
