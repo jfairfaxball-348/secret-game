@@ -39,6 +39,23 @@ Newest last. Format: number, session, decision, reason. Supersede old entries ra
 
 Tried in S03 and dropped: the engine's sun shadow for the land (2.8 ms), soft edges on that shadow (1.2 ms), SSAO (2 to 3 ms), a shadow of the pour (a hard black bar across the pool), a sharp mirror for all fluid (ten times the cost, and worse).
 
+34. **S04. Whoever moves about is our own code in `core`, 120 steps a second, without the engine's physics.** The ground is only heights to them (`IGround`). So bots and tests play the real thing, 4500 journeys in a minute, and a press answers in the step in which it is heard. The price: anything that is not a height, such as other bodies or things that stand on the land, must be told to it by us.
+35. **S04. Light is quick, high and slippery, heavy is slow, low and sure.** Light goes over things and heavy goes up them. Every number of moving runs smoothly through three values: empty, half full, full. All of them are in `BodyTuning`.
+36. **S04. Gliding goes by weight.** Held on after a slip, a body glides, and the slope pulls it the more the heavier it is. Whoever fills up on the hill and empties at its foot is fast for nothing. It was not in the brief, and it makes a way of travelling out of the two verbs.
+37. **S04. The eye looks after itself,** and never enters the ground. The second stick only nudges it. Nothing ever needs it.
+38. **S04. The figure is a thing that hung from a line.** A ring where a head would be, a cord through it that was cut, a drop floating in the ring, a plumb bob at the hip. The cord stands straight up over whoever is light, running or not, and lies limp on whoever is heavy, so weight can be read from behind at a glance, and pouring makes it rise. It is dark with pale marks, like a line for sounding depths, so some of it shows on any ground. It first streamed behind the runner, which said "scarf" and *Journey* at once. The bob runs out to the ground in a jump and shows where one will land, so there is no marker. How full the body is shows as damp that climbs in it, without a hard line.
+39. **S04. We keep track of the hands ourselves, not with the engine's input map.** A tap that is over before the next picture has to count, what was used last has to be known, and all of it can be tested without the engine. Keys go by where they lie, not by what is printed on them.
+40. **S04. Falling past the rim is no end.** One falls into haze, and out of haze above the place where one last stood well. It costs 2 seconds and nothing else, until some session has a reason to make it cost more.
+41. **S04. The fluid mirrors and shows a body as 30 round limbs,** handed to its shader in one small picture. Drawing the scene twice would have cost several milliseconds. Other bodies can be given to it the same way, a few at a time.
+42. **S04. Hints are little figures over a button, without a word.** They are the real body, played on a small level place, so they change when moving changes. They only show what the player could have done for a while and has not, and never what they have done once.
+43. **S04. The pause is the only screen there is.** One line of figures, each over its button, where buttons are changed, and six words below: GO ON, SHAKE, RUMBLE, DETAIL, RESET, LEAVE. It opens by itself when the controller goes or the window falls behind another. The arrows, enter and escape always work in it, so that nobody can lock themselves out.
+44. **S04. Our own letters, cut from straight strokes.** There is no font in the game, and nothing to license.
+45. **S04. It starts at once, in full screen.** No title, no menu, nothing to press first. Staged runs are told to use a window.
+46. **S04. Three pictures may wait for the screen,** as the engine has it. With two, a press would show one refresh sooner, but a private desktop cannot show whether that makes play uneven here, and unevenness is worse than 16 ms. For the session on performance.
+47. **S04. A bot that is stuck lets go of weight,** as a player would. At full weight 2 of 4500 journeys ended in a gorge with walls of 3 to 6 m. Making heavy bodies climb better would have cost them their character. Whoever is too heavy for a place can always pour, and that is a lesson the game can teach without a word.
+
+Tried in S04 and dropped: the engine's own calls for drawing lines (13 microseconds each, 40 to 60 ms a picture for the pause).
+
 ## Tools installed
 
 All of these are portable copies inside `.local/`. `.\sg setup` fetches the first three; the build fetches the rest.

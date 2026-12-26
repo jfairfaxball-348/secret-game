@@ -13,7 +13,10 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 | `.\sg test` | Runs every test. `.\sg test Deep` runs those whose full name contains the word | 9 s |
 | `.\sg run` | Plays in real time on a private desktop and prints how smooth it was, where the time went, its slowest frames, and what was drawn for the first time too late. `--seconds=15` | that + 5 s |
 | `.\sg capture NAME` | Saves chosen frames, one contact sheet and a report in `captures\NAME` | 5 to 15 s |
-| `.\sg export` | Builds the Windows program into `build\secret-game`, then proves two launches with no developer tools on the path, the first as on a machine that has never seen the program | 30 s |
+| `.\sg export` | Builds the Windows program into `build\secret-game`, then proves three starts with no developer tools on the path: one as on a machine that has never seen the program, a second one, and one without any option, in full screen, that is walked about in, paused and left by real key messages. Afterwards its settings must remember what was done | 45 s |
+| `.\sg walk` | Prints how moving feels as a table of numbers, then lets bots cross worn lands at five weights. Fails if one never arrives. `--feel` for the table only, `--worst` lists the slowest trips and the longest times the body was hidden, `--trips=100 --seed=4,5,6 --worn=900` is the hard version (1 min). The worn lands are kept in `captures\worn`: delete them after any change to the fluid | 3 s |
+| `.\sg react` | Presses real keys at random moments and times them to the finished picture | 45 s |
+| `.\sg hands` | Plays one script with keys alone and with a controller alone. Fails unless every act was done and all pictures are the same to the last bit. **Add new acts to its script and list** | 30 s |
 | `.\sg bench` | Times the simulation. `--cells=192,256` for some sizes only | 15 s |
 | `.\sg lab NAME` | Runs one land many ways at once, without the engine, and draws maps seen from above in `captures\NAME.png` | 1 s for every 30 s of a land's time |
 | `.\sg prices` | Times each rendering feature on this graphics chip. `--only=shadow` for some of them, `--only=our` for the parts of our own picture | 35 s |
@@ -47,7 +50,13 @@ More options, for `capture` and `run`:
 
 | Option | Meaning |
 |---|---|
-| `--near=x,z,turn,distance,rise/...` | The distance the game is played at: looks at that place on the ground from that direction (degrees), with a figure 1.8 m tall standing there. Several places take turns of half a second. `--nobody` leaves the figure out |
+| `--at=x,z,above,turn` | Where whoever is played begins, how many metres above the ground, looking which way in degrees. Without it they fall in from 45 m |
+| `--weight=0.5` | How full they are, 0 to 1 |
+| `--act="move:0,1@0.5-3; jump@1.2-1.6; pour:0.5@2-4"` | Plays by a script, see below |
+| `--by=keys` or `pad`, `--pad="Xbox Series"` | With which device, and what the controller calls itself |
+| `--side=turn,distance,rise` | Films whoever is played from one side, for looking at movement. `--side=90,5.2,6 --fov=32` fills the picture |
+| `--hints` | Shows the hints in pictures too. They are off there, and on in `sg run` |
+| `--near=x,z,turn,distance,rise/...` | The distance the game is played at: looks at that place on the ground from that direction (degrees), with the figure standing there. Several places take turns of half a second. `--nobody` leaves the figure out |
 | `--do="pour:x,z,radius,m³/s@from-to; draw:x,z,reach,m³/s@from-to; press:x,z,radius,metres@from-to"` | Timed actions, in seconds of the land's own clock |
 | `--load=NAME` | Starts from a stored land: a path, or a name in `captures` without `.land` |
 | `--land=hollow`, `hill` or `dam`, `--cells=192`, `--seed=4`, `--set="Name=value;Name=value"` | Another test land, grid, seed, or settings from `FlowSettings` |
@@ -57,6 +66,14 @@ More options, for `capture` and `run`:
 | `--fov=42` | How wide the camera sees, in degrees |
 | `--crop=left,top,width,height` | Keeps only that part of each picture |
 | `--slit=x0,y0,x1,y1` | Stacks this one line of every frame into `slit.png`, time going down. The only way to see motion in a still: what glides is a smooth line, what hops is a staircase, what stands still is upright, and every pulse is a stripe |
+
+**Playing by a script** (`Fingers.cs`). It sends the engine the same events that a keyboard or a controller would, so whatever works for it works for hands. Entries are parted by `;`, times are seconds since the start, and the names are those of `Act`: `move:right,up`, `eye:right,up`, `jump`, `slip`, `heavy`, `pour`, `draw`, `pause`. How hard goes after a colon. `key:P`, `button:3` and `axis:5+` press something that is not bound to anything. Windows allows 8191 characters on a command line: a longer script goes in a file, `--act=@C:/whole/path`. `--act=random:7` does whatever comes to mind for ten minutes, always the same for the same number, and presses things in the pause as well. **Run it on three lands after every larger change** (25 s):
+
+```
+for i in 1 2 3; do set -- hollow hill dam; ./sg.cmd capture soak-$i --built --land=${!i} --hints --act=random:$i --by=$([ $i = 2 ] && echo pad || echo keys) --size=960x540 --columns=6 --frames=600:330:18 & done; wait
+```
+
+`report.json` of a capture holds `facts`: what was done, whether it is paused, where the body is, its weight, which way the eye looks.
 
 **Nothing that moves is judged by stills alone.** Fronts that hopped from cell to cell looked perfect in every single picture of Session 03, and showed at once in a slit.
 
@@ -84,14 +101,14 @@ Views that show what matters, on a land with ten minutes of history. `.\sg lab o
 
 | Folder | Holds |
 |---|---|
-| `core/` | The simulation and rules. Plain .NET, no engine types. `Flow/` is the fluid, the ground, their files and what is to be drawn of them. `Look/` makes patterns and shapes for the eye. `Util/` is seeded randomness, noise, checksums, the helper thread and a stopwatch |
-| `game/` | The engine project. `src/Harness/` unattended runs and measuring, `src/World/` what is drawn, `shaders/`. The first lines of every shader say what it is and what to include before it |
+| `core/` | The simulation and rules. Plain .NET, no engine types. `Flow/` is the fluid, the ground, their files and what is to be drawn of them. `Figure/` is whoever moves about: body, eye, posture. `Hands/` is what keys and controllers mean, the hints and the pause. `Bots/` plays. `Look/` makes patterns, shapes and letters for the eye. `Util/` is seeded randomness, noise, checksums, the helper thread and a stopwatch |
+| `game/` | The engine project. `src/Harness/` unattended runs and measuring, `src/World/` the land and the sky, `src/Play/` whoever is played and all that is drawn flat, `shaders/`. The first lines of every shader say what it is and what to include before it |
 | `tests/` | xUnit tests for `core`. `data/` holds files written by older versions, which must open for ever |
-| `tools/` | `sg.ps1` all commands, `setup.ps1`, `env.ps1` paths and versions, `check.ps1`, `kit/` the private stage, machine state, benchmark, lab |
+| `tools/` | `sg.ps1` all commands, `setup.ps1`, `env.ps1` paths and versions, `check.ps1`, `kit/` the private stage and its typist, machine state, benchmark, lab, walk |
 | `.local/` | Ignored. Tools, package cache, settings and saves of staged runs |
 | `captures/`, `build/` | Ignored. Pictures and reports, the exported program |
 
-`game/src/Main.cs` reads the options after a bare `--` and starts the right thing. With no options the program simply plays.
+`game/src/Main.cs` reads the options after a bare `--` and starts the right thing. With no options the program simply plays, in full screen. `PlayScene` is the one scene there is: a land, and somebody on it.
 
 ## The machine
 
@@ -115,6 +132,8 @@ The engine picks the NVIDIA chip by itself. The Intel chip is not a fallback: th
 Proven in Session 01 with the **lid closed and the display off**, on both graphics back ends.
 
 - Every staged run lives on its own private Windows desktop (`tools/kit/Stage.cs`). Its window is real and fully rendered, but never on the player's screen, taskbar or alt-tab list, and it cannot take the keyboard. It has a time limit, and dies with its parent.
+- The game starts in full screen, so every staged run passes `--windowed`. The last start of `sg export` does not, and proves that it works.
+- Keys can be pressed there too: `Stage --press "W@8-9.5 SPACE@8.6-8.8"` posts the messages Windows would send (`Typist.cs`). Holding a real controller there is not possible.
 - Staged runs use the silent audio driver and keep settings and saves in `.local\stage-home`, never in the player's profile.
 - **Display sync must stay off in staged runs.** Nothing refreshes a private desktop, so with sync on each frame waits about 46 ms, and about half a second when the display is off. `sg` turns it off. The game itself keeps it on for the player.
 - If the first back end cannot draw, `sg capture` retries with the second. Force one with `--driver=d3d12`.
@@ -124,19 +143,19 @@ Proven in Session 01 with the **lid closed and the display off**, on both graphi
 
 Target: 60 frames a second at 1920x1080, which is 16.7 ms.
 
-| | Budget | Session 02 | Session 03 |
-|---|---|---|---|
-| Graphics chip, usual | 10 ms | 4.1 ms | 4.0 to 5.7 ms |
-| Graphics chip, worst scene | 13 ms | | 7.3 ms, close to a pour that goes over the rim |
-| Simulation, usual | 1 ms a step | 0.41 ms at 256x256 | 0.45 ms, on a thread of its own |
-| Simulation, worst | 3 ms a step | 1.6 ms with every cell 30 m deep | 1.8 ms |
-| What follows the land for the eye, on the same thread | 10 ms a step | | 1.3 to 1.6 ms, and 2.5 to 4 ms to write its pictures |
-| Everything else on the main thread | 5 ms | under 0.5 ms | 0.5 to 1.5 ms |
-| Whole frame, 99 in 100, and the slowest | 16.7 ms | | about 10 ms, and 15 ms |
-| Process memory | 3 GB | 0.7 GB | 0.9 GB |
-| Video memory | 2.5 GB of 4 | 0.2 GB | 0.33 GB |
-| Launch to first picture | 10 s to playing | 3.5 to 5.7 s first ever, 2.0 to 2.5 s after | 8.0 s if the graphics driver has never seen the program, 1.9 to 2.6 s after |
-| Managed rubbish per frame | near 0 | 1.5 KB | 0.3 KB |
+| | Budget | Session 02 | Session 03 | Session 04 |
+|---|---|---|---|---|
+| Graphics chip, usual | 10 ms | 4.1 ms | 4.0 to 5.7 ms | 3.1 to 5.2 ms in play |
+| Graphics chip, worst scene | 13 ms | | 7.3 ms, close to a pour that goes over the rim | not measured again |
+| Simulation, usual | 1 ms a step | 0.41 ms at 256x256 | 0.45 ms, on a thread of its own | 0.4 to 0.9 ms |
+| Simulation, worst | 3 ms a step | 1.6 ms with every cell 30 m deep | 1.8 ms | not measured again |
+| What follows the land for the eye, on the same thread | 10 ms a step | | 1.3 to 1.6 ms, and 2.5 to 4 ms to write its pictures | 1.1 to 1.5 ms, and 3.4 to 4 ms |
+| Everything else on the main thread | 5 ms | under 0.5 ms | 0.5 to 1.5 ms | 0.5 to 2 ms, of which whoever is played takes 0.07 |
+| Whole frame, 99 in 100, and the slowest | 16.7 ms | | about 10 ms, and 15 ms | 9.4 to 9.8 ms, and 10 to 14 ms after the very first (15 to 27 ms) |
+| Process memory | 3 GB | 0.7 GB | 0.9 GB | 0.9 to 1.0 GB |
+| Video memory | 2.5 GB of 4 | 0.2 GB | 0.33 GB | 0.31 GB |
+| Launch to first picture | 10 s to playing | 3.5 to 5.7 s first ever, 2.0 to 2.5 s after | 8.0 s if the graphics driver has never seen the program, 1.9 to 2.6 s after | 8.8 to 9.0 s if the graphics driver has never seen the program, 2.7 to 3.3 s after |
+| Managed rubbish per frame | near 0 | 1.5 KB | 0.3 KB | 0.4 KB |
 
 The slowest steps are not slow work. They come in bursts of a few milliseconds, at different steps every time, while the thread runs without a break: Windows has moved it to a core that is still at a low clock. Expect any code to take five times as long now and then. On a thread that wakes thirty times a second this happens to about one step in a hundred, which then takes 10 to 20 ms. That is why the land has a thread of its own.
 
@@ -307,6 +326,67 @@ The brief's rule is that only weight is bright. Everything else keeps to a narro
 
 None of it changes the simulation, and none of it is saved.
 
+## Whoever is played
+
+Everything that decides anything is in `core` and runs without the engine, 120 steps a second whatever the picture rate. `game/src/Play` hears the hands, draws, and rumbles. What is drawn lies between the last two steps.
+
+One step, in `Player._Process`: the hands' `Wish`, then `Body`, `Bearing` (posture), `Cord`, `Plumb`, `Traces`, `Onlooker` (the eye). `sg run` prints what that takes.
+
+### The body (`core/Figure`)
+
+| File | Holds |
+|---|---|
+| `Wish.cs` | What whoever plays wants now. Hands and bots both end up as this and nothing else |
+| `Body.cs` | Moves by the wish and the ground: `Stance` (stand, air, slip, glide, slam), and `Tidings`, what has just happened, for all who show it |
+| `BodyTuning.cs` | Every number of how moving feels. Those that go by weight have three values: empty, half full, full (`ByWeight`) |
+| `Vessel.cs` | How much a body holds, 42 m³, and how fast it pours (13 m³/s) and draws (15) |
+| `IGround.cs` | What it has to know of a place. `SeenLand` is the real one, tests make their own (`tests/Place.cs`) |
+
+- **The rule behind the numbers:** light is quick, high and slippery, heavy is slow, low and sure. Light goes over things, heavy goes up them. Neither may be stuck, and neither may be better at everything. After changing a number run `sg walk`, and read its table next to the one in the log of Session 04.
+- **It stands on the ground as legs would even it out,** `Stride` to every side, so a step lower than a leg is only a slope. What is steeper than its `Grip` it runs up as long as its `Breath` lasts, and then slides down.
+- **Forgiving, and nobody should notice:** a jump still counts 0.11 s after the edge, or while no higher than 0.7 m above the ground, and 0.14 s too early. A press answers in the very step in which it is heard. Only the very heavy bend their knees first (0.055 s).
+- **In fluid** weight is depth: whoever is empty stands on it, whoever is full walks on the bed.
+- **Past the rim** nothing ends. `Player.Fall` lets it fall for 1.3 s into haze and brings it back from high above the last place where it stood well.
+
+### The eye (`Onlooker.cs`)
+
+It never has to be aimed. It is pulled round behind whoever goes sideways, looks lower where the land rises and steeper where it falls away, climbs over whatever would hide the body before it does, and goes round to where there is more room. It never enters the ground (0.7 m at least). `sg walk` measures how long the body was hidden and how fast it turned. Up on the stick is away from the eye, and stays so while the stick is held still (`Meant`).
+
+### Posture (`Bearing.cs`, `Cord.cs`, `Plumb.cs`)
+
+There are no recorded movements. A posture is a few dozen numbers on springs, and feet that stand stay where they are until it is their turn. The legs are then bent to reach them. `Reaching` and `Stooping` let the arms and the back do something else, such as pour. `Pose` has 21 joints and 16 bones, and `Build` its measures: other builds only need other numbers. `Idol` makes the skin for them once, while loading, and `figure.gdshader` bends it.
+
+The cord stands straight up over whoever carries less than a third of what they could, even in full run, as if somebody above still held it. With more it gives up and hangs, and at last lies on the back. **It must never stream behind:** that made a scarf of it, and the whole figure looked like one from a well-known game.
+
+To see a movement, film it from the side: `--side=90,5.2,6 --fov=32 --frames=112:4:16 --columns=8 --size=480x480`.
+
+### What it leaves behind (`Traces.cs`)
+
+Prints, cracks, dust and droplets are `Swarm`s: many small things of one kind that a shader works out from twelve numbers and the time, so they cost nothing once they have begun. They are only drawn. The ground does not change under them, except that fluid takes them away. Shaking and rumbling are asked for here too, and nowhere else.
+
+The fluid knows of the body through one small picture (`Likeness`, `likeness.gdshaderinc`): 30 round limbs from `Outline`, what it pours, and where it last trod. With it the pool mirrors the body and shows it under the surface. A global value, `standing`, darkens the ground below it, which is all there is at low quality.
+
+### Between body and land (`Exchange.cs`)
+
+The land runs on its own thread, so wishes to pour, draw, press and splash are set down by the main thread, handed over between two steps, and carried out before each. What is carried is counted in the land's own units, so nothing is lost on the way. Only one rope of a pour can be shown at a time (`LandView.Pour`): the pour of a `--do` script hides that of the player.
+
+## Hands, hints and the pause
+
+| File | Does |
+|---|---|
+| `core/Hands/Act.cs`, `Bindings.cs` | What can be asked for, and which key, button or stick asks for it. Keys go by where they are, not by what is printed on them. None can end up without: whoever takes a button hands the old one over |
+| `core/Hands/Holding.cs`, `game/src/Play/Controls.cs` | What is held now. It does not use the engine's input map. A tap that is over before the next picture still counts, and what was used last is known |
+| `core/Hands/Hinting.cs`, `Hints.cs` | Which act to hint at, and when: only what the player has not done of their own accord for a while though they could have. What was done once is never hinted at again (`Preferences.Known`) |
+| `core/Hands/Choosing.cs`, `Pausing.cs` | The pause: a row of figures that each do one act over its button, where buttons are changed, and a row of six words. Arrows, enter and escape, and their like on a controller, always work there |
+| `core/Figure/Showing.cs`, `Sketch.cs` | The little figures. They are the real body, played on a small level place while loading, 30 pictures a second |
+| `core/Look/Letters.cs`, `Signs.cs` | Our own letters, and the keys and buttons of each make of controller. There is no font in the game |
+| `Pen.cs`, `Ink.cs`, `Sheet.cs` | Strokes, first with a dark edge and then with chalk, so that they can be read on anything. `Ink` hands all of them to the engine at once. **Never draw with the engine's own calls for lines there:** each takes 13 microseconds, and a page of them took 40 to 60 ms |
+| `core/Hands/Preferences.cs` | Shake, rumble, quality, bindings, what is known. One small `settings.json` in the player's folder. Nothing is read or written in staged runs |
+
+**To add an act that works:** give it a scene in `Showing` and `Sketch`, a column in `Choosing.Deeds`, a place in `Hinting.Told` if it needs a hint, and an entry in the script and the list of `sg hands`. `Strike`, `Focus`, `Gear` and `Depths` have their buttons already and are hidden until then.
+
+**How soon a press shows** (`sg react`): 12 ms after the key message until a finished picture shows it at 60 pictures a second, 21 at worst, and 5 more for the graphics chip. At 30 pictures a second 24 and 43, and 11 more. The way to the screen comes on top and cannot be measured on a private desktop: with display sync at 60 Hz it is at most two pictures that wait and one that is being shown.
+
 ## Rules for code
 
 - `core` never references the engine, never reads the clock, and gets all randomness from `Rng.For(seed, "purpose")`. A new purpose never disturbs an old one. Never use `System.Random`.
@@ -341,3 +421,10 @@ None of it changes the simulation, and none of it is saved.
 - Loose matter stands at a slope of 0.65. A dam that is steeper sinks by itself within a minute, and a gentler one never bursts, however full the lake: it is only worn down slowly, to 10 or 20 m³/s. A dam that is to burst has to stand too steep from the start, or be held by something that lets go.
 - The engine runs in its own folder, so paths given to it must be absolute. `sg` does this for `--load`.
 - An exception in `_Ready` does not end the engine. It carries on with an empty scene.
+- `string.Normalize` does nothing here, because the program carries no language data. `Letters` has its own table of accents.
+- `Enum.HasFlag` makes an object each time until the compiler has warmed to it. Compare bits.
+- A property called `Name` on anything that is a node hides the engine's.
+- What is drawn at least so many pixels wide throws a giant shadow, because the picture for the shadow has another scale. `cord.gdshader` knows that picture by its projection, which has no depth to it (`PROJECTION_MATRIX[3][3] > 0.5`).
+- Bindings of the engine often exist twice, for arrays and for spans, and the one for spans has no default values. If a span is refused, write out all arguments. Their order is in `GodotSharp.xml` under `.local/nuget`.
+- Code that runs for the first time in play takes 10 to 30 ms. `Sheet` has everybody draw once unseen while loading, and `Sketch` plays all its scenes then.
+- Slow pictures hide where nobody looks. The pause took 38 ms a picture for a whole session, and only a random run that happened to stay in it showed that. Time every state, not only play.

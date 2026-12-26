@@ -54,7 +54,11 @@ void fragment() {
 	float turns = UV.y * 3.0 - UV.x * mix(0.9, 2.6, step(WOUND, UV.x)), yarn = abs(fract(turns) - 0.5) * 2.0;
 	float seen = 1.0 - smoothstep(0.15, 0.6, fwidth(turns));
 	float groove = mix(0.72, smoothstep(0.0, 0.65, 1.0 - yarn), seen * step(UV2.x, 0.5));
-	ALBEDO = mix(vec3(0.56, 0.50, 0.39), vec3(0.050, 0.055, 0.056), soaked) * (0.45 + 0.75 * groove);
+	// Tarred, and marked at even lengths with pale thread, like a line for sounding depths. So some of it shows on any ground, dark or pale.
+	// Where it was cut the bare fibre shows.
+	float mark = (UV.x - WOUND) / 3.6, away = abs(fract(mark) - 0.5) * 3.6, soft = max(fwidth(UV.x), 0.06);
+	float pale = max(smoothstep(0.62 + soft, 0.62 - soft, away) * step(WOUND, UV.x) * step(UV.x, FRAYS), smoothstep(FRAYS - 0.4, FRAYS + 1.2, UV.x));
+	ALBEDO = mix(vec3(0.050, 0.046, 0.042), mix(vec3(0.62, 0.57, 0.47), vec3(0.30, 0.31, 0.30), soaked), pale) * (0.45 + 0.75 * groove);
 	ROUGHNESS = mix(0.95, 0.45, soaked);
 	SPECULAR = 0.2;
 	AO = 0.6;

@@ -91,8 +91,15 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Show weight on the body so clearly that no bar is needed.
 - Slams crater, heavy steps mark, floods push.
 - Make a small toy land with ten interesting things to do and no goals.
-- *From Session 03:* pour, draw and press inside `LandView.BeforeStep`, and show a pour with `LandView.Pour`. The rope of a pour swings after whoever pours, and stirs what it falls into. The pool does not mirror it yet, which is the first thing missed when standing beside one. Drawing has no picture of its own yet: a rope that rises is the obvious one.
+- *From Session 03:* pour, draw and press inside `LandView.BeforeStep`, and show a pour with `LandView.Pour`. The rope of a pour swings after whoever pours, and stirs what it falls into. (Since Session 04 the pool mirrors what the player pours, but not the pour of a `--do` script.)
 - *From Session 02:* `Land.Pour`, `Draw` and `Press` are ready and exact. `Press` is made for slams, heavy steps and wind. A surprise worth keeping: whoever draws hard at a lake bed digs a hole, heaps a cone of silt around it, and the fluid then climbs that cone to reach them. Silt stays behind when fluid is drawn.
+- *From Session 04:* pour and draw already work in a plain form, by key and by trigger, and are exact (`Exchange`, `Player.Arms`). A body holds 42 m³, which it pours in 3 s and draws in 3. Weight changes everything about how it moves, and shows in its colour, its cord, its stoop and its pace. Read "Whoever is played" in `TECH.md`. What is missing, most needed first:
+  1. **Drawing has no picture.** The body stoops and its hands go down, and that is all. A rope that rises from the fluid into the hands is the obvious one. Only one rope can be shown at a time now, so `Stream` has to become able to show several.
+  2. **The ground does not feel anybody.** Slams and stamps push the fluid away but leave no crater, and prints are only drawn. `Tidings.Slammed` with `Impact` is where a crater begins.
+  3. **Fluid does not push anybody.** `IGround` only says how deep it is. `SeenLand` also knows how fast it runs, but not which way (`LandPicture` hands over only the size, `FlowGrid` knows both). Hand the way over as well and give it to `Body`. Light ones should feel it first.
+  4. **There is no aim.** A pour falls an arm's length and a bit ahead. Pouring uphill therefore runs back round one's feet, which is funny once. Let it reach further with the speed one has, and lean towards what is worth hitting.
+  5. The dust and droplets of the body are quiet. Whoever is full should leave the place looking different.
+- Worth building on: whoever pours while standing in it rises, and whoever draws sinks. Whoever is too heavy for a gorge gets out of it by pouring. Gliding pulls the more the heavier one is, so filling up on a hill and emptying at its foot is a way to travel.
 
 **Done when**
 
@@ -108,6 +115,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Being hit spills weight as real fluid that can be drawn back.
 - Three Unmoored families, each teaching one idea: one that drinks, one that is too heavy, one that is almost not there.
 - Put all tuning in one data file.
+- *From Session 04:* `Strike`, `Focus` and `Gear` have their keys and buttons already and do nothing yet. `TECH.md`, "To add an act that works", lists the five places that have to know of a new one. `Body` is not only for the player: anybody can be one, with a tuning of their own, and wishes from a bot. But bodies do not know of each other yet, the fluid mirrors only one of them (`Likeness`), and `Traces` belongs to the player alone. A press answers within 12 ms: keep that when hit freeze comes, and let presses made during it count afterwards, as early jumps do.
 
 **Done when**
 
@@ -122,6 +130,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Encounter and landmark placement with quiet stretches built in.
 - *From Session 02:* give every land cells of 100/256 m, since the physics was tuned at that size, and make the outer few metres of rock several times tougher, as `TestLand` does, or every river saws through the rim and drains its lake. One spring of 5 to 7 m³/s makes one strong river in about ten minutes, and it needs a hollow at its foot to build a delta. A land takes 20 to 55 ms to make, so make it on another thread.
 - *From Session 03:* the straight, square outline of the land is the least believable thing in the picture, so give lands ragged rims. That touches the grid's edge (`FlowGrid` counts what leaves by cells of a rectangle), `BrokenStone` (which takes a rectangle) and `Overflow`. The cheapest way may be columns that are simply not there, with fluid leaving at their edge. The sun must stand more over y than over x (`Shade`). A dam that bursts is a fine thing to come across: `TestLand.Dam` shows how, and what does not work.
+- *From Session 04:* `sg walk` and `Crosser` already judge whether a land can be crossed. They take any saved land (`--load`), at five weights, 900 journeys in 2 s, and also say how often the eye loses sight of the body, which is the best measure so far of a land that is too narrow. Gorges with walls over 3 m are where heavy bodies are slow and the eye is blind, up to 1.7 s. Bots count as arrived if they had to let go of weight on the way, and that number is printed too: keep it rare.
 
 **Done when**
 
@@ -135,6 +144,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Seamless leaving and landing, with loading hidden inside.
 - Choice of destination made by where you fall. A little danger, plenty of calm.
 - Sound of air, and the endless falling tone in its first form.
+- *From Session 04:* past the rim a body falls for 1.3 s into haze and comes back from above (`Player.Fall`, `Veil`, `Onlooker.LookAfter`). That is where the dive begins, and the haze can hide the loading. In play one already begins 45 m up, falling. The heaviest fall at 60 m/s and the lightest at 12, or 2.3 while they hang.
 
 **Done when**
 
@@ -148,6 +158,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Save system: continuous, atomic, versioned, with backups and migration.
 - Resume at the exact moment.
 - *From Session 02:* `LandFile` saves a land exactly, with a version and a checksum. It takes 18 ms, so copy the arrays on the main thread and pack them on another. `Version_1_still_opens` in the tests is the pattern for every later format.
+- *From Session 04:* the settings are a small file of their own (`Preferences`), written when the pause closes and when the program ends. They must stay readable when saves change.
 
 **Done when**
 
@@ -161,6 +172,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Fix the worst five. Cut what does not earn its place.
 - Tune movement, camera and combat against the feel numbers.
 - Rewrite sessions 11 to 14 if the evidence calls for it.
+- *From Session 04:* `sg walk --feel` prints how moving feels as a table. Compare with the one in the log of Session 04 before changing anything. For the 30 minutes, `--act=random:N` plays by itself, in the pause too.
 
 **Done when**
 
@@ -176,6 +188,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Create the character by what you steer into: build, proportions, material, cloth, one strange feature. Give a quiet way to alter it later.
 - First landing, and first pour taught without a tutorial.
 - The turn: something gets up.
+- *From Session 04:* the program already starts with a fall, without a menu, and hints without words exist (`Hinting`, `Hints`). They cost nothing of the ten words. The body is made from measures (`Build`) and given its skin while loading (`Idol`, about 0.3 s each, so make it on another thread). The pause shows its six words only to whoever opens it.
 
 **Done when**
 
@@ -188,6 +201,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Use-based growth for the body, with small physical signs.
 - Three gear slots, twelve distinct pieces, growth through use, changes of form at milestones.
 - Fit or absorb on the spot. No inventory.
+- *From Session 04:* small signs on the body are cheap through `figure.gdshader`, which knows for every point of the skin where it lies on the resting body and how full it is. Other measures (`Build`) are other bodies with the same movements.
 
 **Done when**
 
@@ -318,6 +332,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The endless tone, complete, with its resolution ready.
 - Music generated from flow, depth and basins, changing with each depth and in fights.
 - Full sound pass on weight, body, land, creatures and Silts. Mix and volume settings.
+- *From Session 04:* nothing sounds yet. `Traces` is the one place that hears of every step, landing, slam, skid and splash, with how hard it was, and it already asks for shaking and rumbling there. The volume becomes another word in the pause (`Choosing.Words`).
 
 **Done when**
 
@@ -407,7 +422,8 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 - Long soak runs, save migration from every earlier version, controller disconnection, sleep and wake, window changes, low battery.
 - Performance on battery and mains. Quality chosen automatically. *From Session 03:* `Quality` has three levels. The graphics time of the first seconds is enough to choose by. The very first launch took 8 s to its first picture then, most of it spent preparing shaders, and every new material adds to that. The budget is 10 s. The engine can prepare part of it at export ("shader baker"), which has not been tried.
-- Settings: bindings, volume, camera shake, text size, contrast, hold or toggle.
+- Settings: bindings, volume, camera shake, text size, contrast, hold or toggle. *From Session 04:* bindings, shake, rumble and quality are there, in the pause. No mouse is needed for any of it.
+- *From Session 04:* starting takes 2.7 to 3.3 s, of which the engine takes 1.7 to 2.6, the sky 0.6, the land 0.35 and the figure 0.3. The first start ever takes 8.8 to 9.0 s, so little is left of the 10. Only on the player's own screen can these be judged: whether two waiting pictures are enough (`rendering/rendering_device/vsync/swapchain_image_count`, a press then shows one refresh sooner), and real controllers, which were only ever tested as events of the engine.
 - Remove debugging paths and dead code.
 
 **Done when**

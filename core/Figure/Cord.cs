@@ -3,7 +3,7 @@ using System.Numerics;
 namespace SecretGame.Core.Figure;
 
 /// <summary>
-/// The cord that goes through the ring, and ends in the air. It was cut. With little weight it still rises, as if somebody held it; with much it lies
+/// The cord that goes through the ring, and ends in the air. It was cut. With little weight it still stands, as if somebody held it; with much it lies
 /// limp on the back. Whoever hangs in the air hangs from it.
 ///
 /// A row of points that keep their distances, moved 120 times a second. The first ones are wound round the ring and do not move by themselves.
@@ -17,6 +17,8 @@ public sealed class Cord
 
     private readonly Vector3[] _before = new Vector3[Points];
     private float _time, _taut, _hum;
+    /// <summary>Where it left the ring a step ago.</summary>
+    private Vector3 _left;
 
     public Vector3[] At { get; } = new Vector3[Points];
     /// <summary>0: loose. 1: something hangs from it.</summary>
@@ -29,7 +31,7 @@ public sealed class Cord
         Vector3 on = body.Weight < 0.4f ? Vector3.UnitY : away * 0.3f - Vector3.UnitY;
         for (int i = 0; i < Free; i++) At[Wound + i] = leaves + (away * 0.05f + on * (i + 1)) * Apart;
         At.CopyTo(_before, 0);
-        (_taut, _hum) = (0f, 0f);
+        (_taut, _hum, _left) = (0f, 0f, leaves);
     }
 
     /// <summary>Twice round the top of the ring.</summary>
@@ -58,10 +60,18 @@ public sealed class Cord
         _hum *= 1f - Dt / 0.5f;
         Wind(pose, out Vector3 leaves, out Vector3 away);
 
-        // Up by itself when there is little weight, and down when there is much.
-        float rises = new ByWeight(7.5f, -3.5f, -15f).At(w) * (1f - _taut) + 130f * _taut;
-        Vector3 air = body.Speed * _taut;
-        float holds = 1f - MathF.Exp(-Dt * (new ByWeight(3.4f, 2.6f, 1.6f).At(w) + 14f * _taut));
+        // Whoever carries less than a third of what they could has a line that stands over them, as if somebody still held it. Whatever holds it goes along,
+        // so it hardly leans. It must never stream behind like a scarf. Every stride throws the ring up and down, and it has to be held more strongly than
+        // that, or it folds. With more weight it gives up and hangs, and then lies on the back.
+        float stands = Math.Clamp((0.46f - w) / 0.20f, 0f, 1f);
+        stands *= stands * (3f - 2f * stands);
+        float limp = new ByWeight(-3f, -5f, -15f).At(w), rises = (limp + (46f - limp) * stands) * (1f - _taut) + 130f * _taut, held = 70f * stands;
+        Vector3 goes = (leaves - _left) / Dt;
+        _left = leaves;
+        if (goes.LengthSquared() > 90f * 90f) goes = body.Speed;
+        Vector3 air = goes * MathF.Max(_taut, 0.78f + 0.17f * stands);
+        float slow = new ByWeight(2.6f, 2.6f, 1.6f).At(w);
+        float holds = 1f - MathF.Exp(-Dt * ((slow + (17f - slow) * stands) * (1f - _taut) + 16f * _taut));
         for (int i = Wound; i < Points; i++)
         {
             float along = (i - Wound) / (Free - 1f);
@@ -70,7 +80,7 @@ public sealed class Cord
             // The air is never quite still, and moves neighbours alike.
             var stir = new Vector3(MathF.Sin(_time * 1.7f + along * 4.2f) + 0.5f * MathF.Sin(_time * 3.9f - along * 7f), 0f, MathF.Cos(_time * 1.3f + along * 3.6f) + 0.5f * MathF.Sin(_time * 3.1f + along * 6f));
             speed += (air + stir * (0.55f * (1f - _taut) * (1f - 0.7f * w)) - speed) * holds;
-            speed.Y += rises * Dt;
+            speed += new Vector3((leaves.X - At[i].X) * held, rises, (leaves.Z - At[i].Z) * held) * Dt;
             if (_hum > 0.02f) speed += pose.Fronts[(int)Bone.Chest] * (_hum * _taut * 60f * MathF.Sin(MathF.PI * along) * MathF.Sin(_time * 150f) * Dt);
             float fast = speed.Length();
             if (fast > 90f) speed *= 90f / fast;

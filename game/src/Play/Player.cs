@@ -3,6 +3,7 @@ using Godot;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Hands;
+using SecretGame.Core.Util;
 using SecretGame.Game.World;
 using Num2 = System.Numerics.Vector2;
 using Num3 = System.Numerics.Vector3;
@@ -95,8 +96,13 @@ public sealed partial class Player : Node3D
         _now = new Shown(Body.At, Eye.Eye, Eye.Target, Eye.Fov, _bearing.Drop, _bearing.Slosh, _plumb.From, _plumb.At);
     }
 
+    /// <summary>Where the time goes, for measuring.</summary>
+    public Laps Laps { get; } = new("whoever is played, moving", "whoever is played, drawing");
+
     public override void _Process(double delta)
     {
+        Laps.Clear();
+        Laps.Begin();
         _clock += Math.Min(delta, 0.1);
         int due = (int)(_clock / Body.StepSeconds);
         if (due > 0)
@@ -123,8 +129,10 @@ public sealed partial class Player : Node3D
             Num3 at = Body.At;
             bool wet = _view.Seen.Has(at.X, at.Z) && _view.Seen.DepthAt(at.X, at.Z) > 0.08f;
             _hints.Watch(due * Body.StepSeconds, Body, tidings, wish.Move.LengthSquared() > 0.1f, wet, _pour.Much, _draws > 0.5f && wet ? wish.Draw : 0f);
+            Laps.Lap(0);
         }
         Draw((float)(_clock / Body.StepSeconds));
+        Laps.Lap(1);
     }
 
     /// <summary>
