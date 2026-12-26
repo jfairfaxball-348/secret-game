@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using SecretGame.Core.Figure;
+using SecretGame.Core.Hands;
+using Num4 = System.Numerics.Vector4;
+
+namespace SecretGame.Game.Play;
+
+/// <summary>Draws what an act does, with a few strokes on a line that is the ground. It says without a word what a button is for.</summary>
+public sealed class Sketch
+{
+    /// <summary>What is full of weight is drawn as thick as it is, and what is empty with a thin line.</summary>
+    private const float Thin = 0.030f;
+
+    private readonly Dictionary<Act, Showing> _showings = [];
+
+    /// <summary>Plays every act once, which takes a moment. Do it while loading.</summary>
+    public Sketch()
+    {
+        foreach (Act[] deed in Choosing.Deeds) if (Showing.Can(deed[0])) _showings[deed[0]] = new Showing(deed[0]);
+    }
+
+    /// <summary>How long it takes until it begins again, in seconds. A little time to rest is part of it.</summary>
+    private float Lasts(Act act) => _showings.TryGetValue(act, out Showing? showing) ? (float)showing.Pictures / Showing.PerSecond + (act is Act.Up ? 0f : 0.7f) : 3f;
+
+    /// <summary>The moment at which it can best be seen what happens, for a picture that stands still.</summary>
+    public float Telling(Act act) => act switch
+    {
+        Act.Up => 0.4f,
+        Act.Jump => 0.72f,
+        Act.Slip => 0.64f,
+        Act.Heavy => Struck(act) + 0.10f,
+        Act.Pour or Act.Draw => 1.3f,
+        _ => 0f,
+    };
+
+    private float Struck(Act act)
+    {
+        Showing showing = _showings[act];
+        for (int i = 0; i < showing.Pictures; i++) if (showing[i].Struck >= 0f) return (float)i / Showing.PerSecond;
+        return 0f;
+    }
+
+    /// <summary>Which picture is to be seen at a time. As long as it is the same, nothing needs to be drawn again.</summary>
+    public int Picture(Act act, float time)
+    {
+        int picture = (int)(time % Lasts(act) * Showing.PerSecond);
+        return _showings.TryGetValue(act, out Showing? showing) ? Math.Min(picture, showing.Pictures - 1) : picture;
+    }
+
+    /// <param name="foot">Where the feet of somebody who stands there would be.</param>
+    /// <param name="metre">How large a metre is drawn.</param>
+    public void Draw(in Pen pen, Act act, int picture, Vector2 foot, float metre)
+    {
+        float line = MathF.Max(metre * Thin, 1.6f);
+        if (act == Act.Pause)
+        {
+            // Everything stands still: two strokes that stand on the ground.
+            foreach (float x in (ReadOnlySpan<float>)[-0.32f, 0.32f]) pen.Line(foot + new Vector2(x, -0.22f) * metre, foot + new Vector2(x, -1.75f) * metre, metre * 0.17f);
+            return;
+        }
+        if (!_showings.TryGetValue(act, out Showing? showing))
+        {
+            DrawEye(pen, picture, foot, metre, line);
+            return;
+        }
+        Showing.Picture now = showing[picture];
+        float up = now.Above * metre;
+        if (act is Act.Up or Act.Slip or Act.Jump)
+        {
+            // The ground goes by below it, because it stays in the middle.
+            const float every = 1.15f, wide = 1.5f;
+            for (float x = -wide + every - Mathf.PosMod(now.Along, every); x < wide; x += every)
+                pen.Line(foot + new Vector2(x * metre, 0.12f * metre), foot + new Vector2((x + 0.22f) * metre, 0.12f * metre), line);
+        }
+        // What lies there is flat and thick in the middle.
+        if (now.Pool > 0.02f)
+        {
+            float half = 0.52f * MathF.Sqrt(now.Pool), at = 1.12f;
+            pen.Line(foot + new Vector2(at - half, -0.035f) * metre, foot + new Vector2(at + half, -0.035f) * metre, 0.07f * metre);
+            pen.Line(foot + new Vector2(at - half * 0.5f, -0.07f) * metre, foot + new Vector2(at + half * 0.5f, -0.07f) * metre, 0.10f * metre * MathF.Sqrt(now.Pool));
+        }
+        if (now.Runs > 0.05f)
+        {
+            // From the hand in a bow down to the middle of it, or up from there.
+            var hand = new Vector2(now.Hand.X, -now.Hand.Y);
+            var pool = new Vector2(1.12f, -0.06f);
+            Vector2 last = hand, bend = act == Act.Pour ? new Vector2(pool.X, hand.Y - 0.12f) : new Vector2(hand.X + 0.18f, -0.02f);
+            for (int i = 1; i <= 7; i++)
+            {
+                float t = i / 7f;
+                Vector2 next = hand.Lerp(bend, t).Lerp(bend.Lerp(pool, t), t);
+                pen.Line(foot + last * metre, foot + next * metre, (0.075f + 0.02f * MathF.Sin((picture * 0.9f + i) * 1.7f)) * metre * now.Runs);
+                last = next;
+            }
+        }
+        if (now.Struck >= 0f)
+        {
+            // It has broken the ground.
+            float share = Mathf.Clamp(now.Struck / 0.12f, 0f, 1f);
+            foreach (float side in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                Vector2 a = foot + new Vector2(side * 0.30f, 0.07f) * metre, b = foot + new Vector2(side * (0.30f + 0.42f * share), 0.24f * share + 0.02f) * metre, c = foot + new Vector2(side * (0.30f + 0.80f * share), 0.09f) * metre, d = foot + new Vector2(side * (0.30f + 1.20f * share), 0.22f * share) * metre;
+                pen.Line(a, b, line * 1.5f);
+                pen.Line(b, c, line * 1.3f);
+                pen.Line(c, d, line);
+            }
+        }
+        DrawLimbs(pen, showing.Limbs(picture), foot + new Vector2(0f, -up), metre, line);
+    }
+
+    private static void DrawLimbs(in Pen pen, ReadOnlySpan<Num4> limbs, Vector2 foot, float metre, float line)
+    {
+        // The head is a ring, and here one that always faces whoever looks. From the side nobody would know it.
+        Num4 chin = limbs[2 * Outline.OfBones], crown = limbs[2 * Outline.OfBones + 3];
+        Vector2 head = foot + new Vector2(chin.X + crown.X, -chin.Y - crown.Y) * 0.5f * metre;
+        float round = metre * 0.135f;
+        pen.Ring(head, round, MathF.Max(line, metre * 0.055f * Mathf.Clamp(limbs[2 * Outline.OfBones + 1].W, 0f, 1f)));
+        for (int i = 0; i + 1 < limbs.Length; i += 2)
+        {
+            if (i / 2 is >= Outline.OfBones and < Outline.OfBones + Outline.OfRing) continue;
+            Num4 from = limbs[i], to = limbs[i + 1];
+            Vector2 a = foot + new Vector2(from.X, -from.Y) * metre, b = foot + new Vector2(to.X, -to.Y) * metre;
+            // Nothing is in the ring.
+            if (from.W <= 0f || !Outside(ref a, b, head, round) || !Outside(ref b, a, head, round)) continue;
+            pen.Line(a, b, MathF.Max(line, metre * 2f * from.W * Mathf.Clamp(to.W, 0f, 1f)));
+        }
+    }
+
+    /// <summary>Moves an end that lies in a circle to its edge, towards the other end.</summary>
+    /// <returns>False if there is nothing left of it.</returns>
+    private static bool Outside(ref Vector2 end, Vector2 other, Vector2 middle, float radius)
+    {
+        if (end.DistanceSquaredTo(middle) >= radius * radius) return true;
+        if (other.DistanceSquaredTo(middle) <= radius * radius) return false;
+        // Halving is exact enough for a few pixels.
+        Vector2 inside = end, outside = other;
+        for (int i = 0; i < 7; i++)
+        {
+            Vector2 half = (inside + outside) * 0.5f;
+            if (half.DistanceSquaredTo(middle) < radius * radius) inside = half;
+            else outside = half;
+        }
+        end = outside;
+        return true;
+    }
+
+    /// <summary>Somebody who stands still in a frame, and the frame wanders.</summary>
+    private void DrawEye(in Pen pen, int picture, Vector2 foot, float metre, float line)
+    {
+        float t = (float)picture / Showing.PerSecond / 3f * Mathf.Tau;
+        Vector2 middle = foot + new Vector2(0.42f * MathF.Sin(t), -1.10f + 0.16f * MathF.Sin(2f * t)) * metre, half = new Vector2(1.10f, 0.80f) * metre;
+        const float corner = 0.34f;
+        foreach (float x in (ReadOnlySpan<float>)[-1f, 1f])
+            foreach (float y in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                Vector2 at = middle + new Vector2(half.X * x, half.Y * y);
+                pen.Line(at, at - new Vector2(x * corner * metre, 0f), line * 1.4f);
+                pen.Line(at, at - new Vector2(0f, y * corner * metre), line * 1.4f);
+            }
+        DrawLimbs(pen, _showings[Act.Draw].Limbs(0), foot, metre, line);
+    }
+}

@@ -19,6 +19,8 @@ public sealed partial class PlayScene : Node3D
     private readonly float[]? _view, _side;
     private readonly float[][] _near;
     private Camera3D _camera = null!;
+    private Pausing? _pausing;
+    private string _quality = "";
     private double _time;
     private int _place;
     private bool _placed;
@@ -39,7 +41,8 @@ public sealed partial class PlayScene : Node3D
     /// --set="Name=value;..." for any <see cref="FlowSettings"/>, --load=file to start from a saved land instead.
     ///
     /// Who is on it: --at=x,z,above,turn for where they begin, how many metres above the ground, and looking which way in degrees, --weight=0.5,
-    /// --act="move:0,1@0.5-3; jump@1.2-1.6" with --by=keys|pad to have it played (see <see cref="Fingers"/>).
+    /// --act="move:0,1@0.5-3; jump@1.2-1.6" with --by=keys|pad to have it played (see <see cref="Fingers"/>), --pad=name for a controller that is called that,
+    /// --hints to have the hints in pictures too.
     ///
     /// From where it is seen, if not as in play: --view=eye x,y,z,target x,y,z for a fixed place, --turn=speed for a circling one,
     /// --side=turn,distance,rise to stay on one side of whoever is played, --near=x,z,turn,distance,rise/... for somebody who stands at that place, seen from
@@ -65,13 +68,16 @@ public sealed partial class PlayScene : Node3D
         Land = saved.Length > 0 ? LandFile.Read(System.IO.File.ReadAllBytes(saved), settings)
             : TestLand.Named(name, cells, _options.Seed, settings);
         var script = LandScript.Parse(_options.Text("do", saved.Length > 0 ? "" : name switch { "hill" => "pour:-3,1,3.5,10@0-22", "dam" => "pour:0,-28,3,30@0-30", _ => "" }));
-        AddChild(Controls = new Controls());
+        // Nobody plays when pictures are taken or time is measured.
+        bool alone = _options.Has("out") || _options.Has("prices") || _options.Has("react"), timed = _options.Number("play", 0f) > 0f;
+        AddChild(Controls = new Controls(!alone));
+        if (_options.Has("pad")) Controls.Pretend(_options.Text("pad", ""));
         if (_options.Has("act")) AddChild(new Fingers(Controls, _options.Text("act", ""), _options.Text("by", "keys") == "pad" ? Device.Pad : Device.Keys));
         AddChild(Heavens = new Heavens(Palette.Half));
         Exchange? exchange = null;
         AddChild(View = new LandView(Land, Heavens)
         {
-            Exact = _options.Has("out") && _options.Number("play", 0f) <= 0f,
+            Exact = _options.Has("out") && !timed,
             BeforeWork = _ => exchange?.HandOver(),
             BeforeStep = land =>
             {
@@ -86,12 +92,19 @@ public sealed partial class PlayScene : Node3D
             },
         });
         AddChild(_camera = new Camera3D { Fov = _options.Number("fov", 42f), Far = 1200f });
-        bool alone = _options.Has("nobody") || (_view != null || _options.Has("turn")) && !_options.Has("at");
-        if (!alone)
+        bool empty = _options.Has("nobody") || (_view != null || _options.Has("turn")) && !_options.Has("at");
+        if (!empty)
         {
             exchange = new Exchange(View, Land);
             exchange.Carry(_options.Number("weight", 0.5f));
-            AddChild(Player = new Player(View, Heavens, Controls, exchange, _camera));
+            var sketch = new Sketch();
+            AddChild(Player = new Player(View, Heavens, Controls, exchange, _camera, new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") }));
+            AddChild(_pausing = new Pausing(Controls, sketch) { Changed = Follow });
+            if (!alone)
+            {
+                Controls.Lost = _pausing.Open;
+                Input.MouseMode = Input.MouseModeEnum.Hidden;
+            }
             if (_near.Length > 0) Player.Filmed = at => (at + Vector3.Up * 1.5f + Away(_near[_place][2], _near[_place][3], _near[_place][4]), at + Vector3.Up * 1.5f, _options.Number("fov", 42f));
             else if (_side is [var turn, var far, var rise]) Player.Filmed = at => (at + Vector3.Up * 1.1f + Away(turn, far, rise), at + Vector3.Up * 1.1f, _options.Number("fov", 42f));
             else if (_view != null || _options.Has("turn")) Player.Filmed = _ => Fixed();
@@ -101,7 +114,17 @@ public sealed partial class PlayScene : Node3D
         }
         _camera.MakeCurrent();
         PlaceCamera();
-        Quality.Named(_options.Text("quality", Controls.Preferences.Quality)).Apply(GetViewport(), View, Heavens);
+        if (_options.Has("quality")) Controls.Preferences.Quality = _options.Text("quality", "high");
+        Follow();
+    }
+
+    /// <summary>Does what the player has set.</summary>
+    private void Follow()
+    {
+        if (Player != null) Player.Eye.ShakeShare = Controls.Preferences.Shake;
+        if (_quality == Controls.Preferences.Quality) return;
+        _quality = Controls.Preferences.Quality;
+        Quality.Named(_quality).Apply(GetViewport(), View, Heavens);
     }
 
     public override void _Process(double delta)

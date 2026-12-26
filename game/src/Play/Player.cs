@@ -29,6 +29,7 @@ public sealed partial class Player : Node3D
     private readonly Traces _traces;
     private readonly Likeness _likeness = new(Build.Default);
     private readonly Veil _veil;
+    private readonly Hints _hints;
     private readonly Pose _drawn = new();
     private Pose _poseBefore = new(), _poseNow = new();
     private Num3[] _cordBefore = new Num3[Cord.Points], _cordNow = new Num3[Cord.Points];
@@ -48,9 +49,10 @@ public sealed partial class Player : Node3D
     /// <summary>Where the picture is taken from, if not from the eye: from place, target and width of view as seen by whoever films it.</summary>
     public Func<Vector3, (Vector3 Eye, Vector3 Target, float Fov)>? Filmed { get; set; }
 
-    public Player(LandView view, Heavens heavens, Controls controls, Exchange exchange, Camera3D camera)
+    public Player(LandView view, Heavens heavens, Controls controls, Exchange exchange, Camera3D camera, Hints hints)
     {
         (_view, _controls, _exchange, _camera) = (view, controls, exchange, camera);
+        AddChild(_hints = hints);
         Eye = new Onlooker(heavens.Towards.In());
         _meant = Eye.Meant;
         AddChild(_figure = new Figurine(Build.Default, heavens, view));
@@ -102,10 +104,12 @@ public sealed partial class Player : Node3D
             _clock -= due * (double)Body.StepSeconds;
             Wish wish = _controls.Hands.Wish(_meant);
             Num2 nudge = _controls.Hands.Eye;
+            Tidings tidings = Tidings.None;
             for (int i = 0; i < due; i++, wish = wish.Again)
             {
                 Body.Weight += (_exchange.Weight - Body.Weight) * 0.12f;
                 Body.Step(wish, _view.Seen);
+                tidings |= Body.Tidings;
                 _bearing.Step(Body, _view.Seen);
                 _cord.Step(Body, _bearing.Pose, _view.Seen);
                 _plumb.Step(Body, _bearing.Pose, _view.Seen);
@@ -116,6 +120,9 @@ public sealed partial class Player : Node3D
                 Fall();
             }
             Work(wish);
+            Num3 at = Body.At;
+            bool wet = _view.Seen.Has(at.X, at.Z) && _view.Seen.DepthAt(at.X, at.Z) > 0.08f;
+            _hints.Watch(due * Body.StepSeconds, Body, tidings, wish.Move.LengthSquared() > 0.1f, wet, _pour.Much, _draws > 0.5f && wet ? wish.Draw : 0f);
         }
         Draw((float)(_clock / Body.StepSeconds));
     }

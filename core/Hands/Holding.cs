@@ -86,6 +86,9 @@ public sealed class Holding(Bindings bindings)
         return count;
     }
 
+    /// <summary>Whatever was pressed until now was meant for somebody else. What is still held stays held.</summary>
+    public void Forget() => Array.Clear(_pressed);
+
     /// <summary>Right and up on whatever moves the body, and on whatever nudges the camera. Never longer than 1.</summary>
     public Vector2 Stick => Shaped(How(Act.Right) - How(Act.Left), How(Act.Up) - How(Act.Down));
     public Vector2 Eye => Shaped(How(Act.EyeRight) - How(Act.EyeLeft), How(Act.EyeUp) - How(Act.EyeDown));

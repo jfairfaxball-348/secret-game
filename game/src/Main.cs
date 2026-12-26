@@ -13,6 +13,7 @@ public sealed partial class Main : Node
         var scene = new PlayScene(options);
         AddChild(scene);
         if (options.Has("prices")) AddChild(new PriceList(scene, options.Size("size", new Vector2I(1920, 1080)), options.Text("only", "")));
+        else if (options.Has("react")) AddChild(new Reaction(scene, options.Whole("react", 20), options.Frames("rates", [60, 30])));
         else if (options.Has("out"))
             AddChild(new CaptureDirector(options.Text("out", ""), options.Frames("frames", [60]), options.Whole("columns", 3), options.Size("size", new Vector2I(1920, 1080)), options.Number("play", 0f), options.Has("draw-all"))
             {

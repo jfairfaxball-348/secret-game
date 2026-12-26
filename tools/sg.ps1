@@ -74,11 +74,12 @@ function Show-Timing([string]$file) {
 }
 
 $StageHome = Join-Path $Local 'stage-home'
-function Start-Staged([string[]]$program, [string[]]$gameOptions, [int]$seconds, [string]$log, [string[]]$stageOptions = @()) {
+function Start-Staged([string[]]$program, [string[]]$gameOptions, [int]$seconds, [string]$log, [string[]]$stageOptions = @(), [string[]]$window = @('--windowed')) {
     # Every unattended run goes through here: private desktop, own settings folder, no sound, a time limit, and
     # errors are failures. Display sync stays off: nothing refreshes a private desktop, so waiting for it takes 46 ms a frame.
+    # Whoever starts the program without options gets it on the whole screen. These runs need a window of a known size instead.
     $stage = @('stage', '--seconds', $seconds, '--strict', '--log', $log, '--home', $StageHome) + $stageOptions
-    $stage += @('--') + $program + @('--audio-driver', 'Dummy', '--disable-vsync')
+    $stage += @('--') + $program + @('--audio-driver', 'Dummy', '--disable-vsync') + $window
     & $KitExe @stage @gameOptions | Out-Host
     return $LASTEXITCODE
 }
@@ -157,6 +158,25 @@ switch ($command) {
             if ($code -ne 0) { Fail "the exported program did not start and exit cleanly ($launch launch)" $code }
             Write-Host "$launch launch: " -NoNewline; Show-Timing "$smoke\report.json"
         }
+        # And once as it is really used: without any option, on the whole screen, walked about with, paused and left by its own keys.
+        # The program ends well only if it heard every one of them, and it has to remember what the player learned.
+        $kept = Join-Path $StageHome 'Roaming\secret-game\settings.json'
+        $keys = 'W@8-9.5 SPACE@8.6-8.8 ESCAPE@10-10.1 LEFT@10.5-10.6 ENTER@11-11.1'
+        $code = Start-Staged @($ExportExe) @() 40 "$BuildDir\smoke.log" @('--bare', '--quiet', '--fresh', '--press', $keys) @()
+        if ($code -ne 0) { Fail 'the exported program did not do what its keys say' $code }
+        $known = if (Test-Path $kept) { (Get-Content $kept -Raw | ConvertFrom-Json).known } else { @() }
+        if (@($known) -notcontains 'Up' -or @($known) -notcontains 'Jump') { Fail "the exported program did not remember what was done in it (it knows: $known)" }
+        Write-Host 'Played, paused and left with its own keys, and it remembered.'
+    }
+
+    'react'  {
+        # .\sg react [--react=20] [--rates=60,30] [--weight=0.5]
+        # How long a key takes until a finished picture shows the answer, in real time.
+        Resolve-Load
+        Build-All
+        New-Item -ItemType Directory -Force $Captures | Out-Null
+        if (-not ($rest -like '--react=*')) { $rest += '--react=20' }
+        exit (Start-Staged @($Godot, '--path', $GameDir) (@('--', '--at=0,0,0.1,0') + $rest) 180 "$Captures\react.txt")
     }
 
     'bench'  { Build-Kit; & $KitExe bench @rest; exit $LASTEXITCODE }
@@ -233,6 +253,7 @@ switch ($command) {
   .\sg capture    save pictures without showing them  NAME --frames=60,120 --columns=3 --size=1920x1080
   .\sg export     build and prove the Windows program
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature
+  .\sg react      how soon a press is answered       --react=20 --rates=60,30
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
   .\sg walk       numbers of moving, and bots         --feel --trips=20 --seed=1,2,3 --worst
   .\sg swatch     draw the patterns of all materials

@@ -52,9 +52,12 @@ public sealed partial class Controls : Node
     public Source? Newest { get; set; }
 
     private int _pad;
+    private readonly bool _keeps;
 
-    public Controls()
+    /// <param name="keeps">Whether what the player sets is kept in a file. A run that nobody plays begins as if there was none, and leaves none.</param>
+    public Controls(bool keeps)
     {
+        _keeps = keeps;
         Hands = new Holding(Preferences.Bindings);
         ProcessMode = ProcessModeEnum.Always;
         // Before everything that wants to know.
@@ -63,7 +66,7 @@ public sealed partial class Controls : Node
 
     public override void _Ready()
     {
-        try { if (File.Exists(File_)) Preferences.Read(File.ReadAllText(File_)); }
+        try { if (_keeps && File.Exists(File_)) Preferences.Read(File.ReadAllText(File_)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.Print("The settings could not be read. They are as usual."); }
         Input.JoyConnectionChanged += Connected;
     }
@@ -73,6 +76,7 @@ public sealed partial class Controls : Node
     /// <summary>Writes the settings so that a crash in the middle leaves the old ones.</summary>
     public void Save()
     {
+        if (!_keeps) return;
         try
         {
             File.WriteAllText(File_ + ".new", Preferences.Write());
@@ -87,15 +91,25 @@ public sealed partial class Controls : Node
         {
             case InputEventKey { Echo: false } key: Set(Part.Key, (int)key.PhysicalKeycode, key.Pressed ? 1f : 0f); break;
             case InputEventJoypadButton button:
-                _pad = button.Device;
+                Uses(button.Device);
                 Set(Part.Button, (int)button.ButtonIndex, button.Pressed ? 1f : 0f);
                 break;
             case InputEventJoypadMotion motion:
-                if (MathF.Abs(motion.AxisValue) > 0.5f) _pad = motion.Device;
+                if (MathF.Abs(motion.AxisValue) > 0.5f) Uses(motion.Device);
                 Set(Part.Axis, (int)motion.Axis, motion.AxisValue);
                 break;
         }
     }
+
+    private void Uses(int pad)
+    {
+        if (_pad == pad && PadName.Length > 0) return;
+        (_pad, PadName) = (pad, _named ?? Input.GetJoyName(pad));
+    }
+
+    /// <summary>For pictures: a controller of this name is in use, whatever is really there.</summary>
+    public void Pretend(string name) => (_named, PadName) = (name, name);
+    private string? _named;
 
     private void Set(Part part, int code, float value)
     {
@@ -125,6 +139,9 @@ public sealed partial class Controls : Node
         if (Hands.Last == Device.Pad && Preferences.Rumble > 0f) Input.StartJoyVibration(_pad, light * Preferences.Rumble, heavy * Preferences.Rumble, seconds);
     }
 
+    /// <summary>Nothing is to be felt any more.</summary>
+    public void Still() => Input.StopJoyVibration(_pad);
+
     /// <summary>The name that the controller in use gives itself.</summary>
-    public string PadName => Input.GetJoyName(_pad);
+    public string PadName { get; private set; } = "";
 }

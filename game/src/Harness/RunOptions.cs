@@ -15,12 +15,12 @@ public sealed class RunOptions
     /// <summary>Every option there is. A misspelt one must fail, or a run would show something else than was asked for without a word.</summary>
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
     {
-        // what to do: save pictures of these frames, play for so many seconds, or time each rendering feature
-        "out", "frames", "columns", "size", "crop", "slit", "draw-all", "play", "prices", "only",
+        // what to do: save pictures of these frames, play for so many seconds, time each rendering feature, or time how soon a press is answered
+        "out", "frames", "columns", "size", "crop", "slit", "draw-all", "play", "prices", "only", "react", "rates",
         // the land
         "land", "cells", "seed", "set", "load", "do",
         // who is on it, and how they are played
-        "at", "weight", "act", "by", "nobody",
+        "at", "weight", "act", "by", "pad", "hints", "nobody",
         // the camera
         "view", "fov", "near", "near-from", "side", "turn",
         // how much drawing: high, middle or low

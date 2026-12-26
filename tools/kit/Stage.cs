@@ -12,13 +12,14 @@ namespace SecretGame.Kit;
 /// never on the player's screen, taskbar or alt-tab list, and never take the keyboard. The program and
 /// everything it starts are killed when time runs out, or if the caller itself is killed.
 ///
-///   stage [--seconds N] [--cwd DIR] [--log FILE] [--home DIR] [--fresh] [--bare] [--strict] [--quiet] -- PROGRAM ARGS...
+///   stage [--seconds N] [--cwd DIR] [--log FILE] [--home DIR] [--fresh] [--bare] [--strict] [--quiet] [--press KEYS] -- PROGRAM ARGS...
 ///
 /// --home    keeps the program's settings and saves in DIR instead of the player's own profile
 /// --fresh   empties that folder first, so this is the first launch ever
 /// --bare    hides all developer tools: only Windows itself is on the path
 /// --strict  also fails when the output holds an engine or script error, because the engine exits with 0 after those, or never
 /// --quiet   shows only the program's errors and the closing summary
+/// --press   presses keys on the private desktop, as if somebody sat there: "W@5-6.5 ESCAPE@7-7.1", in seconds since the program's window came up
 /// Exit codes: the program's own, 124 for a timeout, 125 for errors in the output under --strict.
 /// </summary>
 internal static unsafe partial class Stage
@@ -33,7 +34,7 @@ internal static unsafe partial class Stage
     {
         int seconds = 120;
         string? directory = null, log = null;
-        string? home = null;
+        string? home = null, press = null;
         bool strict = false, quiet = false, fresh = false, bare = false;
         int i = 0;
         for (; i < args.Length && args[i] != "--"; i++)
@@ -47,6 +48,7 @@ internal static unsafe partial class Stage
                 case "--bare": bare = true; break;
                 case "--strict": strict = true; break;
                 case "--quiet": quiet = true; break;
+                case "--press": press = args[++i]; break;
                 default: throw new ArgumentException($"Unknown option {args[i]}");
             }
         string[] command = args[Math.Min(i + 1, args.Length)..];
@@ -101,6 +103,7 @@ internal static unsafe partial class Stage
             }
         }) { IsBackground = true };
         pump.Start();
+        if (press is not null) new Typist(desktop, process.ProcessId, press).Start();
 
         // After an error the engine often carries on with an empty scene. A strict run has failed by then, so it gets a moment to
         // say the rest and is stopped, instead of sitting there until its time is up.

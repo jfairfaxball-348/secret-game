@@ -14,11 +14,13 @@ namespace SecretGame.Game.Harness;
 ///
 ///   move:0,1@0.5-3; jump@1.2-1.6; pour:0.5@2-4
 ///
-/// Times are seconds since the start. Moves are right and up, "eye" is the same for the camera, and all others are names of <see cref="Act"/>.
+/// Times are seconds since the start. Moves are right and up, "eye" is the same for the camera, and all others are names of <see cref="Act"/>. Something
+/// that is not bound to any act can be pressed too: key:P, button:3, axis:5+ (names and numbers are the engine's).
 /// </summary>
 public sealed partial class Fingers : Node
 {
-    private readonly record struct Doing(Act Act, float Value, double From, double To);
+    /// <param name="Exactly">What to press, whatever it is bound to.</param>
+    private readonly record struct Doing(Act Act, float Value, double From, double To, Source? Exactly = null);
 
     private readonly Controls _controls;
     private readonly Device _by;
@@ -38,6 +40,12 @@ public sealed partial class Fingers : Node
             string[] what = at[0].Split(':'), times = at.Length == 2 ? at[1].Split('-') : [];
             if (times.Length != 2) throw new ArgumentException($"Not something to do: {entry}");
             double from = Number(times[0]), to = Number(times[1]);
+            if (what is [("key" or "button" or "axis") and var part, var code])
+            {
+                string text = $"{char.ToUpperInvariant(part[0])}{part[1..]} {(part == "key" && Enum.TryParse(code, true, out Key key) ? ((long)key).ToString(CultureInfo.InvariantCulture) : code)}";
+                _parts.Add(new Doing(default, 1f, from, to, Source.TryRead(text, out Source source) ? source : throw new ArgumentException($"Nothing that can be pressed: {entry}")));
+                continue;
+            }
             float[] values = what.Length > 1 ? what[1].Split(',').Select(Number).ToArray() : [1f];
             if (what[0] is "move" or "eye")
             {
@@ -59,7 +67,7 @@ public sealed partial class Fingers : Node
         _next.Clear();
         foreach (Doing part in _parts)
         {
-            if (_time < part.From || _time >= part.To || _controls.Preferences.Bindings.Shown(part.Act, _by) is not { } source) continue;
+            if (_time < part.From || _time >= part.To || (part.Exactly ?? _controls.Preferences.Bindings.Shown(part.Act, _by)) is not { } source) continue;
             _next.TryGetValue(source, out float value);
             _next[source] = MathF.Max(value, source.Part == Part.Axis ? part.Value : 1f);
         }
