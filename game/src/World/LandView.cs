@@ -3,54 +3,67 @@ using System.Runtime.InteropServices;
 using Godot;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Look;
+using SecretGame.Core.Util;
 
 namespace SecretGame.Game.World;
 
 /// <summary>
-/// Draws a <see cref="Land"/>. The moving state goes to the graphics chip as one texture per step, and the
+/// Runs a <see cref="Land"/> and draws it. The moving state goes to the graphics chip as one texture per step, and the
 /// shaders blend the last two, so that thirty steps a second look continuous at any frame rate. What changes slowly
 /// goes in a second texture, less often.
+///
+/// The land, and all that follows it for the eye, is worked on by a thread of its own. A step with everything around it takes four
+/// milliseconds, but now and then twenty, when Windows has put the thread on a core that was asleep. On the main thread each of those
+/// would be a hitch. Here nobody notices. So while a step is under way nothing else may touch the land: whoever wants to know
+/// where the ground is asks <see cref="Seen"/>, and whoever wants to change it does so in <see cref="BeforeStep"/>.
 /// </summary>
 public sealed partial class LandView : Node3D
 {
     private const int SlowEvery = 6;
+
+    /// <summary>
+    /// How long after a step was due its picture begins to show, in seconds. The thread has that long to finish it. Just more than
+    /// a frame at 60 pictures a second, so that at that rate every frame falls on the same side of it.
+    /// </summary>
+    private const double Behind = 0.017;
 
     /// <summary>Something that is new after every step. The shaders blend between its last two pictures.</summary>
     private sealed class Moving
     {
         private readonly Image _image;
         private readonly ImageTexture[] _pictures = new ImageTexture[2];
+        private readonly Rid[] _handles = new Rid[2];
         private readonly Image.Format _format;
-        private readonly string _before, _now;
-        public readonly byte[] Bytes;
+        private readonly StringName _before, _now;
+        private readonly byte[] _bytes;
 
+        /// <param name="bytesPerCell">0 if what it shows is written elsewhere.</param>
         public Moving(FlowGrid grid, Image.Format format, int bytesPerCell, string before, string now)
         {
             (_format, _before, _now) = (format, before, now);
-            Bytes = new byte[grid.Width * grid.Height * bytesPerCell];
+            _bytes = new byte[grid.Width * grid.Height * bytesPerCell];
             _image = Image.CreateEmpty(grid.Width, grid.Height, false, format);
         }
 
-        public Span<T> As<T>() where T : struct => MemoryMarshal.Cast<byte, T>(Bytes.AsSpan());
+        public Span<T> As<T>() where T : struct => MemoryMarshal.Cast<byte, T>(_bytes.AsSpan());
+
+        /// <summary>Takes what was written, here or elsewhere, into the image. The thread of the land does this, for copying takes time too.</summary>
+        public void Put(byte[]? bytes = null) => _image.SetData(_image.GetWidth(), _image.GetHeight(), false, _format, bytes ?? _bytes);
 
         public void Begin()
         {
-            _image.SetData(_image.GetWidth(), _image.GetHeight(), false, _format, Bytes);
-            for (int i = 0; i < 2; i++) _pictures[i] = ImageTexture.CreateFromImage(_image);
+            for (int i = 0; i < 2; i++) _handles[i] = (_pictures[i] = ImageTexture.CreateFromImage(_image)).GetRid();
         }
 
-        public void Send(int which)
-        {
-            _image.SetData(_image.GetWidth(), _image.GetHeight(), false, _format, Bytes);
-            _pictures[which].Update(_image);
-        }
+        public void Send(int which) => _pictures[which].Update(_image);
 
-        public ImageTexture Picture(int which) => _pictures[which];
+        public Rid Handle(int which) => _handles[which];
 
-        public void Bind(ShaderMaterial material, int now)
+        /// <summary>By their handles, because the engine wraps every object that is handed to it in a new one, which then has to be cleared away.</summary>
+        public void Bind(Rid material, int now)
         {
-            material.SetShaderParameter(_before, _pictures[now ^ 1]);
-            material.SetShaderParameter(_now, _pictures[now]);
+            RenderingServer.MaterialSetParam(material, _before, _handles[now ^ 1]);
+            RenderingServer.MaterialSetParam(material, _now, _handles[now]);
         }
     }
 
@@ -68,33 +81,61 @@ public sealed partial class LandView : Node3D
     private readonly ImageTexture _slow, _near;
     private readonly ShaderMaterial[] _materials;
     private readonly ShaderMaterial _surface;
+    private readonly Rid[] _handles;
     private readonly RimFalls _falls;
     private readonly SprayView _spray;
 
-    /// <summary>Draws whatever is poured from above the land.</summary>
-    public Stream Stream { get; }
+    private readonly Stream _stream;
+    /// <summary>Where a pour lands, how wide it is there, and how much of a stir it makes, 0 to 1.</summary>
+    private Vector4 _landing;
+    private bool _pouring;
     /// <summary>The land is drawn in this many tiles a side, so that whatever is out of sight, out of a shadow's reach or dry costs nothing.</summary>
     private const int Tiles = 8;
     private readonly MeshInstance3D[] _ground = new MeshInstance3D[Tiles * Tiles], _fluid = new MeshInstance3D[Tiles * Tiles];
     private readonly MeshInstance3D _sides;
-    private readonly bool[] _wet = new bool[Tiles * Tiles], _wasWet = new bool[Tiles * Tiles];
+    private readonly bool[] _wet = new bool[Tiles * Tiles], _wasWet = new bool[Tiles * Tiles], _wetNext = new bool[Tiles * Tiles];
+    private readonly Helper _helper;
+    private int _toDo, _now;
+    private bool _draws, _slowNew;
+    private long _steps, _slowSent = -1;
     private double _clock;
-    private int _now;
 
-    /// <summary>Called before every fixed step.</summary>
+    /// <summary>What the last frame spent on the land, before any drawing.</summary>
+    public Laps Laps { get; } = new("waiting for the land", "handing pictures over");
+    /// <summary>What the thread of the land spent on the step that the last frame took over from it, if it did.</summary>
+    public Laps Aside { get; } = new("aside, the land's own step", "aside, what follows it for the eye", "aside, writing pictures");
+    private readonly Laps _work = new("", "", "");
+
+    /// <summary>The land as it is on the screen. May be asked at any time.</summary>
+    public SeenLand Seen { get; }
+
+    /// <summary>
+    /// Called before every fixed step, on the thread of the land, while the main thread draws. It may pour, draw and press, and call
+    /// <see cref="Pour"/>, and must not touch the scene. What it needs from there has to be set down for it in <see cref="BeforeWork"/>.
+    /// </summary>
     public Action<Land>? BeforeStep { get; set; }
+
+    /// <summary>Called on the main thread before one or more steps begin, thirty times a second. The land may be touched here.</summary>
+    public Action<Land>? BeforeWork { get; set; }
+
+    /// <summary>
+    /// For captures and tests, where frame N has to be the same picture every time: wait for a step that is not ready when its
+    /// time has come. In play the last picture stays for another frame instead, which nobody sees.
+    /// </summary>
+    public bool Exact { get; set; }
 
     public LandView(Land land, Heavens heavens)
     {
         _land = land;
         _grid = land.Grid;
         _picture = new LandPicture(_grid);
+        Seen = new SeenLand(_grid);
         _drift = new Drift(_grid);
         _surroundings = new Surroundings(_grid);
         Vector3 sun = heavens.Towards;
         float level = new Vector2(sun.X, sun.Z).Length();
         _shade = new Shade(_grid, sun.X / level, sun.Z / level, sun.Y / level);
-        _state = new Moving(_grid, Image.Format.Rgbaf, 16, "state_before", "state_now");
+        _state = new Moving(_grid, Image.Format.Rgbaf, 0, "state_before", "state_now");
         _shadow = new Moving(_grid, Image.Format.Rgf, 8, "shade_before", "shade_now");
         _quick = new Moving(_grid, Image.Format.Rgba16, 8, "quick_before", "quick_now");
         _sluggish = new Moving(_grid, Image.Format.Rgba16, 8, "slow_before", "slow_now");
@@ -104,7 +145,15 @@ public sealed partial class LandView : Node3D
         _slowImage = Image.CreateEmpty(_grid.Width, _grid.Height, false, Image.Format.Rgbaf);
         _nearBytes = new byte[_surroundings.Width * _surroundings.Height * 16];
         _nearImage = Image.CreateEmpty(_surroundings.Width, _surroundings.Height, false, Image.Format.Rgbaf);
-        Encode();
+        // Both pictures that show, or the land would grow out of the plain at its first step.
+        for (int i = 0; i < 2; i++)
+        {
+            _picture.Write(MemoryMarshal.Cast<byte, float>(Seen.Next.AsSpan()));
+            Encode();
+            Seen.Turn();
+        }
+        _wetNext.CopyTo(_wet, 0);
+        _steps = _grid.Steps;
         EncodeSlow();
         foreach (Moving moving in _moving) moving.Begin();
         _slow = ImageTexture.CreateFromImage(_slowImage);
@@ -119,7 +168,10 @@ public sealed partial class LandView : Node3D
         {
             heavens.Dress(material);
             material.SetShaderParameter("layers", layers);
+            material.SetShaderParameter("slow", _slow);
+            material.SetShaderParameter("near_by", _near);
         }
+        _handles = Array.ConvertAll(_materials, m => m.GetRid());
         AddChild(_sides = new MeshInstance3D { Mesh = SideMesh(), MaterialOverride = sides, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         for (int t = 0; t < Tiles * Tiles; t++)
         {
@@ -129,9 +181,53 @@ public sealed partial class LandView : Node3D
         }
         AddChild(_falls = new RimFalls(land, falls, drops));
         AddChild(_spray = new SprayView(land, droplets));
-        AddChild(Stream = new Stream(land, stream));
+        AddChild(_stream = new Stream(land, stream));
         SetMeshSquares(2 * (_grid.Width - 1));
         Bind();
+        WarmUp(_grid.Settings);
+        _helper = new Helper("land", Work);
+    }
+
+    public override void _ExitTree() => _helper.Dispose();
+
+    /// <summary>
+    /// Code is slow the first time, for it is compiled then, and again better once it has run thirty times. This gets both over with,
+    /// on a small land that nobody sees. Otherwise the first step would hold up the second or third picture for 40 ms.
+    /// </summary>
+    private static void WarmUp(FlowSettings settings)
+    {
+        var land = new Land(new FlowGrid(32, 32, settings));
+        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) land.Grid.Ground[land.Grid.At(x, y)] = x < 16 ? 6f : 0.2f * y;
+        var drift = new Drift(land.Grid);
+        var spray = new Spray(land);
+        var overflow = new Overflow(land.Grid);
+        var around = new Surroundings(land.Grid);
+        for (int n = 0; n < 40; n++)
+        {
+            land.Pour(-0.05f * land.Wide, 0f, 0.2f * land.Wide, land.PerStep(20));
+            land.Step();
+            drift.Step();
+            drift.Churned(16, 16, 2, 0.5f);
+            spray.Step();
+            overflow.Record();
+            around.Follow(0.25f);
+        }
+    }
+
+    /// <summary>
+    /// Draws a pour during the coming step. It adds no fluid: that is <see cref="Land.Pour"/>, at the place where this one lands.
+    /// Call it in <see cref="BeforeStep"/>.
+    /// </summary>
+    /// <param name="from">Where it leaves whoever pours.</param>
+    /// <param name="speed">How fast it leaves, in m/s.</param>
+    /// <param name="flow">How much, in m³ a second.</param>
+    /// <param name="lands">Where it lands, along x and z.</param>
+    public void Pour(Vector3 from, Vector3 speed, float flow, Vector2 lands)
+    {
+        _stream.Pour(from, speed, flow);
+        float arrives = MathF.Sqrt(speed.LengthSquared() + 2f * _grid.Settings.Gravity * MathF.Max(from.Y - LandPicture.Smooth(_grid, _grid.Ground, _land.CellX(lands.X), _land.CellY(lands.Y)), 0f));
+        _landing = new Vector4(lands.X, lands.Y, MathF.Sqrt(flow / (MathF.PI * MathF.Max(arrives, 1f))), _landing.W);
+        _pouring = true;
     }
 
     /// <summary>Leaves parts out, so that their price can be measured.</summary>
@@ -217,72 +313,131 @@ public sealed partial class LandView : Node3D
         return mesh;
     }
 
+    // Names made once: every text handed to the engine is a new object for it.
+    private static readonly StringName BlendName = "blend", SharesName = "shares", TurnsName = "turns", LandingName = "landing", HeightsName = "heights";
+
     public override void _Process(double delta)
     {
         double step = _grid.Settings.StepSeconds;
+        Laps.Clear();
+        Aside.Clear();
         _clock += delta;
-        for (int done = 0; _clock >= step; _clock -= step)
+        if (_helper.Busy && (_clock >= step || _clock >= Behind && (Exact || _helper.Ready))) TakeOver();
+        if (_clock >= step)
         {
             // Never try to catch up more than a few steps: a slow frame must not make the next one slower.
-            if (++done > 4) { _clock = 0; break; }
+            const int most = 4;
+            _toDo = Math.Min((int)(_clock / step), most);
+            _clock = _toDo == most ? 0 : _clock - _toDo * step;
+            // Captures skip drawing most frames. Preparing pictures nobody will see would be most of their cost.
+            _draws = RenderingServer.RenderLoopEnabled;
+            BeforeWork?.Invoke(_land);
+            _helper.Start();
+        }
+        // While a step is under way, the pictures are those of the two before it.
+        double blend = Math.Clamp((_clock - Behind) / step + (_helper.Busy ? 1 : 0), 0, 1), moment = _steps - 1 + blend, now = moment * step;
+        Seen.Blend = (float)blend;
+        foreach (ShaderMaterial material in _materials) material.SetShaderParameter(BlendName, (float)blend);
+        _falls.Move(now);
+        _spray.Move(now);
+        _stream.Move(now);
+        var (a, b, c, d) = Drift.Shares(moment);
+        _surface.SetShaderParameter(SharesName, new Vector4(a, b, c, d));
+        _surface.SetShaderParameter(TurnsName, new Vector4(Drift.Turn(0, moment), Drift.Turn(1, moment) + 0.37f, Drift.Turn(2, moment) + 0.71f, Drift.Turn(3, moment) + 0.13f));
+    }
+
+    /// <summary>After this the land may be touched from the main thread until the next frame, for instance to save it.</summary>
+    public void Settle()
+    {
+        if (_helper.Busy) TakeOver();
+    }
+
+    /// <summary>What the thread of the land does. Between here and <see cref="TakeOver"/> the main thread keeps its hands off all of it.</summary>
+    private void Work()
+    {
+        _work.Clear();
+        for (int n = 0; n < _toDo; n++)
+        {
+            _work.Begin();
             BeforeStep?.Invoke(_land);
             _land.Step();
+            _work.Lap(0);
             _drift.Step();
             _falls.Step();
             _spray.Step();
-            Stream.Step();
+            _stream.Step();
+            // The ring of ripples comes and goes in a third of a second.
+            _landing.W = Mathf.MoveToward(_landing.W, _pouring ? 1f : 0f, 3f * _grid.Settings.StepSeconds);
+            if (_pouring) _drift.Churned(_land.CellX(_landing.X), _land.CellY(_landing.Y), _landing.Z / _grid.Settings.CellSize, 0.62f);
+            _pouring = false;
             if (_grid.Steps % SlowEvery == 0) _surroundings.Follow(0.25f);
-            // Captures skip drawing most frames. Preparing pictures nobody will see would be most of their cost.
-            if (!RenderingServer.RenderLoopEnabled) continue;
+            _work.Lap(1);
+        }
+        // Whoever stands on the land asks what is in here, whether anything is drawn or not.
+        _picture.Write(MemoryMarshal.Cast<byte, float>(Seen.Next.AsSpan()));
+        if (_draws)
+        {
             Encode();
-            _now ^= 1;
-            foreach (Moving moving in _moving) moving.Send(_now);
-            Bind();
-            _falls.Send();
-            _spray.Send();
-            Stream.Send();
-            if (_grid.Steps % SlowEvery != 0) continue;
-            EncodeSlow();
+            _slowNew = _grid.Steps / SlowEvery != _slowSent;
+            if (_slowNew) EncodeSlow();
+        }
+        _work.Lap(2);
+    }
+
+    /// <summary>Takes back what the thread has done, waiting for it if need be, and hands the pictures to the graphics chip.</summary>
+    private void TakeOver()
+    {
+        Laps.Begin();
+        _helper.Finish();
+        Laps.Lap(0);
+        _work.Taken.CopyTo(Aside.Taken, 0);
+        _steps = _grid.Steps;
+        Seen.Turn();
+        if (!_draws) return;
+        _now ^= 1;
+        foreach (Moving moving in _moving) moving.Send(_now);
+        _wet.CopyTo(_wasWet, 0);
+        _wetNext.CopyTo(_wet, 0);
+        Bind();
+        _surface.SetShaderParameter(LandingName, _landing);
+        _falls.Send();
+        _spray.Send();
+        _stream.Send();
+        if (_slowNew)
+        {
+            _slowSent = _grid.Steps / SlowEvery;
             _slow.Update(_slowImage);
             _near.Update(_nearImage);
         }
-        double blend = _clock / step;
-        foreach (ShaderMaterial material in _materials) material.SetShaderParameter("blend", (float)blend);
-        _falls.Move(blend);
-        _spray.Move(blend);
-        Stream.Move(blend);
-        var (a, b, c, d) = _drift.Shares(blend);
-        _surface.SetShaderParameter("shares", new Vector4(a, b, c, d));
-        _surface.SetShaderParameter("turns", new Vector4(_drift.Turn(0, blend), _drift.Turn(1, blend) + 0.37f, _drift.Turn(2, blend) + 0.71f, _drift.Turn(3, blend) + 0.13f));
+        Laps.Lap(1);
     }
 
     private void Bind()
     {
-        foreach (ShaderMaterial material in _materials)
+        foreach (Rid material in _handles)
         {
             _state.Bind(material, _now);
             _shadow.Bind(material, _now);
-            material.SetShaderParameter("slow", _slow);
-            material.SetShaderParameter("near_by", _near);
         }
-        _quick.Bind(_surface, _now);
-        _sluggish.Bind(_surface, _now);
-        _churn.Bind(_surface, _now);
-        _surface.SetShaderParameter("heights", _state.Picture(_now));
+        Rid surface = _surface.GetRid();
+        _quick.Bind(surface, _now);
+        _sluggish.Bind(surface, _now);
+        _churn.Bind(surface, _now);
+        RenderingServer.MaterialSetParam(surface, HeightsName, _state.Handle(_now));
         // What is drawn lies between the last two states, so a tile shows fluid if either did.
         for (int t = 0; t < Tiles * Tiles; t++) _fluid[t].Visible = _shown.Fluid && (_wet[t] || _wasWet[t]);
     }
 
+    /// <summary>All that only the graphics chip wants to know.</summary>
     private void Encode()
     {
-        _picture.Write(_state.As<float>());
         _shade.Update();
         _shade.Write(_shadow.As<float>());
         _drift.Write(_quick.As<ulong>(), 0);
         _drift.Write(_sluggish.As<ulong>(), 1);
         _drift.WriteChurn(_churn.As<ulong>());
-        _wet.CopyTo(_wasWet, 0);
-        _picture.FindWetTiles(_wet, Tiles);
+        _picture.FindWetTiles(_wetNext, Tiles);
+        foreach (Moving moving in _moving) moving.Put(moving == _state ? Seen.Next : null);
     }
 
     private void EncodeSlow()

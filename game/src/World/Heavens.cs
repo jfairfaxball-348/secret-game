@@ -79,6 +79,8 @@ public sealed partial class Heavens : Node3D
     public override void _Process(double delta)
     {
         _clock += delta;
-        RenderingServer.GlobalShaderParameterSet("moment", (float)_clock);
+        RenderingServer.GlobalShaderParameterSet(Moment, (float)_clock);
     }
+
+    private static readonly StringName Moment = "moment";
 }

@@ -52,12 +52,13 @@ public sealed partial class TestScene : Node3D
         AddChild(Heavens = new Heavens(Palette.Half));
         AddChild(View = new LandView(Land, Heavens)
         {
+            Exact = _options.Has("out") && _options.Number("play", 0f) <= 0f,
             BeforeStep = land =>
             {
                 if (script.PouringNow(land) is (var x, var y, var flow))
                 {
                     int i = land.Grid.At(Mathf.RoundToInt(land.CellX(x)), Mathf.RoundToInt(land.CellY(y)));
-                    View.Stream.Pour(new Vector3(x, _pourFrom ??= land.Grid.Ground[i] + 11f, y), new Vector3(0, -2.5f, 0), flow);
+                    View.Pour(new Vector3(x, _pourFrom ??= land.Grid.Ground[i] + 11f, y), new Vector3(0, -2.5f, 0), flow, new Vector2(x, y));
                 }
                 else _pourFrom = null;
                 script.Act(land);
@@ -91,8 +92,7 @@ public sealed partial class TestScene : Node3D
         if (_near.Length > 0)
         {
             float[] n = _near[Mathf.Clamp((int)((_time - _options.Number("near-from", 0f)) / 0.5), 0, _near.Length - 1)];
-            FlowGrid grid = Land.Grid;
-            var feet = new Vector3(n[0], LandPicture.Smooth(grid, grid.Ground, Land.CellX(n[0]), Land.CellY(n[1])), n[1]);
+            var feet = new Vector3(n[0], View.Seen.GroundAt(n[0], n[1]), n[1]);
             float turn = Mathf.DegToRad(n[2]), rise = Mathf.DegToRad(n[4]);
             var away = new Vector3(Mathf.Sin(turn) * Mathf.Cos(rise), Mathf.Sin(rise), Mathf.Cos(turn) * Mathf.Cos(rise));
             _camera.LookAtFromPosition(feet + Vector3.Up * 1.5f + away * n[3], feet + Vector3.Up * 1.5f);

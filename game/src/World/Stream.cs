@@ -36,6 +36,8 @@ public sealed partial class Stream : MeshInstance3D
         // Corners carry nothing but where they are around the rope and along it.
         Mesh = new PlaneMesh { Size = Vector2.One, SubdivideWidth = Around - 1, SubdivideDepth = Along - 1, CustomAabb = new Aabb(-0.7f * land.Wide, -40, -0.7f * land.Deep, 1.4f * land.Wide, 160, 1.4f * land.Deep) };
         Visible = false;
+        // It is as bright as what it falls into. A shadow there would be a dark bar out of nowhere.
+        CastShadow = ShadowCastingSetting.Off;
     }
 
     /// <summary>Pours during the coming step: from where, how fast it leaves in m/s, and how much in m³ a second.</summary>
@@ -76,13 +78,15 @@ public sealed partial class Stream : MeshInstance3D
         if (!Visible) return;
         _image.SetData(Rows, 2, false, Image.Format.Rgbaf, _bytes);
         _picture.Update(_image);
-        _material.SetShaderParameter("latest", (int)(_grid.Steps % Rows));
+        _material.SetShaderParameter(Latest, (int)(_grid.Steps % Rows));
     }
 
-    public void Move(double blend)
+    /// <param name="now">Seconds of the land's clock.</param>
+    public void Move(double now)
     {
         const double turn = 8.0;
-        double now = (_grid.Steps - 1 + blend) * _grid.Settings.StepSeconds;
-        _material.SetShaderParameter("turned", (float)(now / turn - Math.Floor(now / turn)));
+        _material.SetShaderParameter(Turned, (float)(now / turn - Math.Floor(now / turn)));
     }
+
+    private static readonly StringName Turned = "turned", Latest = "latest";
 }

@@ -67,22 +67,20 @@ public sealed class Drift
     private const float Wet = 0.012f;
 
     /// <summary>
-    /// How much each of the four layers shows, somewhere between the last two steps. Squares of a pair add up to 1, so that a
-    /// pattern mixed from both has the same contrast all the time.
+    /// How much each of the four layers shows. Squares of a pair add up to 1, so that a pattern mixed from both has the same
+    /// contrast all the time.
     /// </summary>
-    public (float QuickA, float QuickB, float SlowA, float SlowB) Shares(double blend)
-    {
-        double now = _grid.Steps - 1 + blend;
-        return (Share(now, QuickPeriod, 0), Share(now, QuickPeriod, 1), Share(now, SlowPeriod, 0), Share(now, SlowPeriod, 1));
-    }
+    /// <param name="moment">In steps of the land, such as 99.5 for a picture half way between the steps 99 and 100.</param>
+    public static (float QuickA, float QuickB, float SlowA, float SlowB) Shares(double moment) =>
+        (Share(moment, QuickPeriod, 0), Share(moment, QuickPeriod, 1), Share(moment, SlowPeriod, 0), Share(moment, SlowPeriod, 1));
 
     private static float Share(double now, int period, int which) => (float)Math.Abs(Math.Sin(Math.PI * (now / period + 0.5 * which)));
 
     /// <summary>How often a layer has begun anew, so that a renderer can give it another part of the pattern each time.</summary>
-    public int Turn(int layer, double blend)
+    public static int Turn(int layer, double moment)
     {
         int period = layer < 2 ? QuickPeriod : SlowPeriod;
-        return (int)Math.Floor((_grid.Steps - 1 + blend) / period + 0.5 * (layer & 1));
+        return (int)Math.Floor(moment / period + 0.5 * (layer & 1));
     }
 
     /// <summary>Call after every step of the land.</summary>
@@ -257,6 +255,21 @@ public sealed class Drift
                 Vector.Min(Vector.Max(Load(ref churn, i) * keep + (squash + landing) * enough, zero), one).CopyTo(Churn, i);
             }
         }
+    }
+
+    /// <summary>Churns the fluid around a place on the grid, as a pour does where it lands: most in a ring just outside it. Radius in cells.</summary>
+    public void Churned(float x, float y, float radius, float much)
+    {
+        FlowGrid g = _grid;
+        float reach = radius * 2.2f + 1f;
+        for (int cy = Math.Max((int)(y - reach), 0); cy <= Math.Min((int)(y + reach) + 1, g.Height - 1); cy++)
+            for (int cx = Math.Max((int)(x - reach), 0); cx <= Math.Min((int)(x + reach) + 1, g.Width - 1); cx++)
+            {
+                float away = MathF.Sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y)), off = (away - radius * 1.1f) / (reach - radius * 1.1f);
+                int i = g.At(cx, cy);
+                float enough = MathF.Min(g.Depth[i] * 10f, 1f);
+                Churn[i] = MathF.Max(Churn[i], much * enough * MathF.Max(1f - off * off, 0f));
+            }
     }
 
     private void Dry()

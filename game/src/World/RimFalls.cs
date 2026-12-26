@@ -39,10 +39,10 @@ public sealed partial class RimFalls : Node3D
         var empty = new Godot.Collections.Array<Image>();
         for (int k = 0; k < Overflow.Rows; k++) empty.Add(_rowImage);
         _trail.CreateFromImages(empty);
-        Set("trail", _trail);
-        Set("step_seconds", _grid.Settings.StepSeconds);
-        Set("gravity", _grid.Settings.Gravity);
-        Set("falling_seconds", Seconds);
+        Tell("trail", _trail);
+        Tell("step_seconds", _grid.Settings.StepSeconds);
+        Tell("gravity", _grid.Settings.Gravity);
+        Tell("falling_seconds", Seconds);
         _sheets = new MeshInstance3D[_overflow.Pieces];
         _drops = new MultiMeshInstance3D[_overflow.Pieces];
         for (int p = 0; p < _sheets.Length; p++)
@@ -52,7 +52,7 @@ public sealed partial class RimFalls : Node3D
         }
     }
 
-    private void Set(string name, Variant value)
+    private void Tell(StringName name, Variant value)
     {
         foreach (ShaderMaterial material in _materials) material.SetShaderParameter(name, value);
     }
@@ -74,17 +74,19 @@ public sealed partial class RimFalls : Node3D
             _trail.UpdateLayer(_rowImage, (int)(step % Overflow.Rows));
         }
         _sent = _grid.Steps;
-        Set("latest", (int)(_grid.Steps % Overflow.Rows));
+        Tell(Latest, (int)(_grid.Steps % Overflow.Rows));
     }
 
-    /// <summary>Where the pattern of the sheets has got to between the last two steps. It repeats after a whole number of turns.</summary>
-    public void Move(double blend)
+    /// <summary>Where the pattern of the sheets has got to by now, in seconds of the land's clock. It repeats after a whole number of turns.</summary>
+    public void Move(double now)
     {
         const double turn = 8.0;
-        double now = (_grid.Steps - 1 + blend) * _grid.Settings.StepSeconds;
-        Set("turned", (float)(now / turn - Math.Floor(now / turn)));
-        Set("now", (float)(now % (Seconds * 64.0)));
+        Tell(Turned, (float)(now / turn - Math.Floor(now / turn)));
+        Tell(Now, (float)(now % (Seconds * 64.0)));
     }
+
+    // Names made once: every text handed to the engine is a new object for it.
+    private static readonly StringName Turned = "turned", Now = "now", Latest = "latest";
 
     /// <summary>Where a place on the rim lies, 0 to 1 across the land, and the way along the rim there, clockwise. Place in cells.</summary>
     private (Vector2 At, Vector2 Along) RimAt(float k)

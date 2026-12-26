@@ -17,6 +17,7 @@ uniform sampler2D churn_before : filter_linear, repeat_disable;
 uniform sampler2D churn_now : filter_linear, repeat_disable;
 uniform vec4 shares;   // how much each layer shows
 uniform vec4 turns;    // which part of the pattern each layer shows
+uniform vec4 landing;  // where a pour lands: x and z, how wide it is there, how much of a stir it makes
 const float FARTHEST = 64.0;
 const float QUICKEST = 16.0;
 
@@ -108,8 +109,17 @@ void fragment() {
 	vec3 normal = normalize(level);
 	normal = normalize(normal + vec3(outward.x, 0.0, outward.y) * edge * edge * 1.3);
 	vec3 slopes = vec3(pattern.g, 0.0, pattern.b);
-	vec3 flake = normalize(normal + slopes * mix(1.7, 1.3, fast));
+	vec3 flake = normalize(normal + slopes * mix(1.7, 0.8, fast));
 	normal = normalize(normal + slopes * mix(0.06, 0.26, fast) * (1.0 - edge));
+	// Rings run outwards from where a pour lands.
+	vec2 from_pour = world.xz - landing.xy;
+	float away = length(from_pour);
+	if (landing.w > 0.0 && away < 8.0) {
+		float ring = max(away - landing.z, 0.0);
+		float wave = landing.w * exp(-ring * 0.55) * cos(ring * 4.6 - moment * 9.0) * smoothstep(8.0, 5.0, away) * 0.16;
+		normal = normalize(normal + vec3(from_pour.x, 0.0, from_pour.y) / max(away, 0.1) * wave);
+		flake = normalize(flake + vec3(from_pour.x, 0.0, from_pour.y) / max(away, 0.1) * wave * 2.0);
+	}
 
 	vec3 flakes = mix(FLAKES_DARK, FLAKES_BRIGHT, folds);
 	flakes = mix(flakes, vec3(0.42, 0.42, 0.37), murk * 0.5);

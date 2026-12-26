@@ -42,5 +42,8 @@ public sealed partial class SprayView : MultiMeshInstance3D
         RenderingServer.MultimeshSetBuffer(Multimesh.GetRid(), _spray.Droplets);
     }
 
-    public void Move(double blend) => _material.SetShaderParameter("now", (float)((_grid.Steps - 1 + blend) * _grid.Settings.StepSeconds));
+    /// <param name="now">Seconds of the land's clock.</param>
+    public void Move(double now) => _material.SetShaderParameter(Now, (float)now);
+
+    private static readonly StringName Now = "now";
 }

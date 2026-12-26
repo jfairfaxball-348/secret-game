@@ -50,6 +50,9 @@ public sealed partial class CaptureDirector : Node
     private readonly List<byte> _slit = [];
     private int _slitWide;
 
+    /// <summary>Where the scene's own time goes. When set, a timed run reports it.</summary>
+    public SecretGame.Core.Util.Laps[] Laps { get; init; } = [];
+
     /// <summary>Extra facts a scene wants in its report.</summary>
     public Godot.Collections.Dictionary Notes { get; } = [];
 
@@ -72,7 +75,7 @@ public sealed partial class CaptureDirector : Node
         Directory.CreateDirectory(_folder);
         // The scene waits until the window has its final size, so that frame 1 is always its first step.
         GetTree().Paused = true;
-        _log = new FrameLog(GetViewport());
+        _log = new FrameLog(GetViewport(), Laps);
         Fit();
         RenderingServer.FramePostDraw += AfterDraw;
     }

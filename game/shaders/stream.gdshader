@@ -51,7 +51,7 @@ void fragment() {
 	// Goes over into the surface where it lands instead of being cut off by it.
 	vec4 below, along_x, along_z;
 	smooth_state(mesh_to_grid(clamp(world.xz / extent + 0.5, 0.0, 1.0)), below, along_x, along_z);
-	ALPHA = smoothstep(0.0, 0.7, world.y - below.r - max(below.g, 0.0));
+	ALPHA = smoothstep(0.0, 0.3, world.y - below.r - max(below.g, 0.0));
 	if (ALPHA < 0.01) discard;
 	float born = turned - at.y / 8.0;
 	vec2 place = vec2(at.x * 0.25, born * 3.0);

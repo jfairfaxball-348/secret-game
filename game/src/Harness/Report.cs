@@ -25,5 +25,8 @@ public static class Report
     }
 
     /// <summary>Milliseconds since Windows created this process, which is what a person waiting would feel.</summary>
-    public static double SinceLaunch() => (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
+    public static double SinceLaunch() => (DateTime.Now - Launched).TotalMilliseconds;
+
+    // Asking Windows takes long and leaves rubbish, so it is asked once.
+    private static readonly DateTime Launched = Process.GetCurrentProcess().StartTime;
 }

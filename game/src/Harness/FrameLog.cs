@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using Godot;
+using SecretGame.Core.Util;
 
 namespace SecretGame.Game.Harness;
 
@@ -9,12 +11,17 @@ namespace SecretGame.Game.Harness;
 public sealed class FrameLog
 {
     private readonly List<double> _frame = [], _cpu = [], _gpu = [];
+    /// <summary>One number for each part of each frame, frame after frame.</summary>
+    private readonly List<double> _parts = [];
+    private readonly Laps[] _laps;
     private readonly Rid _viewport;
     private long _last, _bytes;
     private int _collections;
 
-    public FrameLog(Viewport viewport)
+    /// <param name="laps">Those who know where the time goes, to be written down with every frame. Only the first is part of the frame itself.</param>
+    public FrameLog(Viewport viewport, params Laps[] laps)
     {
+        _laps = laps;
         _viewport = viewport.GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(_viewport, true);
     }
@@ -26,6 +33,7 @@ public sealed class FrameLog
         _frame.Clear();
         _cpu.Clear();
         _gpu.Clear();
+        _parts.Clear();
         _last = 0;
     }
 
@@ -41,6 +49,7 @@ public sealed class FrameLog
             _frame.Add(Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds);
             _cpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(_viewport) + RenderingServer.GetFrameSetupTimeCpu());
             _gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(_viewport));
+            foreach (Laps laps in _laps) foreach (double taken in laps.Taken) _parts.Add(taken);
         }
         else
         {
@@ -60,7 +69,32 @@ public sealed class FrameLog
         ["over_50_ms"] = _frame.FindAll(t => t > 50).Count,
         ["managed_kb_per_frame"] = Math.Round(KilobytesPerFrame, 2),
         ["collections"] = GC.CollectionCount(0) - _collections,
+        ["parts"] = Parts(),
+        ["slowest"] = Slowest(),
     };
+
+    /// <summary>For each part, over the frames that had any of it: a line of text.</summary>
+    private Godot.Collections.Array<string> Parts()
+    {
+        var lines = new Godot.Collections.Array<string>();
+        string[] names = _laps.SelectMany(l => l.Names).ToArray();
+        for (int k = 0; k < names.Length; k++)
+        {
+            List<double> some = Enumerable.Range(0, _frame.Count).Select(i => _parts[i * names.Length + k]).Where(t => t > 0).ToList();
+            lines.Add(FormattableString.Invariant($"{names[k]}: median {Percentile(some, 0.5):F2} ms, 99% under {Percentile(some, 0.99):F2} ms, in {some.Count} frames"));
+        }
+        return lines;
+    }
+
+    /// <summary>The five slowest frames and what they were busy with.</summary>
+    private Godot.Collections.Array<string> Slowest()
+    {
+        var lines = new Godot.Collections.Array<string>();
+        int parts = _laps.Sum(l => l.Names.Length);
+        foreach (int i in Enumerable.Range(0, _frame.Count).OrderByDescending(i => _frame[i]).Take(5))
+            lines.Add(FormattableString.Invariant($"frame {i}: {_frame[i]:F1} ms, preparing to draw {_cpu[i]:F1}, graphics {_gpu[i]:F1}, parts as above {string.Join(" + ", _parts.Skip(i * parts).Take(parts).Select(t => t.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)))}"));
+        return lines;
+    }
 
     public double MedianGpu => Percentile(_gpu, 0.5);
     public double MedianFrame => Percentile(_frame, 0.5);

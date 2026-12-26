@@ -48,7 +48,7 @@ public class DriftTests
             drift.Step();
             for (double blend = 0; blend < 1; blend += 0.25)
             {
-                var (qa, qb, sa, sb) = drift.Shares(blend);
+                var (qa, qb, sa, sb) = Drift.Shares(land.Grid.Steps - 1 + blend);
                 Assert.Equal(1f, qa * qa + qb * qb, 4);
                 Assert.Equal(1f, sa * sa + sb * sb, 4);
                 // The picture between two steps is a mixture of both, so it must not show a layer that jumps between them.

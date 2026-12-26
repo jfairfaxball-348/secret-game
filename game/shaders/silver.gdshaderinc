@@ -18,8 +18,8 @@ vec3 soft_sky(vec3 d) {
 	float up = d.y;
 	vec3 level = sky_mist + sky_veil * 0.35;
 	vec3 colour = up > 0.0 ? mix(level, sky_high, smoothstep(0.0, 0.95, up)) : mix(level, sky_deep, smoothstep(0.0, 0.6, -up));
-	float around = atan(d.z, d.x) / TAU;
-	float drape = smoothstep(0.42, 0.66, textureLod(matter, vec2(around * 3.0, up * 0.11 + 0.13), 4.0).g);
+	// Light and dark by direction, without a point overhead where all directions meet: that would show as a star in every fold.
+	float drape = smoothstep(0.36, 0.70, textureLod(matter, d.xz * (0.62 / (1.0 + abs(up))) + 0.13, 4.0).g);
 	return colour * (0.5 + 1.3 * drape);
 }
 
@@ -31,7 +31,10 @@ vec3 silver_emission(vec3 flakes, float folds, vec3 normal, vec3 flake, vec3 vie
 	vec3 satin = soft_sky(reflect(-view, flake)) * 1.6;
 	satin = mix(vec3(dot(satin, vec3(0.25, 0.60, 0.15))), satin, 0.45);
 	vec3 round_about = mix(sky_mist * 0.6, sky_mist + sky_veil * 0.4, normal.y * 0.5 + 0.5);
-	vec3 own = glow_tint * folds * folds * mix(0.10, 0.42, thick);
+	// It shines the same everywhere, but the eye is wider open where the sun does not reach.
+	vec3 own = glow_tint * folds * folds * mix(0.10, 0.42, thick) * mix(1.45, 1.0, sun_here);
+	// The sun in a still pool dazzles, but it must not burn a white hole into the picture.
+	mirror /= 1.0 + 0.55 * max(dot(mirror, vec3(0.34)) - 0.7, 0.0);
 	return flakes * (satin * (1.0 - froth) + round_about * mix(0.35, 1.0, froth)) * (1.0 - 0.6 * shine) + own + mirror * shine;
 }
 
@@ -46,6 +49,6 @@ void light() {
 	// The surface: a hard glint.
 	float rough = mix(0.34, 0.12, smooth_part), a2 = rough * rough * rough * rough;
 	float n_h = clamp(dot(NORMAL, between), 0.0, 1.0), d = n_h * n_h * (a2 - 1.0) + 1.0;
-	float glint = min(a2 / (4.0 * d * d), 10.0) * step(0.0, dot(NORMAL, LIGHT));
-	SPECULAR_LIGHT += lit * (body.rgb * (even * mix(0.70, 0.17, smooth_part) + sheen * 0.55 * smooth_part) + glint * 0.30);
+	float glint = min(a2 / (4.0 * d * d), 3.5) * step(0.0, dot(NORMAL, LIGHT));
+	SPECULAR_LIGHT += lit * (body.rgb * (even * mix(0.70, 0.17, smooth_part) + sheen * 0.45 * smooth_part) + glint * 0.16);
 }
