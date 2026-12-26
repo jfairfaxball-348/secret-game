@@ -250,10 +250,12 @@ public sealed partial class FlowGrid
 
     /// <summary>How far a dent throws what was in it, as a multiple of its own radius.</summary>
     public const float DentThrows = 1.8f;
+    /// <summary>How much solid matter can be stirred up in fluid by force, as a share of its depth. More than it can hold for long.</summary>
+    private const float Stirs = 0.6f;
 
     /// <summary>
-    /// Beats a bowl into the ground and heaps what was in it up all round, as loose matter. What lies loose gives way at once, and rock the less the
-    /// harder it is. Nothing is lost, and the outermost cells are left alone, or a hole would open in the side of the land. Returns how many units were moved.
+    /// Beats a bowl into the ground and heaps what was in it up all round, as loose matter, or as silt where there is fluid. What lies loose gives way at once, and rock the
+    /// less the harder it is. Nothing is lost, and the outermost cells are left alone, or a hole would open in the side of the land. Returns how many units were moved.
     /// </summary>
     /// <param name="metres">How deep the middle gets in ground of hardness 1.</param>
     /// <param name="breaks">Whether it breaks rock, or only moves what lies loose.</param>
@@ -289,9 +291,13 @@ public sealed partial class FlowGrid
                 if (share > 0)
                 {
                     soFar += share;
-                    long upToHere = soFar >= total ? dug : (long)(dug * (soFar / total));
-                    Loose[i] += (upToHere - given) * Unit;
-                    Ground[i] += (upToHere - given) * Unit;
+                    long upToHere = soFar >= total ? dug : (long)(dug * (soFar / total)), part = upToHere - given;
+                    // What falls into fluid is stirred up in it, as much as that can take, and is carried off or settles later. So whoever breaks an edge at the
+                    // waterline opens it, instead of heaping up a new one.
+                    long stirred = Math.Clamp((long)((Stirs * Depth[i] - Silt[i]) * PerUnit), 0, part);
+                    Silt[i] += stirred * Unit;
+                    Loose[i] += (part - stirred) * Unit;
+                    Ground[i] += (part - stirred) * Unit;
                     given = upToHere;
                 }
                 Hardness[i] = Layers.At(i, Ground[i] - Loose[i]);

@@ -50,8 +50,10 @@ public sealed class Somebody
     /// <summary>One step of <see cref="Body.StepSeconds"/>.</summary>
     public void Step(in Wish wish)
     {
-        Body.Weight += (Exchange.Weight - Body.Weight) * 0.12f;
+        float lost = (Body.Weight - Exchange.Weight) * 0.12f;
+        Body.Weight -= lost;
         Ground.Look(Body.At);
+        Hang(lost);
         int stood = Rides;
         Body.Step(wish, Ground);
         Meet();
@@ -63,21 +65,44 @@ public sealed class Somebody
         Marks();
         Arms(wish);
         Hands(wish);
-        Driven();
+        Tie(wish);
     }
 
     /// <summary>How hard they are to push, in the measure of <see cref="Sinker.Mass"/>.</summary>
     public float Mass => 0.15f + Heavy * Body.Weight;
     private const float Heavy = 3.2f;
 
-    /// <summary>How much of the push that a pour gives comes to be. All of it would send whoever is nearly empty over the moon.</summary>
-    private const float Push = 0.55f;
-
-    /// <summary>What they pour pushes them the other way, the more the less there is left of them: in the air, and wherever they float. On the ground their feet hold them.</summary>
-    private void Driven()
+    /// <summary>
+    /// They hang from above, like everything here. Whoever lets go of weight in the air is hoisted, the more the less there is left of them. Whoever takes some on is dragged
+    /// down by it.
+    /// </summary>
+    private void Hang(float lost)
     {
-        if (Pouring <= 0f || Rides >= 0 || Body.OnGround && !Body.Afloat) return;
-        Body.Shove(Vector3.Zero, _aim.Speed * (-Push * Pouring * Heavy * Vessel.PourRate / Vessel.Most / Mass * Body.StepSeconds));
+        const float hoist = 5f;
+        if (Body.OnGround || Body.Stance == Stance.Slam || lost == 0f) return;
+        Body.Shove(Vector3.Zero, new Vector3(0f, hoist * Heavy * lost / Mass, 0f));
+    }
+
+    /// <summary>
+    /// For as long as something runs out of a sinker into their hands, that is a cord between the two. It draws them together, and the lighter one comes: a sinker that hangs or
+    /// floats to whoever stands on the ground, and whoever is in the air to the sinker.
+    /// </summary>
+    private void Tie(in Wish wish)
+    {
+        const float pull = 5f, near = 1.4f, quick = 7f;
+        if (_aim.Of < 0 || _aim.Of == Rides || Exchange.Came <= 0f || wish.Draw <= 0f) return;
+        foreach (var (k, s) in Ground.Around)
+        {
+            if (k != _aim.Of) continue;
+            Vector3 way = s.At + new Vector3(0f, s.Tall, 0f) - Body.At - new Vector3(0f, 1f, 0f);
+            float far = way.Length(), room = far - s.Radius - near;
+            if (room <= 0f) return;
+            way /= far;
+            float closing = Vector3.Dot(Body.Speed - s.Speed, way), much = pull * wish.Draw * MathF.Min(room, 1f) * Math.Clamp(1f - closing / quick, 0f, 1f) * Body.StepSeconds;
+            Exchange.Push(k, way * -much);
+            if (!Body.OnGround) Body.Shove(Vector3.Zero, way * (much / Mass));
+            return;
+        }
     }
 
     // ---- what is in the way ----------------------------------------------------------------------------
@@ -178,7 +203,7 @@ public sealed class Somebody
             float far = way.Length(), share = 1f - far / reach;
             if (share <= 0f || k == Rides || !s.Rests) continue;
             way /= MathF.Max(far, 0.5f);
-            Exchange.Push(k, new Vector3(way.X * 2.2f, 6.5f, way.Y * 2.2f) * (force * share));
+            Exchange.Push(k, new Vector3(way.X * 4.5f, 6.5f, way.Y * 4.5f) * (force * share));
         }
     }
 
@@ -212,7 +237,7 @@ public sealed class Somebody
     {
         Vector3 left = Bearing.Pose[Joint.FingersL], right = Bearing.Pose[Joint.FingersR];
         // Out of the hand, as soon as that is raised.
-        _aim.Pour(Body, right, _pours > 0.5f && Exchange.Weight > 0f ? wish.Pour : 0f, Rides, !Body.OnGround && (wish.Held & Deeds.Jump) != 0);
+        _aim.Pour(Body, right, _pours > 0.5f && Exchange.Weight > 0f ? wish.Pour : 0f, Rides);
         _aim.Draw(Body, (left + right) * 0.5f, _draws > 0.35f ? wish.Draw : 0f, Rides);
         Pouring = _aim.Strength;
         Drawing = _aim.Found ? wish.Draw : 0f;

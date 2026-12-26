@@ -51,9 +51,10 @@ public class LandVerbTests
             switch (rng.Next(20))
             {
                 case 5:
-                    long ground = g.GroundUnits(), moved = land.Dent(x, y, MathF.Min(radius, 5f), rng.Range(0.05f, 3f));
+                    // Some of it is stirred up, where there is fluid.
+                    long ground = g.GroundUnits() + g.SiltUnits(), moved = land.Dent(x, y, MathF.Min(radius, 5f), rng.Range(0.05f, 3f));
                     Assert.True(moved >= 0);
-                    Assert.Equal((ground, before), (g.GroundUnits(), g.FluidUnits()));
+                    Assert.Equal((ground, before), (g.GroundUnits() + g.SiltUnits(), g.FluidUnits()));
                     break;
                 case 6:
                     land.Stand(x, y, MathF.Min(radius, 5f), rng.Range(0f, 40f));

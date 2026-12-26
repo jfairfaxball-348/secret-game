@@ -167,7 +167,7 @@ public static class ToyLand
 
         Sinkers s = land.Sinkers;
         // The first stands on the drain of the pond. Two more float there.
-        s.Add(Pond.X, Pond.Y, 1.6f, 2.2f, 24f, 0.85f, 0.4f);
+        s.Add(Pond.X, Pond.Y, 1.6f, 2.9f, 28f, 0.85f, 0.4f);
         s.Add(Pond.X - 5f, Pond.Y - 3.5f, 1.6f, 2.2f, 24f, 0.33f, 1.9f);
         s.Add(Pond.X + 3f, Pond.Y + 6.5f, 2.4f, 3.2f, 60f, 0.30f, 5.1f);
         // Up to the mesa, one above the other, and what waits there.

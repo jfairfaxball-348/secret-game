@@ -96,6 +96,21 @@ public sealed class Tinker(Playing play, ulong seed = 1)
         Note("pushed");
     }
 
+    /// <summary>Leaps there, and steers in the air. Returns whether it stands there afterwards, or on this sinker, if one is named.</summary>
+    public bool Leap(Vector2 to, int onto = -1, float seconds = 5f)
+    {
+        Vector2 Way() => (to - At) is var way && way.Length() > 0.35f ? Vector2.Normalize(way) * MathF.Min(way.Length() / 2f, 1f) : default;
+        Play.Step(new Wish(Way(), Deeds.Jump, Deeds.Jump));
+        for (float t = 0f; t < seconds && (t < 0.2f || !Body.OnGround); t += Play.Land.Grid.Settings.StepSeconds)
+        {
+            if (onto >= 0) to = Of(Play.Land, onto);
+            Play.Step(new Wish(Way(), Deeds.Jump));
+        }
+        bool there = onto < 0 ? (to - At).Length() < 2f : Play.Who.Rides == onto;
+        Note($"leapt {(there ? "to" : "and missed")} {(onto < 0 ? $"{to.X:F0}, {to.Y:F0}" : $"number {onto}")}");
+        return there;
+    }
+
     // ---- what it does to the toy land ------------------------------------------------------------------
 
     /// <summary>Something that it changes, and the number that says so.</summary>
@@ -181,5 +196,32 @@ public sealed class Tinker(Playing play, ulong seed = 1)
             t.Look(6);
             t.Look(7);
         }, land => land.Sinkers.All[7].At.Y, 6f, 2),
+        new("throws one down from the needle", "m how high it is", t =>
+        {
+            t.Go(Shore);
+            t.Draw(ToyLand.Pond);
+            t.Go(ToyLand.Needle + new Vector2(-3.1f, 1.4f), 0.5f);
+            t.Look(9);
+            t.Slam(2);
+            t.Look(9);
+        }, land => land.Sinkers.All[9].At.Y, 3f, 2),
+        new("climbs up and drops the big one", "m how high it is", t =>
+        {
+            t.Pour(Plain, 4f);
+            t.Go(new Vector2(9.5f, 25f), 0.8f, 60f);
+            t.Look(3);
+            t.Leap(Of(t.Play.Land, 3), 3);
+            t.Look(4);
+            t.Leap(Of(t.Play.Land, 4), 4);
+            t.Leap(ToyLand.Mesa + new Vector2(4f, 0f));
+            t.Go(ToyLand.Mesa + new Vector2(2f, 3f), 0.8f, 8f);
+            t.Look(5);
+            t.Draw(Of(t.Play.Land, 5));
+            t.Look(5);
+            t.Push(Of(t.Play.Land, 5) + 6f * Vector2.Normalize(Of(t.Play.Land, 5) - t.At), 2.5f);
+            t.Look(5);
+            t.Pour(Of(t.Play.Land, 5), 3f);
+            t.Look(5);
+        }, land => land.Sinkers.All[5].At.Y, 5f, 4),
     ];
 }

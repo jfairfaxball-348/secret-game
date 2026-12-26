@@ -137,6 +137,52 @@ public class SomebodyTests
     }
 
     [Fact]
+    public void Whoever_lets_go_of_weight_in_the_air_goes_higher_and_whoever_takes_some_on_comes_down()
+    {
+        (float High, float Seconds) Jumps(float weight, float pour, float draw)
+        {
+            Land land = Level();
+            foreach (int c in Grounds.CellsOf(land.Grid)) land.Grid.Depth[c] = 0.5f;
+            var play = new Playing(land, 0f, 0f, 0.51f, weight);
+            play.For(0.6f);
+            float from = play.Who.Body.At.Y, high = 0f, seconds = 0f;
+            play.Step(new Wish(default, Deeds.Jump, Deeds.Jump));
+            for (int i = 0; i < 300 && (i < 6 || !play.Who.Body.OnGround); i++, seconds += 1f / 30f)
+            {
+                play.Step(new Wish(default, Deeds.Jump, Pour: pour, Draw: draw));
+                high = MathF.Max(high, play.Who.Body.At.Y - from);
+            }
+            return (high, seconds);
+        }
+        var (high, seconds) = Jumps(0.25f, 0f, 0f);
+        var pours = Jumps(0.25f, 1f, 0f);
+        var draws = Jumps(0.25f, 0f, 1f);
+        Assert.True(pours.High > 1.3f * high && pours.Seconds > 1.5f * seconds, $"{pours} pouring, {(high, seconds)} without");
+        Assert.True(draws.Seconds < 0.8f * seconds, $"{draws} drawing, {(high, seconds)} without");
+        // Not for ever: both at once is as good as nothing.
+        var both = Jumps(0.25f, 1f, 1f);
+        Assert.True(both.High < 1.25f * high && both.Seconds < 1.5f * seconds, $"{both} with both, {(high, seconds)} without");
+    }
+
+    [Fact]
+    public void What_runs_out_of_a_sinker_into_somebody_draws_the_two_together()
+    {
+        (float Mine, float Its) Draws(bool jumps, float weight, float full)
+        {
+            Land land = Level();
+            Sinker s = land.Sinkers.Add(0f, 6f, 1.6f, 2.2f, 24f, full);
+            var play = new Playing(land, 0f, 0f, 0.01f, weight);
+            if (jumps) play.Step(new Wish(default, Deeds.Jump, Deeds.Jump));
+            play.For(1f, new Wish(default, jumps ? Deeds.Jump : Deeds.None, Draw: 0.5f));
+            return (play.Who.Body.At.Z, 6f - s.At.Z);
+        }
+        var stands = Draws(false, 0.2f, 0.2f);
+        Assert.True(stands.Mine < 0.1f && stands.Its > 0.6f, $"on the ground: {stands}");
+        var leaps = Draws(true, 0f, 0.9f);
+        Assert.True(leaps.Mine > 1f && leaps.Its < 0.1f, $"in the air, to one that stands: {leaps}");
+    }
+
+    [Fact]
     public void A_pour_digs_where_it_comes_down_but_hardly_into_rock()
     {
         float Digs(float loose)

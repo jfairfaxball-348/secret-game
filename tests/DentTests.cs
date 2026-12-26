@@ -47,6 +47,22 @@ public class DentTests
     }
 
     [Fact]
+    public void What_is_thrown_into_fluid_is_stirred_up_and_settles_again()
+    {
+        Land land = Grounds.Of(64, (x, y) => 20f, new FlowSettings { Rim = Rim.Wall });
+        FlowGrid g = land.Grid;
+        foreach (int c in Grounds.CellsOf(g)) g.Depth[c] = 1.5f;
+        long before = g.GroundUnits();
+        long moved = land.Dent(0f, 0f, 2f, 1f);
+        Assert.Equal(before, g.GroundUnits() + g.SiltUnits());
+        Assert.True(g.SiltUnits() > 0.8 * moved, $"{g.SiltUnits()} of {moved}");
+        Assert.True(land.GroundAt(2.4f, 0f) < 20.02f);
+        for (int i = 0; i < 900; i++) land.Step();
+        Assert.Equal(before, g.GroundUnits() + g.SiltUnits());
+        Assert.True(g.SiltUnits() < 0.1 * moved, $"{g.SiltUnits()} of {moved} after half a minute");
+    }
+
+    [Fact]
     public void Fluid_goes_round_whatever_stands_in_it_and_comes_back()
     {
         Land land = Grounds.Of(64, (x, y) => 10f, new FlowSettings { Rim = Rim.Wall });
