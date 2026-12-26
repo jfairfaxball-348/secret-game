@@ -23,6 +23,10 @@ public sealed class SeenLand
         _pictures = [new byte[_width * _height * 16], new byte[_width * _height * 16], new byte[_width * _height * 16]];
     }
 
+    /// <summary>Cells along each side.</summary>
+    public int Width => _width;
+    public int Height => _height;
+
     /// <summary>0 shows the earlier picture, 1 the later one.</summary>
     public float Blend { get; set; }
 

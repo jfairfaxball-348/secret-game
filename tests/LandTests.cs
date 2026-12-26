@@ -343,6 +343,39 @@ public class LandPictureTests
         }
     }
 
+    /// <summary>
+    /// Cells are as large as a stride, so a front that hopped from one to the next would be the first thing anyone saw. Followed along the
+    /// middle of a stream, its edge moves on in every step, and never by much more than its own pace.
+    /// </summary>
+    [Theory]
+    [InlineData(0.02f, 0f)]
+    [InlineData(0.15f, 0.785f)]
+    [InlineData(0.4f, 0.4f)]
+    [InlineData(0.8f, 0f)]
+    public void A_front_glides(float slope, float towards)
+    {
+        float c = MathF.Cos(towards), s = MathF.Sin(towards);
+        Land land = Grounds.Of(128, (x, y) => 40f - slope * (x * c + y * s));
+        FlowGrid g = land.Grid;
+        var at = new List<float>();
+        while (at.Count == 0 || at[^1] < 8f)
+        {
+            land.Pour(-12f * c, -12f * s, 2f, land.PerStep(6));
+            g.Step(wear: false);
+            Assert.True(g.Steps < 2000, "it never got there");
+            float[] depth = Drawn(g, 1);
+            float edge = 16f;
+            while (edge > -12f && LandPicture.Smooth(g, depth, land.CellX(edge * c), land.CellY(edge * s)) <= 0f) edge -= 0.005f;
+            if (edge > -5f) at.Add(edge);
+        }
+        const int around = 15;
+        for (int i = around; i + around + 1 < at.Count; i++)
+        {
+            float pace = (at[i + around] - at[i - around]) / (2 * around), step = at[i + 1] - at[i];
+            Assert.True(step > 0.3f * pace - 0.006f && step < 1.8f * pace + 0.006f, $"{at[i]:F2} m down, it moved {step:F3} m in a step, and {pace:F3} m in a usual one");
+        }
+    }
+
     [Fact]
     public void Dry_ground_shows_no_fluid_and_a_busy_land_only_numbers()
     {

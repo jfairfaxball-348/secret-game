@@ -137,6 +137,8 @@ public sealed partial class PriceList : Node
         Add("our contact shading as it is", () => e.SsaoEnabled = true, () => e.SsaoEnabled = false);
         Add("our glow as it is", () => e.GlowEnabled = true, () => e.GlowEnabled = false);
         Add("our everything", () => { sun.ShadowEnabled = true; e.SsaoEnabled = true; e.GlowEnabled = true; }, () => { sun.ShadowEnabled = false; e.SsaoEnabled = false; e.GlowEnabled = false; });
+        foreach (Quality level in Quality.All)
+            Add($"our picture at quality {level.Name}, with everything in it", () => level.Apply(view, land, _scene.Heavens), () => Quality.All[0].Apply(view, land, _scene.Heavens));
         Add("our mirror with 6 steps", () => land.Set("mirror_steps", 6), () => land.Set("mirror_steps", 10));
 
         Add("sun shadow, 2 splits, 2048, soft low", () => Shadows(DirectionalLight3D.ShadowMode.Parallel2Splits, 2048, RenderingServer.ShadowQuality.SoftLow), () => sun.ShadowEnabled = false);

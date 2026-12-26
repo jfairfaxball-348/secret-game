@@ -30,7 +30,7 @@ public sealed partial class TestScene : Node3D
     /// --set="Name=value;..." for any <see cref="FlowSettings"/>, --load=file to start from a saved land instead, --turn=speed of the circling camera,
     /// --view=eye x,y,z,target x,y,z for a fixed one, --fov=how wide it sees in degrees, --near=x,z,turn,distance,rise/... for the distance the game is played
     /// at: it looks at that place on the ground, where a figure of a person's height stands. Several places take turns of half a second,
-    /// the first of them until half a second after --near-from=seconds.
+    /// the first of them until half a second after --near-from=seconds. --quality=high|middle|low (see <see cref="Quality"/>).
     /// </summary>
     public TestScene(RunOptions options)
     {
@@ -74,6 +74,7 @@ public sealed partial class TestScene : Node3D
         AddChild(_camera);
         PlaceCamera();
         _camera.MakeCurrent();
+        Quality.Named(_options.Text("quality", "high")).Apply(GetViewport(), View, Heavens);
     }
 
     public override void _Process(double delta)

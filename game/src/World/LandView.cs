@@ -243,6 +243,7 @@ public sealed partial class LandView : Node3D
         }
     }
     private (bool Ground, bool Fluid, bool Sides) _shown = (true, true, true);
+    private int _squares;
 
     /// <summary>For trying things out: sets a value in all shaders of the land.</summary>
     public void Set(string name, Variant value)
@@ -256,6 +257,8 @@ public sealed partial class LandView : Node3D
     /// </summary>
     public void SetMeshSquares(int squares)
     {
+        if (squares == _squares) return;
+        _squares = squares;
         for (int t = 0; t < Tiles * Tiles; t++)
         {
             int left = t % Tiles * squares / Tiles, right = (t % Tiles + 1) * squares / Tiles, top = t / Tiles * squares / Tiles, bottom = (t / Tiles + 1) * squares / Tiles;

@@ -14,7 +14,7 @@ public sealed partial class Stream : MeshInstance3D
 {
     /// <summary>How many steps are remembered.</summary>
     private const int Rows = 64;
-    private const int Along = 72, Around = 20;
+    private const int Along = 180, Around = 24;
 
     private readonly FlowGrid _grid;
     private readonly ShaderMaterial _material;

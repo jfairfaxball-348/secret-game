@@ -126,7 +126,8 @@ void fragment() {
 	flakes = mix(flakes, vec3(0.97), froth);
 	sun_here = sun_over(shadow, world.y);
 	vec3 onwards = reflect(-view, normal), mirror = vec3(0.0);
-	float wild = max(fast, froth);
+	// Rings would break a sharp picture up into a string of little eyes.
+	float wild = max(max(fast, froth), landing.w * smoothstep(8.0, 4.5, away));
 	if (wild > 0.0) mirror = wild * mirrored_roughly(world, onwards, around, sun_here);
 	if (wild < 1.0) mirror += (1.0 - wild) * mirrored(world + vec3(0.0, 0.02, 0.0), onwards);
 

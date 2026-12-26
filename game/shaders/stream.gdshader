@@ -17,7 +17,13 @@ const int ROWS = 64;
 varying vec3 world;
 varying vec3 outwards;
 varying vec3 onward;
-varying vec3 at; // around, seconds of falling, radius
+varying vec4 at; // around, seconds of falling, radius, how near it is to what it lands in (0 to 1)
+
+// Two looks at the pattern that go over into each other, so that it runs around the rope without a seam.
+float strand(float turn, float born, float blur) {
+	float share = smoothstep(0.3, 0.7, turn);
+	return mix(textureLod(matter, vec2(turn * 0.25, born * 3.0), blur).b, textureLod(matter, vec2((turn - 1.0) * 0.25, born * 3.0), blur).b, share);
+}
 
 void vertex() {
 	float age = UV.y * UV.y * (float(ROWS) - 3.0) * step_seconds;
@@ -32,18 +38,20 @@ void vertex() {
 	vec3 side = normalize(cross(down, abs(down.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
 	vec3 front = cross(down, side);
 	// It is not round but fluted, and turns as it falls.
-	float turn = UV.x * TAU, born = turned - age / 8.0;
-	float flutes = textureLod(matter, vec2(UV.x * 0.25, born * 3.0), 3.0).b * 0.5 + textureLod(matter, vec2(UV.x * 0.25 + 0.5, born * 3.0), 3.0).b * 0.5;
+	// The last corner around it is the first again, to the last bit, or the sky would shine through between them.
+	float share = UV.x > 0.999 ? 0.0 : UV.x, turn = share * TAU, born = turned - age / 8.0;
+	float flutes = strand(share, born, 3.0);
 	outwards = side * cos(turn) + front * sin(turn);
 	radius *= (0.72 + 0.56 * flutes) * sqrt(smoothstep(0.0, 0.35, age));
-	// Where it lands it spreads into what is there.
+	// Where it lands it spreads into what is there, on each side as low as that lies there.
+	vec3 edge = centre + outwards * radius;
 	vec4 here, along_x, along_z;
-	smooth_state(mesh_to_grid(clamp(centre.xz / extent + 0.5, 0.0, 1.0)), here, along_x, along_z);
-	float above = centre.y - here.r - max(here.g, 0.0);
-	radius *= 1.0 + 1.3 * exp(-max(above, 0.0) * 2.2);
+	smooth_state(mesh_to_grid(clamp(edge.xz / extent + 0.5, 0.0, 1.0)), here, along_x, along_z);
+	float foot = exp(-max(edge.y - here.r - max(here.g, 0.0), 0.0) * 2.2);
+	radius *= 1.0 + 1.3 * foot;
 	VERTEX = centre + outwards * radius;
 	world = VERTEX;
-	at = vec3(UV.x, age, radius);
+	at = vec4(UV.x, age, radius, foot);
 }
 
 void fragment() {
@@ -51,11 +59,11 @@ void fragment() {
 	// Goes over into the surface where it lands instead of being cut off by it.
 	vec4 below, along_x, along_z;
 	smooth_state(mesh_to_grid(clamp(world.xz / extent + 0.5, 0.0, 1.0)), below, along_x, along_z);
-	ALPHA = smoothstep(0.0, 0.3, world.y - below.r - max(below.g, 0.0));
+	ALPHA = smoothstep(0.0, 0.3, world.y - below.r - max(below.g, 0.0)) * (1.0 - smoothstep(0.5, 0.96, at.w));
 	if (ALPHA < 0.01) discard;
 	float born = turned - at.y / 8.0;
-	vec2 place = vec2(at.x * 0.25, born * 3.0);
-	float rope = texture(matter, place).b, aside = texture(matter, place + vec2(0.006, 0.0)).b - texture(matter, place - vec2(0.006, 0.0)).b;
+	float blur = log2(max(max(length(dFdx(at.xy)), length(dFdy(at.xy))) * 256.0, 1.0));
+	float rope = strand(at.x, born, blur), aside = strand(at.x + 0.024, born, blur) - strand(at.x - 0.024, born, blur);
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 around = normalize(cross(onward, outwards));
 	vec3 normal = normalize(outwards - around * aside * 1.6);

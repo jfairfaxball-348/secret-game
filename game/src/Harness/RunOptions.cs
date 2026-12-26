@@ -21,6 +21,8 @@ public sealed class RunOptions
         "land", "cells", "seed", "set", "load", "do",
         // the camera
         "view", "fov", "near", "near-from", "nobody", "turn",
+        // how much drawing: high, middle or low
+        "quality",
     };
 
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
