@@ -70,6 +70,9 @@ void fragment() {
 	sun_here = sun_over(shadow, world.y);
 	AO = open_sky(around, world.y);
 	EMISSION = colour * light_of_fluid(around, brighter, world.y, normal) + glow_tint * craze * smoothstep(0.05, 0.9, damp) * 0.9;
+	float lit_here = 1.0 - below_somebody(world);
+	ALBEDO *= lit_here;
+	EMISSION *= lit_here;
 	vec3 bumped = normalize(normal + vec3(0.0, groove * 0.35 * (1.0 - flat_enough), 0.0));
 	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
 }

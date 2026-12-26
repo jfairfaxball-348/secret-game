@@ -7,6 +7,7 @@ render_mode cull_back;
 #include "rock.gdshaderinc"
 #include "silver.gdshaderinc"
 #include "mirror.gdshaderinc"
+#include "likeness.gdshaderinc"
 
 // Where the fluid now at a place was a while ago (see Drift.cs): two layers of two numbers in each texture.
 uniform sampler2D quick_before : filter_linear, repeat_disable;
@@ -134,6 +135,10 @@ void fragment() {
 		flake = normalize(flake + vec3(from_pour.x, 0.0, from_pour.y) / max(away, 0.1) * wave * 2.0);
 	}
 
+	vec2 rings = rings_at(world.xz) * (1.0 - edge);
+	normal = normalize(normal - vec3(rings.x, 0.0, rings.y));
+	flake = normalize(flake - vec3(rings.x, 0.0, rings.y) * 2.0);
+
 	vec3 flakes = mix(FLAKES_DARK, FLAKES_BRIGHT, folds);
 	flakes = mix(flakes, vec3(0.42, 0.42, 0.37), murk * 0.5);
 	flakes = mix(flakes, vec3(0.97), froth);
@@ -143,6 +148,8 @@ void fragment() {
 	float wild = max(max(fast, froth), landing.w * smoothstep(8.0, 4.5, away));
 	if (wild > 0.0) mirror = wild * mirrored_roughly(world, onwards, around, sun_here);
 	if (wild < 1.0) mirror += (1.0 - wild) * mirrored(world + vec3(0.0, 0.02, 0.0), onwards);
+	vec4 somebody = mirrored_body(world, onwards, sun_here, length(wide) + 0.02 * wild);
+	mirror = mix(mirror, somebody.rgb, somebody.a * (1.0 - 0.5 * wild));
 
 	ALBEDO = vec3(0.0);
 	SPECULAR = 0.0;
@@ -150,5 +157,10 @@ void fragment() {
 	body = vec4(flakes, 1.0 - max(froth, murk * 0.6));
 	lie = normalize((VIEW_MATRIX * vec4(flake, 0.0)).xyz);
 	EMISSION = mix(0.55, 1.0, open_sky(around, world.y)) * silver_emission(flakes, max(folds * (1.0 - murk * 0.6), froth), normal, flake, view, mirror, thick, froth);
+	// Whoever is under it shows as something dark in all that brightness. Its light bends them, as any glass would.
+	float sunken = sunken_body(world, normalize(refract(-view, normalize(normal + slopes * 0.12), 0.75)));
+	float lit_here = (1.0 - 0.8 * below_somebody(world)) * (1.0 - 0.88 * sunken);
+	EMISSION *= lit_here;
+	body.rgb *= lit_here;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
 }

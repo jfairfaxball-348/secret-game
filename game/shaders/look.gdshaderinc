@@ -13,3 +13,4 @@ global uniform vec3 slate;       // hard rock
 global uniform vec3 dust;        // what lies on level ground
 global uniform vec3 glow_tint;   // the light that weight gives of itself
 global uniform float moment;     // seconds of the scene's own clock
+global uniform vec4 standing;    // where the feet of whoever is played are, and how much they darken what is below them

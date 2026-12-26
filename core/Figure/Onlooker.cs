@@ -61,6 +61,7 @@ public sealed class Onlooker
     /// <param name="nudge">From the player, if they care: right and up, -1 to 1.</param>
     public void Step(Body body, IGround ground, Vector2 nudge = default)
     {
+        if (body.Lost > 0f) { LookAfter(body); return; }
         Vector2 level = body.Level;
         float speed = level.Length();
         bool rests = speed < 0.4f && body.OnGround && body.Wanted == Vector2.Zero && nudge == Vector2.Zero;
@@ -72,7 +73,9 @@ public sealed class Onlooker
         Vector2 lead = level * 0.30f - ahead * (towards * 0.22f);
         if (lead.Length() > 4.5f) lead *= 4.5f / lead.Length();
         _lead += (lead - _lead) * Share(0.55f);
+        // Of somebody who walks along the bottom one sees the place above them.
         float height = body.At.Y + Chest;
+        if (body.OnGround) height = MathF.Max(height, body.At.Y + body.Submerged + 0.5f);
         // A jump does not move the picture until it gets high, or everything would nod with every hop.
         bool flies = body.Stance is Stance.Air or Stance.Slam;
         float slack = flies ? 1.6f : 0f, off = height - _focus.Y;
@@ -130,6 +133,16 @@ public sealed class Onlooker
         // Whatever else it does, it never goes into the ground.
         float under = Under(ground, Eye.X, Eye.Z) + 0.7f;
         if (Eye.Y < under) Eye = Eye with { Y = under };
+    }
+
+    /// <summary>It does not fall with whoever falls off the land. It leans out over the rim and looks down after them.</summary>
+    private void LookAfter(Body body)
+    {
+        Vector2 ahead = Ahead;
+        var over = new Vector3(body.At.X - ahead.X * 1.1f, body.Rim + 11f, body.At.Z - ahead.Y * 1.1f);
+        Eye += (over - Eye) * Share(0.26f);
+        _fov += (Wide + 14f - _fov) * Share(0.5f);
+        Target += (body.At + new Vector3(0f, Chest, 0f) - Target) * Share(0.09f);
     }
 
     private void Place()

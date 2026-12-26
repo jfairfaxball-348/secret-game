@@ -35,6 +35,9 @@ public sealed partial class SprayView : MultiMeshInstance3D
     /// <summary>Call after every step of the land.</summary>
     public void Step() => _spray.Step();
 
+    /// <summary>See <see cref="Spray.Splash"/>. On the thread of the land.</summary>
+    public void Splash(Vector2 at, float radius, float hard, int many) => _spray.Splash(at.X, at.Y, radius, hard, many);
+
     public void Send()
     {
         if (_spray.Thrown == _sent) return;

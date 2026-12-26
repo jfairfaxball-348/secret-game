@@ -82,10 +82,13 @@ public sealed partial class Heavens : Node3D
         material.SetShaderParameter("far_shapes", _shapes.GetTexture());
     }
 
+    /// <summary>Seconds of the scene's own clock, as the shaders know it.</summary>
+    public float Now => (float)_clock;
+
     public override void _Process(double delta)
     {
         _clock += delta;
-        RenderingServer.GlobalShaderParameterSet(Moment, (float)_clock);
+        RenderingServer.GlobalShaderParameterSet(Moment, Now);
     }
 
     private static readonly StringName Moment = "moment";

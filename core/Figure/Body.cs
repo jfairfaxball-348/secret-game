@@ -87,6 +87,10 @@ public sealed class Body
     public float Crouching => _crouch > 0f ? 1f - _crouch / MathF.Max(_t.Crouch.At(_weight), 1e-3f) : 0f;
     /// <summary>For how much longer it stays down after a slam, 0 to 1.</summary>
     public float Down { get; private set; }
+    /// <summary>For how long it has been falling beside the land, lower than the rim and with nothing below it, in seconds.</summary>
+    public float Lost { get; private set; }
+    /// <summary>How high the land stands where it last had some below it.</summary>
+    public float Rim { get; private set; }
     /// <summary>What is wanted of it now, for whoever draws it.</summary>
     public Vector2 Wanted { get; private set; }
 
@@ -110,6 +114,7 @@ public sealed class Body
         (_jumpAsked, _slipAsked, _heavyAsked, _grace, _crouch, _rest, _climb, _downFor, Down) = (0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
         (_cut, _airSlip, Scrambling, Losing, Hanging, Plunging, Afloat, Submerged) = (false, false, false, false, false, false, false, 0f);
         _breath = _t.Breath.At(_weight);
+        Lost = 0f;
         Become(Stance.Air);
     }
 
@@ -139,6 +144,8 @@ public sealed class Body
             case Stance.Glide: StepGlide(move, ground); break;
             case Stance.Slam: StepSlam(ground); break;
         }
+        if (ground.Has(At.X, At.Z)) (Rim, Lost) = (ground.GroundAt(At.X, At.Z), 0f);
+        else if (At.Y < Rim - 1.5f) Lost += Dt;
     }
 
     // ---- on the ground ---------------------------------------------------------------------------------

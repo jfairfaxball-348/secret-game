@@ -51,3 +51,11 @@ vec3 light_of_fluid(vec4 around, vec2 brighter, float height, vec3 normal) {
 	vec3 towards = normalize(vec3(brighter.x * 9.0, clamp(below * 0.15, -0.5, 0.4), brighter.y * 9.0) + normal * 0.15);
 	return glow_tint * around.r * (0.35 + 0.65 * clamp(dot(normal, towards) * 0.7 + 0.3, 0.0, 1.0)) * exp(-max(-below - 0.5, 0.0) * 0.30);
 }
+
+// Whoever is played keeps the light from what is right below them, the less the higher they are. It says where they are above the
+// ground, at every quality and wherever the sun stands. Include look.gdshaderinc first.
+float below_somebody(vec3 world) {
+	vec3 off = world - standing.xyz;
+	float above = max(-off.y, 0.0), wide = 0.36 + 0.055 * above;
+	return standing.w * 0.78 / (1.0 + 0.16 * above) * exp(-dot(off.xz, off.xz) / (wide * wide)) * smoothstep(1.2, 0.3, off.y);
+}

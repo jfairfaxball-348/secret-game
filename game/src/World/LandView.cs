@@ -240,6 +240,13 @@ public sealed partial class LandView : Node3D
         _pouring = true;
     }
 
+    /// <summary>Throws up droplets where something hits the fluid. Call it in <see cref="BeforeStep"/>.</summary>
+    /// <param name="hard">How fast they leave, in m/s.</param>
+    public void Splash(Vector2 at, float radius, float hard, int many) => _spray.Splash(at, radius, hard, many);
+
+    /// <summary>Lets the fluid know somebody by this picture. See likeness.gdshaderinc.</summary>
+    public void Know(Texture2D likeness) => _surface.SetShaderParameter("likeness", likeness);
+
     /// <summary>Leaves parts out, so that their price can be measured.</summary>
     public (bool Ground, bool Fluid, bool Sides) Shown
     {

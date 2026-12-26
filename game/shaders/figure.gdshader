@@ -59,6 +59,8 @@ void fragment() {
 
 	vec3 pale = mix(vec3(0.35, 0.365, 0.36), vec3(0.50, 0.515, 0.505), plates.g) * (0.86 + 0.24 * fine.a);
 	pale *= 1.0 - 0.6 * max(broad_crack, fine_crack * 0.45);
+	// Where it turns away it is darker, or a pale one would be lost before bright fluid.
+	pale *= mix(1.0, 0.42, pow(1.0 - facing, 2.2));
 	vec3 dark = mix(vec3(0.010, 0.013, 0.015), vec3(0.030, 0.035, 0.037), plates.g) * (0.7 + 0.5 * fine.a);
 	ALBEDO = mix(pale, dark, full);
 	ROUGHNESS = mix(0.75, 0.58, full);
@@ -69,10 +71,10 @@ void fragment() {
 	float vein = (broad_crack + fine_crack * 0.5 * full) * climbs;
 	sun_here = sunlit(world);
 	// An edge of light from the haze behind, so that it stands out before dark rock.
-	vec3 rim = (sky_mist * 0.9 + sky_veil * 0.35) * pow(1.0 - facing, 3.0) * mix(0.7, 1.0, full);
+	vec3 rim = (sky_mist * 0.9 + sky_veil * 0.35) * pow(1.0 - facing, 3.0) * mix(0.35, 1.0, full);
 	EMISSION = glow_tint * (vein * (0.55 + 0.75 * near_level) + near_level * 0.05) + rim;
-	// Its own limbs keep some of the sky from it, most from below.
-	AO = 0.35 + 0.45 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
+	// Its own limbs keep some of the sky from it, most from below. Thin clay passes on what light there is, so that it is the palest thing in any shade.
+	AO = (0.35 + 0.45 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0)) * mix(1.7, 1.0, full);
 }
 
 void light() {

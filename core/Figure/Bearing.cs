@@ -79,6 +79,9 @@ public sealed class Bearing
     /// <summary>What an arm is asked to do instead of swinging along: where the wrist should be in the world, and how much it matters.</summary>
     public (Vector3 At, float Share)[] Reaching { get; } = new (Vector3, float)[2];
 
+    /// <summary>How far it bends down to the ground while it stands or runs, 0 to 1.</summary>
+    public float Stooping { get; set; }
+
     public Bearing(Build? build = null) => _build = build ?? Build.Default;
 
     /// <summary>Forgets whatever it was doing, for instance when the body has been put somewhere else.</summary>
@@ -111,6 +114,7 @@ public sealed class Bearing
 
         // Knees give way when it lands, the more the harder it was.
         if (Landed(body) && body.Stance != Stance.Slam) _squashSpeed += MathF.Min(body.Impact * 0.20f, 4.6f);
+        if ((body.Tidings & Tidings.Stamped) != 0) _squashSpeed += 2.6f + 1.4f * weight;
         float stiff = MathF.Tau * new ByWeight(3.6f, 3.0f, 2.3f).At(weight);
         _squashSpeed += (-stiff * stiff * _squash - 2f * 0.8f * stiff * _squashSpeed) * Dt;
         _squash = Math.Clamp(_squash + _squashSpeed * Dt, -0.05f, 0.52f);
@@ -200,13 +204,14 @@ public sealed class Bearing
         float swing = MathF.Cos(MathF.Tau * (_phase - 0.93f)) * MathF.Min(run * 1.6f, 1f);
         float breath = MathF.Sin(_time * new ByWeight(1.5f, 1.9f, 1.3f).At(w)), sway = MathF.Sin(_time * 0.83f + 1f);
 
-        this[Of.High] = new ByWeight(0.995f, 0.968f, 0.915f).At(w) - 0.03f * fast + 0.004f * breath * still - 0.24f * body.Crouching * w - (body.Scrambling ? 0.16f : 0f) - 0.10f * MathF.Min(MathF.Abs(onward) / 60f, 1f);
+        this[Of.High] = new ByWeight(0.995f, 0.968f, 0.915f).At(w) - 0.03f * fast + 0.004f * breath * still - 0.24f * body.Crouching * w - (body.Scrambling ? 0.16f : 0f) - 0.10f * MathF.Min(MathF.Abs(onward) / 60f, 1f) - 0.20f * Stooping;
         float lean = new ByWeight(-0.03f, 0.03f, 0.13f).At(w) + run * new ByWeight(0.20f, 0.23f, 0.17f).At(w) + Math.Clamp(onward / 62f, -0.42f, 0.38f);
         if (body.Scrambling) lean += 0.34f;
         // Uphill it leans into the slope, and downhill back from it.
         lean += Math.Clamp(Vector2.Dot(body.Slope, Ahead), -0.8f, 1.2f) * 0.20f;
+        lean += 0.50f * Stooping;
         this[Of.Pitch] = lean;
-        this[Of.Bend] = new ByWeight(-0.06f, 0.03f, 0.17f).At(w) + 0.06f * fast + 0.02f * breath * still;
+        this[Of.Bend] = new ByWeight(-0.06f, 0.03f, 0.17f).At(w) + 0.06f * fast + 0.02f * breath * still + 0.45f * Stooping;
         this[Of.Roll] = Math.Clamp(aside / 90f, -0.35f, 0.35f) + 0.03f * sway * still * (1f - w);
         this[Of.Turn] = -swing * 0.16f * new ByWeight(0.8f, 1f, 1.2f).At(w);
         this[Of.Twist] = swing * new ByWeight(0.30f, 0.42f, 0.34f).At(w);

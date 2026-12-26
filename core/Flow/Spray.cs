@@ -63,6 +63,22 @@ public sealed class Spray
         }
     }
 
+    /// <summary>Something has hit the fluid there.</summary>
+    /// <param name="x">Metres from the middle of the land, as "z" and "radius" are.</param>
+    /// <param name="hard">How fast droplets leave, in m/s.</param>
+    public void Splash(float x, float z, float radius, float hard, int many)
+    {
+        FlowGrid g = _grid;
+        float now = g.Steps * g.Settings.StepSeconds, per = 1f / g.Settings.CellSize;
+        for (int i = 0; i < many; i++)
+        {
+            float turn = _rng.NextFloat() * MathF.Tau, off = radius * MathF.Sqrt(_rng.NextFloat());
+            float cx = _land.CellX(x + MathF.Cos(turn) * off), cy = _land.CellY(z + MathF.Sin(turn) * off);
+            if (cx < 1f || cy < 1f || cx > g.Width - 2 || cy > g.Height - 2 || g.Depth[g.At((int)cx, (int)cy)] < 0.02f) continue;
+            Throw(cx, cy, hard * _rng.Range(0.6f, 1f), MathF.Min(1f, hard / 8f), now);
+        }
+    }
+
     private void Throw(float x, float y, float hard, float strength, float now)
     {
         FlowGrid g = _grid;

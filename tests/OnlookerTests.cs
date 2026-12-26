@@ -44,6 +44,32 @@ public sealed class OnlookerTests
         }
     }
 
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(0.5f)]
+    [InlineData(1f)]
+    public void It_leans_out_over_the_rim_and_looks_down_after_whoever_falls(float weight)
+    {
+        var land = new Place((_, _) => 0f, half: 12f);
+        var (body, eye) = Begin(land, weight);
+        Vector3 before = eye.Eye;
+        for (int i = 0; i < 1200 && body.Lost < 1f; i++)
+        {
+            body.Step(new Wish { Move = Vector2.UnitY }, land);
+            eye.Step(body, land);
+            // Nor does it jump on the way.
+            Assert.True((eye.Eye - before).Length() < 0.5f, $"{(eye.Eye - before).Length()} m in one step");
+            before = eye.Eye;
+        }
+        Assert.True(body.Lost >= 1f, "it never fell");
+        Vector3 look = Vector3.Normalize(eye.Target - eye.Eye);
+        Assert.True(eye.Eye.Y > 4f, $"the eye is at {eye.Eye}");
+        Assert.True(MathF.Asin(-look.Y) * 180f / MathF.PI > 50f, $"it looks {look} from {eye.Eye} at {eye.Target}, and the body is at {body.At}");
+        // Past the rim, and not at it.
+        float t = eye.Eye.Y / -look.Y;
+        Assert.True(eye.Eye.Z + look.Z * t > 12.5f, $"the land is in the way: from {eye.Eye} to {eye.Target}");
+    }
+
     [Fact]
     public void On_a_bot_s_way_over_rough_land_it_nearly_always_sees_the_body_and_never_enters_the_ground()
     {
