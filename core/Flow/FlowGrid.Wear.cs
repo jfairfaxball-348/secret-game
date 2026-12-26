@@ -35,8 +35,7 @@ public sealed partial class FlowGrid
     }
 
     /// <summary>
-    /// Works out the energy of fluid arriving over a sheer drop, as a squared speed, into the scratch field "share".
-    /// Deep fluid at the foot cushions it.
+    /// Works out the energy of fluid arriving over a sheer drop, as a squared speed. Deep fluid at the foot cushions it.
     /// </summary>
     private void FindFalls()
     {
@@ -48,7 +47,7 @@ public sealed partial class FlowGrid
         ref float depth = ref MemoryMarshal.GetArrayDataReference(Depth);
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
-        ref float falls = ref MemoryMarshal.GetArrayDataReference(_share);
+        ref float falls = ref MemoryMarshal.GetArrayDataReference(Falls);
         for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
@@ -93,7 +92,7 @@ public sealed partial class FlowGrid
         ref float loose = ref MemoryMarshal.GetArrayDataReference(Loose);
         ref float hardness = ref MemoryMarshal.GetArrayDataReference(Hardness);
         ref float speeds = ref MemoryMarshal.GetArrayDataReference(Speed);
-        ref float falls = ref MemoryMarshal.GetArrayDataReference(_share);
+        ref float falls = ref MemoryMarshal.GetArrayDataReference(Falls);
         for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);

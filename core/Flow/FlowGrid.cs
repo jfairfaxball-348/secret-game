@@ -50,6 +50,16 @@ public sealed partial class FlowGrid
     public readonly Layers Layers;
     /// <summary>How fast the fluid in each cell was moving after the last step, m/s. Follows from the flows. Means nothing where there is no fluid.</summary>
     public readonly float[] Speed;
+    /// <summary>The velocity of the fluid in each cell, m/s, whose length is <see cref="Speed"/>.</summary>
+    public readonly float[] AlongX, AlongY;
+    /// <summary>How hard fluid is falling into each cell over a sheer drop: the square of the speed it gained on the way, m²/s². Follows from the state too.</summary>
+    public readonly float[] Falls;
+
+    /// <summary>
+    /// What went over the rim in the last step alone, for every cell of it, in metres of depth. In the same order as <see cref="RimUnits"/>.
+    /// For whoever draws it falling.
+    /// </summary>
+    public readonly float[] RimNow;
 
     /// <summary>Flow across each cell's left edge and top edge, in m²/s. Positive runs right and down.</summary>
     public float[] FlowX { get; private set; }
@@ -93,8 +103,9 @@ public sealed partial class FlowGrid
         _load = Field();
         _felt = Field();
         Speed = Field();
-        _alongX = Field();
-        _alongY = Field();
+        AlongX = Field();
+        AlongY = Field();
+        Falls = Field();
         _from = new int[height];
         _to = new int[height];
         _pipeFrom = new int[height + 1];
@@ -102,6 +113,7 @@ public sealed partial class FlowGrid
         _raw = new int[2 * height];
         RimUnits = new long[2 * (width + height) / StretchCells];
         RimSiltUnits = new long[RimUnits.Length];
+        RimNow = new float[2 * (width + height)];
     }
 
     /// <summary>Array index of a cell. Column and row -1 and Width/Height are the void beyond the rim.</summary>
@@ -124,6 +136,15 @@ public sealed partial class FlowGrid
                 Loose[At(x, y)] = 0f;
             }
         LookUpHardness(0, 1);
+    }
+
+    /// <summary>The cell at a place along the rim, counted as in <see cref="RimNow"/>.</summary>
+    public (int X, int Y) RimCell(int k)
+    {
+        if (k < Width) return (k, 0);
+        if ((k -= Width) < Height) return (Width - 1, k);
+        if ((k -= Height) < Width) return (Width - 1 - k, Height - 1);
+        return (0, Height - 1 - (k - Width));
     }
 
     // ---- what others may do ----------------------------------------------------------------------------

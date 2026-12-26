@@ -13,8 +13,6 @@ public sealed partial class FlowGrid
     private float _seconds;
     private float[] _nextX, _nextY;
     private readonly float[] _moveX, _moveY, _siltX, _siltY, _share, _load, _felt;
-    /// <summary>Velocity of the fluid in each cell, m/s. <see cref="Speed"/> is its length.</summary>
-    private readonly float[] _alongX, _alongY;
 
     /// <summary>Fluid thinner than this is treated as this deep when its speed is worked out.</summary>
     private const float Shallow = 0.03f;
@@ -28,6 +26,7 @@ public sealed partial class FlowGrid
         Parts = PartsFor(WakeRows());
         SpreadAwake();
         _seconds = Settings.StepSeconds / Parts;
+        Array.Clear(RimNow);
         float[] felt = Ground;
         for (int part = 0; part < Parts; part++)
         {
@@ -169,8 +168,8 @@ public sealed partial class FlowGrid
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
         ref float speed = ref MemoryMarshal.GetArrayDataReference(Speed);
-        ref float speedX = ref MemoryMarshal.GetArrayDataReference(_alongX);
-        ref float speedY = ref MemoryMarshal.GetArrayDataReference(_alongY);
+        ref float speedX = ref MemoryMarshal.GetArrayDataReference(AlongX);
+        ref float speedY = ref MemoryMarshal.GetArrayDataReference(AlongY);
         for (int y = 0; y < Height; y++)
         {
             int row = At(0, y);
@@ -266,8 +265,8 @@ public sealed partial class FlowGrid
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
         ref float flowY = ref MemoryMarshal.GetArrayDataReference(FlowY);
         ref float speed = ref MemoryMarshal.GetArrayDataReference(Speed);
-        ref float speedX = ref MemoryMarshal.GetArrayDataReference(_alongX);
-        ref float speedY = ref MemoryMarshal.GetArrayDataReference(_alongY);
+        ref float speedX = ref MemoryMarshal.GetArrayDataReference(AlongX);
+        ref float speedY = ref MemoryMarshal.GetArrayDataReference(AlongY);
         // Results go to a second pair of arrays: updating in place would make each pipe depend on the order of the work.
         ref float nextX = ref MemoryMarshal.GetArrayDataReference(_nextX);
         ref float nextY = ref MemoryMarshal.GetArrayDataReference(_nextY);
@@ -407,24 +406,24 @@ public sealed partial class FlowGrid
 
     private void CountSpill()
     {
-        int across = Width / StretchCells, down = Height / StretchCells;
         int top = At(0, 0), bottom = At(0, Height);
-        for (int x = _pipeFrom[0]; x < _pipeTo[0]; x++) Count(x / StretchCells, -_moveY[top + x], -_siltY[top + x]);
-        for (int x = _pipeFrom[Height]; x < _pipeTo[Height]; x++)
-            Count(across + down + (Width - 1 - x) / StretchCells, _moveY[bottom + x], _siltY[bottom + x]);
+        for (int x = _pipeFrom[0]; x < _pipeTo[0]; x++) Count(x, -_moveY[top + x], -_siltY[top + x]);
+        for (int x = _pipeFrom[Height]; x < _pipeTo[Height]; x++) Count(Width + Height + (Width - 1 - x), _moveY[bottom + x], _siltY[bottom + x]);
         for (int y = 0; y < Height; y++)
         {
             int left = At(0, y), right = At(Width, y);
             if (_from[y] >= _to[y]) continue;
-            if (_to[y] == Width) Count(across + y / StretchCells, _moveX[right], _siltX[right]);
-            if (_from[y] == 0) Count(2 * across + down + (Height - 1 - y) / StretchCells, -_moveX[left], -_siltX[left]);
+            if (_to[y] == Width) Count(Width + y, _moveX[right], _siltX[right]);
+            if (_from[y] == 0) Count(2 * Width + Height + (Height - 1 - y), -_moveX[left], -_siltX[left]);
         }
 
-        void Count(int stretch, float fluid, float silt)
+        // The rim cells are counted clockwise, and so are the stretches of them.
+        void Count(int k, float fluid, float silt)
         {
             if (fluid == 0f) return;
-            RimUnits[stretch] += (long)(fluid * PerUnit);
-            RimSiltUnits[stretch] += (long)(silt * PerUnit);
+            RimNow[k] += fluid;
+            RimUnits[k / StretchCells] += (long)(fluid * PerUnit);
+            RimSiltUnits[k / StretchCells] += (long)(silt * PerUnit);
         }
     }
 
