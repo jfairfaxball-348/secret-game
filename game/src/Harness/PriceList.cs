@@ -148,7 +148,7 @@ public sealed partial class PriceList : Node
                 () => { view.Scaling3DMode = Viewport.Scaling3DModeEnum.Bilinear; view.Scaling3DScale = 1f; });
 
         foreach (int cells in (int[])[384, 768])
-            Add($"both surfaces drawn with {cells} x {cells} squares", () => _scene.View.SetMeshCells(cells), () => _scene.View.SetMeshCells(192));
+            Add($"both surfaces drawn with {cells} x {cells} squares", () => _scene.View.SetMeshCells(cells), () => _scene.View.SetMeshCells(256));
 
         foreach (int count in (int[])[1_000, 10_000, 40_000])
             Add($"{count} small solids of 200 triangles", () => Put(Solids(count)), Clear);

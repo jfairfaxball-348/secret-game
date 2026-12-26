@@ -21,6 +21,17 @@ function Take-Option([string]$name, [string]$default) {
     return $default
 }
 
+function Resolve-Load {
+    # The engine runs in its own folder, so --load=NAME becomes a full path. NAME is looked for here and in captures.
+    $script:rest = @(foreach ($o in $script:rest) {
+        if (-not $o.StartsWith('--load=')) { $o; continue }
+        $name = $o.Substring(7)
+        $found = @($name, (Join-Path $Captures $name), (Join-Path $Captures "$name.land")) | Where-Object { Test-Path $_ -PathType Leaf } | Select-Object -First 1
+        if (-not $found) { Fail "there is no saved land called $name" 2 }
+        "--load=$((Resolve-Path $found).Path)"
+    })
+}
+
 function Build-Code([string]$what = 'secret-game.sln') {
     $output = & $Dotnet build (Join-Path $Repo $what) -v quiet -nologo
     if ($LASTEXITCODE -ne 0) { $output | Sort-Object -Unique | Out-Host; Fail "build of $what" }
@@ -40,7 +51,11 @@ function Import-Assets {
     Set-Content $stamp $state -Encoding ascii
 }
 
-function Build-All { Assert-Toolchain; Build-Code; Import-Assets }
+function Build-All {
+    # --built skips this, for running several commands side by side after one build. Two builds at once would fight over files.
+    if (Take-Option 'built' '') { return }
+    Assert-Toolchain; Build-Code; Import-Assets
+}
 
 function Show-Timing([string]$file) {
     $r = Get-Content $file -Raw | ConvertFrom-Json
@@ -81,6 +96,7 @@ switch ($command) {
     'run'    {
         # Plays in real time. On the private stage unless --visible, which would show the game on the player's screen.
         $visible = Take-Option 'visible' ''
+        Resolve-Load
         $seconds = [int](Take-Option 'seconds' '15')
         Build-All
         if ($visible) { & $Godot --path $GameDir -- @rest; exit $LASTEXITCODE }
@@ -96,6 +112,7 @@ switch ($command) {
         if ($rest.Count -and -not $rest[0].StartsWith('--')) { $name = $rest[0]; $rest = @($rest | Select-Object -Skip 1) } else { $name = 'capture' }
         $drivers = (Take-Option 'driver' 'vulkan,d3d12') -split ','
         $seconds = [int](Take-Option 'seconds' '120')
+        Resolve-Load
         Build-All
         $out = Join-Path $Captures $name
         if (Test-Path $out) { Remove-Item $out -Recurse -Force }
@@ -131,6 +148,14 @@ switch ($command) {
     }
 
     'bench'  { Assert-Toolchain; Build-Code 'tools\kit\SecretGame.Kit.csproj'; & $KitExe bench @rest; exit $LASTEXITCODE }
+
+    'lab'    {
+        # .\sg lab NAME [--ways="Slip=0|Slip=0.1"] [--times=20,60,180] [--cells=256] [--seed=1,2] [--land=hill|hollow] [--do="pour:0,0,2,10@0-20"] [--set=...]
+        # Runs one land many ways at once without the engine. Writes maps seen from above, a row for each way, to captures\NAME.png.
+        if ($rest.Count -and -not $rest[0].StartsWith('--')) { $name = $rest[0]; $rest = @($rest | Select-Object -Skip 1) } else { $name = 'lab' }
+        Assert-Toolchain; Build-Code 'tools\kit\SecretGame.Kit.csproj'
+        & $KitExe lab "--out=$Captures\$name.png" @rest; exit $LASTEXITCODE
+    }
 
     'prices' {
         # Measures what each rendering feature costs on this machine at 1920x1080.
@@ -180,6 +205,7 @@ switch ($command) {
   .\sg capture    save pictures without showing them  NAME --frames=60,120 --columns=3 --size=1920x1080
   .\sg export     build and prove the Windows program
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature
+  .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
   .\sg state      describe this machine               .\sg check        look for leaks
   .\sg save K     check, commit and push checkpoint K; "save complete" at the end of a session
 '@

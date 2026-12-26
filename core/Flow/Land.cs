@@ -1,0 +1,84 @@
+namespace SecretGame.Core.Flow;
+
+/// <summary>A place where fluid wells up for ever. Position and radius in metres from the middle of the land.</summary>
+public readonly record struct Spring(float X, float Y, float Radius, long UnitsPerStep);
+
+/// <summary>A place where fluid sinks away, as much as there is and up to a rate.</summary>
+public readonly record struct Drain(float X, float Y, float Radius, long UnitsPerStep);
+
+/// <summary>
+/// One piece of ground with everything that adds to it and takes from it. Positions are in metres from the middle, so
+/// nothing outside depends on how fine the grid is. Amounts are whole units (see <see cref="FlowGrid.Unit"/>), and every
+/// one of them is on the books: <see cref="Unaccounted"/> is zero, always.
+/// </summary>
+public sealed class Land
+{
+    public readonly FlowGrid Grid;
+    public readonly List<Spring> Springs = [];
+    public readonly List<Drain> Drains = [];
+
+    /// <summary>Totals since the start, in units.</summary>
+    public long PouredUnits { get; internal set; }
+    public long DrawnUnits { get; internal set; }
+    public long SprungUnits { get; internal set; }
+    public long DrainedUnits { get; internal set; }
+
+    public Land(FlowGrid grid) => Grid = grid;
+
+    public float Wide => Grid.Width * Grid.Settings.CellSize;
+    public float Deep => Grid.Height * Grid.Settings.CellSize;
+
+    /// <summary>What has appeared or vanished without a reason, in units.</summary>
+    public long Unaccounted => PouredUnits + SprungUnits - DrawnUnits - DrainedUnits - Grid.SpilledUnits - Grid.FluidUnits();
+
+    /// <summary>A position in metres from the middle, as a place in the grid.</summary>
+    public float CellX(float metres) => metres / Grid.Settings.CellSize + Grid.Width * 0.5f - 0.5f;
+    public float CellY(float metres) => metres / Grid.Settings.CellSize + Grid.Height * 0.5f - 0.5f;
+    private float Cells(float metres) => metres / Grid.Settings.CellSize;
+
+    /// <summary>Adds exactly this many units in a soft round patch. Returns 0 if the patch misses the land.</summary>
+    public long Pour(float x, float y, float radius, long units)
+    {
+        long added = Grid.Pour(CellX(x), CellY(y), Cells(radius), units);
+        PouredUnits += added;
+        return added;
+    }
+
+    /// <summary>
+    /// Calls fluid in from all around within reach, uphill if need be, and takes up to this many units of what has
+    /// arrived near the middle. Returns what was taken. Call it once a step for as long as it goes on.
+    /// </summary>
+    public long Draw(float x, float y, float reach, long units)
+    {
+        FlowSettings s = Grid.Settings;
+        Press(x, y, reach, -s.DrawSlope * reach);
+        long taken = Grid.Draw(CellX(x), CellY(y), Cells(reach * s.DrawMouth), units);
+        DrawnUnits += taken;
+        return taken;
+    }
+
+    /// <summary>Pushes fluid away (positive metres) or calls it in (negative) for the next step. Takes and gives nothing.</summary>
+    public void Press(float x, float y, float radius, float metres) => Grid.Press(CellX(x), CellY(y), Cells(radius), metres);
+
+    /// <summary>Advances by one fixed step.</summary>
+    public void Step()
+    {
+        foreach (Spring s in Springs) SprungUnits += Grid.Pour(CellX(s.X), CellY(s.Y), Cells(s.Radius), s.UnitsPerStep);
+        foreach (Drain d in Drains) DrainedUnits += Grid.Draw(CellX(d.X), CellY(d.Y), Cells(d.Radius), d.UnitsPerStep);
+        Grid.Step();
+    }
+
+    /// <summary>A rate in cubic metres a second, as units a step.</summary>
+    public long PerStep(double cubicMetresPerSecond) => Grid.UnitsOf(cubicMetresPerSecond * Grid.Settings.StepSeconds);
+
+    /// <summary>A fingerprint of everything that decides what happens next.</summary>
+    public ulong Fingerprint()
+    {
+        ulong h = Grid.Fingerprint();
+        void Mix(ulong v) => h = (h ^ v) * 0x100000001B3UL;
+        foreach (Spring s in Springs) Mix((ulong)s.UnitsPerStep);
+        foreach (Drain d in Drains) Mix((ulong)d.UnitsPerStep);
+        foreach (long total in (long[])[PouredUnits, DrawnUnits, SprungUnits, DrainedUnits]) Mix((ulong)total);
+        return h;
+    }
+}

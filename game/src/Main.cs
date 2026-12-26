@@ -10,7 +10,7 @@ public sealed partial class Main : Node
     public override void _Ready()
     {
         RunOptions options = RunOptions.FromCommandLine();
-        var scene = new TestScene(options.Seed, options.Whole("cells", 192), options.Number("turn", 0.05f), options.Numbers("view"));
+        var scene = new TestScene(options);
         AddChild(scene);
         if (options.Has("prices")) AddChild(new PriceList(scene, options.Size("size", new Vector2I(1920, 1080)), options.Text("only", "")));
         else if (options.Has("out"))
