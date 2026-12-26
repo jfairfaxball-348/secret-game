@@ -308,6 +308,7 @@ public sealed partial class LandView : Node3D
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = Three(stone.Corners);
+        arrays[(int)Mesh.ArrayType.Normal] = Three(stone.Facing);
         arrays[(int)Mesh.ArrayType.TexUV] = Two(stone.Rim);
         arrays[(int)Mesh.ArrayType.TexUV2] = Two(stone.Follows);
         arrays[(int)Mesh.ArrayType.Index] = stone.Triangles;
@@ -325,8 +326,9 @@ public sealed partial class LandView : Node3D
         Laps.Clear();
         Aside.Clear();
         _clock += delta;
-        if (_helper.Busy && (_clock >= step || _clock >= Behind && (Exact || _helper.Ready))) TakeOver();
-        if (_clock >= step)
+        // Never wait for a step that takes longer than usual: for a moment the land stands still, and everything else goes on.
+        if (_helper.Busy && _clock >= Behind && (Exact || _helper.Ready)) TakeOver();
+        if (_clock >= step && !_helper.Busy)
         {
             // Never try to catch up more than a few steps: a slow frame must not make the next one slower.
             const int most = 4;

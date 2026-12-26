@@ -83,6 +83,43 @@ public class LookTests
     }
 
     [Fact]
+    public void A_broken_side_has_no_slits()
+    {
+        // As fine as it is drawn. Seen from above, two corners next to each other must never lie more than three times as far apart as
+        // on the rim. Their heights may differ more: the lower edge goes up and down steeply.
+        const int along = 510;
+        const float wide = 100f;
+        for (uint seed = 1; seed <= 4; seed++)
+        {
+            var stone = new BrokenStone(wide, along, seed);
+            int rows = stone.Corners.Length / (4 * along + 1);
+            var (most, where) = (0f, "");
+            for (int c = 0; c < 4 * along; c++)
+                for (int r = 0; r <= 10; r++)
+                {
+                    Vector3 way = stone.Corners[c * rows + r] - stone.Corners[(c + 1) * rows + r];
+                    float step = new Vector2(way.X, way.Z).Length();
+                    if (step > most) (most, where) = (step, $"{step:F2} m at column {c % along} of side {c / along}, row {r}");
+                }
+            Assert.True(most < 3f * wide / along, $"a step of {where} with seed {seed}");
+            // And everything faces outwards, or it would be lit from the wrong side.
+            Vector3[] outwards = [-Vector3.UnitZ, Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitX];
+            for (int c = 0; c <= 4 * along; c++)
+                for (int r = 0; r < rows; r++)
+                {
+                    Vector3 facing = stone.Facing[c * rows + r], own = outwards[c / along % 4], both = own;
+                    Assert.InRange(facing.Length(), 0.999f, 1.001f);
+                    // Around a corner the other side counts as well.
+                    if (c % along < along / 10) both += outwards[(c / along + 3) % 4];
+                    if (c % along > along - along / 10) both += outwards[(c / along + 1) % 4];
+                    // Right below the lower edge the underside may go straight down.
+                    float towards = r <= 10 ? MathF.Max(Vector3.Dot(facing, own), Vector3.Dot(facing, both)) : 0.2f - facing.Y;
+                    Assert.True(towards > 0f, $"column {c % along} of side {c / along}, row {r} with seed {seed} faces the wrong way, {facing}");
+                }
+        }
+    }
+
+    [Fact]
     public void Only_the_piece_of_rim_that_fluid_went_over_is_drawn_falling_and_not_for_ever()
     {
         Land land = Grounds.Of(128, (x, _) => 20f - 0.2f * x);
