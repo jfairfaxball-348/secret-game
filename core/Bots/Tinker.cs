@@ -119,11 +119,7 @@ public sealed class Tinker(Playing play, ulong seed = 1)
     public sealed record Change(string Name, string Of, Action<Tinker> Do, Func<Land, double> Measure, float Settles, double Least);
 
     /// <summary>How much fluid is within a circle, in m³.</summary>
-    public static double Fluid(Land land, Vector2 middle, float radius) => Sum(land, middle, radius, i => land.Grid.Depth[i]);
-    /// <summary>How much loose matter lies there, in m³.</summary>
-    public static double Loose(Land land, Vector2 middle, float radius) => Sum(land, middle, radius, i => land.Grid.Loose[i]);
-
-    private static double Sum(Land land, Vector2 middle, float radius, Func<int, float> what)
+    public static double Fluid(Land land, Vector2 middle, float radius)
     {
         FlowGrid g = land.Grid;
         float cell = g.Settings.CellSize;
@@ -132,7 +128,7 @@ public sealed class Tinker(Playing play, ulong seed = 1)
             for (int x = 0; x < g.Width; x++)
             {
                 float dx = (x + 0.5f - g.Width * 0.5f) * cell - middle.X, dy = (y + 0.5f - g.Height * 0.5f) * cell - middle.Y;
-                if (dx * dx + dy * dy < radius * radius) sum += what(g.At(x, y));
+                if (dx * dx + dy * dy < radius * radius) sum += g.Depth[g.At(x, y)];
             }
         return sum * cell * cell;
     }
@@ -143,7 +139,7 @@ public sealed class Tinker(Playing play, ulong seed = 1)
 
     public static readonly Change[] Changes =
     [
-        new("digs a hole and fills it", "m³ of fluid on dry ground", t =>
+        new("digs a hole and fills it", "m3 of fluid on dry ground", t =>
         {
             t.Go(Shore);
             t.Draw(ToyLand.Pond);
@@ -152,7 +148,7 @@ public sealed class Tinker(Playing play, ulong seed = 1)
             t.Go(Plain + new Vector2(4.5f, 0f));
             t.Pour(Plain, 3f, 0.7f);
         }, land => Fluid(land, Plain, 3f), 4f, 2),
-        new("lets the lake out", "m³ in the lake", t =>
+        new("lets the lake out", "m3 in the lake", t =>
         {
             t.Pour(Plain, 4f);
             t.Go(ToyLand.Gate + 5.5f * ToyLand.Outwards, 0.6f);
@@ -160,14 +156,14 @@ public sealed class Tinker(Playing play, ulong seed = 1)
             t.Draw(ToyLand.Gate);
             t.Look(14);
         }, land => Fluid(land, ToyLand.Lake, 13f), 20f, 50),
-        new("pulls the plug out of the pond", "m³ drained", t =>
+        new("pulls the plug out of the pond", "m3 drained", t =>
         {
             t.Go(Shore);
             t.Pour(Shore + new Vector2(-6f, 0f), 4f);
             t.Go(ToyLand.Pond + new Vector2(-2.5f, 0f), 1f, 12f);
             t.Draw(ToyLand.Pond);
         }, land => land.Grid.CubicMetresOf(land.DrainedUnits), 10f, 50),
-        new("stops the river in the gorge", "m³ behind it", t =>
+        new("stops the river in the gorge", "m3 behind it", t =>
         {
             t.Go(Shore);
             t.Draw(ToyLand.Pond);

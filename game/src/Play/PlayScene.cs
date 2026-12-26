@@ -61,7 +61,7 @@ public sealed partial class PlayScene : Node3D
 
     public override void _Ready()
     {
-        Shaders.Unseen = _options.Has("unseen");
+        Shaders.Unseen = _options.Has("unseen") ? _options.Text("unseen", "") : null;
         int cells = _options.Whole("cells", 256);
         FlowSettings settings = new FlowSettings().Changed(_options.Text("set", ""));
         string name = _options.Text("land", "toys");
@@ -69,6 +69,7 @@ public sealed partial class PlayScene : Node3D
         Land = saved.Length > 0 ? LandFile.Read(System.IO.File.ReadAllBytes(saved), settings)
             : TestLand.Named(name, cells, _options.Seed, settings);
         var script = LandScript.Parse(_options.Text("do", saved.Length > 0 ? "" : name switch { "hill" => "pour:-3,1,3.5,10@0-22", "dam" => "pour:0,-28,3,30@0-30", _ => "" }));
+        Loading.Done("the land");
         // Nobody plays when pictures are taken or time is measured.
         bool alone = _options.Has("out") || _options.Has("prices") || _options.Has("react"), timed = _options.Number("play", 0f) > 0f;
         AddChild(Controls = new Controls(!alone));
@@ -76,6 +77,7 @@ public sealed partial class PlayScene : Node3D
         if (_options.Has("act")) AddChild(new Fingers(Controls, _options.Text("act", ""), _options.Text("by", "keys") == "pad" ? Device.Pad : Device.Keys));
         AddChild(Heavens = new Heavens(Palette.Half));
         Exchange? exchange = null;
+        Loading.Done("the sky");
         AddChild(View = new LandView(Land, Heavens)
         {
             Exact = _options.Has("out") && !timed,
@@ -92,7 +94,9 @@ public sealed partial class PlayScene : Node3D
                 script.Act(land);
             },
         });
+        Loading.Done("its look");
         View.AddChild(new SinkerView(View, Heavens));
+        Loading.Done("what stands on it");
         AddChild(_camera = new Camera3D { Fov = _options.Number("fov", 42f), Far = 1200f });
         bool empty = _options.Has("nobody") || (_view != null || _options.Has("turn")) && !_options.Has("at");
         if (!empty)
@@ -100,9 +104,11 @@ public sealed partial class PlayScene : Node3D
             exchange = new Exchange(Land, View);
             exchange.Carry(_options.Number("weight", 0.5f));
             var sketch = new Sketch();
+            Loading.Done("the little scenes");
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
             AddChild(Player = new Player(View, Heavens, Controls, exchange, _camera, hints));
-            AddChild(_pausing = new Pausing(Controls, sketch) { Changed = Follow, Hides = hints });
+            AddChild(_pausing = new Pausing(Controls, sketch, _options.Text("act", "").StartsWith("random:")) { Changed = Follow, Hides = hints });
+            Loading.Done("whoever is played");
             if (!alone)
             {
                 Controls.Lost = _pausing.Open;

@@ -191,35 +191,11 @@ public sealed partial class LandView : Node3D, IShows
         SetMeshSquares(2 * (_grid.Width - 1));
         Bind();
         Rehearse();
-        WarmUp(_grid.Settings);
+        Ahead.Practice.Wait();
         _helper = new Helper("land", Work);
     }
 
     public override void _ExitTree() => _helper.Dispose();
-
-    /// <summary>
-    /// Code is slow the first time, for it is compiled then, and again better once it has run thirty times. This gets both over with,
-    /// on a small land that nobody sees. Otherwise the first step would hold up the second or third picture for 40 ms.
-    /// </summary>
-    private static void WarmUp(FlowSettings settings)
-    {
-        var land = new Land(new FlowGrid(32, 32, settings));
-        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) land.Grid.Ground[land.Grid.At(x, y)] = x < 16 ? 6f : 0.2f * y;
-        var drift = new Drift(land.Grid);
-        var spray = new Spray(land);
-        var overflow = new Overflow(land.Grid);
-        var around = new Surroundings(land.Grid);
-        for (int n = 0; n < 40; n++)
-        {
-            land.Pour(-0.05f * land.Wide, 0f, 0.2f * land.Wide, land.PerStep(20));
-            land.Step();
-            drift.Step();
-            drift.Churned(16, 16, 2, 0.5f);
-            spray.Step();
-            overflow.Record();
-            around.Follow(0.25f);
-        }
-    }
 
     /// <summary>
     /// Has every material drawn in the first pictures, until the first step is taken over, though none of them shows anything yet. The

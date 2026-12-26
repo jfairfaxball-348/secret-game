@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace SecretGame.Kit;
@@ -50,6 +49,9 @@ internal sealed unsafe class Typist
         var search = (Search*)extra;
         Native.GetWindowThreadProcessId(window, out int process);
         if (process != search->Process || !Native.IsWindowVisible(window)) return 1;
+        // Windows adds windows of its own to a program, for example to show which keyboard is in use, and some of them count as visible. The engine's is called this.
+        char* name = stackalloc char[16];
+        if (!new ReadOnlySpan<char>(name, Native.GetClassName(window, name, 16)).SequenceEqual("Engine")) return 1;
         search->Found = window;
         return 0;
     }
@@ -61,12 +63,8 @@ internal sealed unsafe class Typist
             Console.WriteLine("stage: nobody can press keys there");
             return;
         }
-        var search = new Search { Process = _process };
-        while (search.Found == 0)
-        {
-            Thread.Sleep(50);
-            Native.EnumDesktopWindows(_desktop, &Look, (nint)Unsafe.AsPointer(ref search));
-        }
+        nint window;
+        while ((window = Window()) == 0) Thread.Sleep(50);
         var since = Stopwatch.StartNew();
         foreach (var (at, name, down) in _all)
         {
@@ -75,7 +73,15 @@ internal sealed unsafe class Typist
             var (key, place, later) = Keys[name];
             nint more = 1 | place << 16 | (later ? 1 << 24 : 0);
             if (!down) more |= unchecked((nint)0xC0000000);
-            Native.PostMessage(search.Found, down ? KeyDown : KeyUp, key, more);
+            Native.PostMessage(window, down ? KeyDown : KeyUp, key, more);
         }
+    }
+
+    /// <summary>The window of the program, or 0 while it has none.</summary>
+    private nint Window()
+    {
+        var search = new Search { Process = _process };
+        Native.EnumDesktopWindows(_desktop, &Look, (nint)(&search));
+        return search.Found;
     }
 }

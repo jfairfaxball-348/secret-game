@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode skip_vertex_transform;
+render_mode unshaded, skip_vertex_transform;
 #include "state.gdshaderinc"
 #include "look.gdshaderinc"
 #include "shade.gdshaderinc"
@@ -14,7 +14,6 @@ const float LAST = 30.0, WOUND = 12.0, FRAYS = 25.4;
 
 varying vec3 world;
 varying vec3 facing;
-varying float sun_here;
 
 vec3 point_at(int i) {
 	return texelFetch(points, ivec2(clamp(i, 0, int(LAST)), row), 0).xyz;
@@ -49,7 +48,6 @@ void vertex() {
 	facing = a * cos(angle) + b * sin(angle);
 	world = (MODEL_MATRIX * vec4(at + facing * thick, 1.0)).xyz;
 	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
-	NORMAL = (VIEW_MATRIX * vec4(facing, 0.0)).xyz;
 }
 
 void fragment() {
@@ -61,16 +59,7 @@ void fragment() {
 	// Where it was cut the bare fibre shows.
 	float mark = (UV.x - WOUND) / 3.6, away = abs(fract(mark) - 0.5) * 3.6, soft = max(fwidth(UV.x), 0.06);
 	float pale = max(smoothstep(0.62 + soft, 0.62 - soft, away) * step(WOUND, UV.x) * step(UV.x, FRAYS), smoothstep(FRAYS - 0.4, FRAYS + 1.2, UV.x));
-	ALBEDO = mix(vec3(0.050, 0.046, 0.042), mix(vec3(0.62, 0.57, 0.47), vec3(0.30, 0.31, 0.30), soaked), pale) * (0.45 + 0.75 * groove);
-	ROUGHNESS = mix(0.95, 0.45, soaked);
-	SPECULAR = 0.2;
-	AO = 0.6;
-	EMISSION = glow_tint * soaked * smoothstep(0.55, 1.0, yarn) * 0.16 * seen * step(UV2.x, 0.5);
-	sun_here = sunlit(world);
-}
-
-void light() {
-	vec3 lit = LIGHT_COLOR * ATTENUATION / PI;
-	if (LIGHT_IS_DIRECTIONAL) lit *= sun_here;
-	DIFFUSE_LIGHT += lit * clamp((dot(NORMAL, LIGHT) + 0.3) / 1.3, 0.0, 1.0);
+	vec3 colour = mix(vec3(0.050, 0.046, 0.042), mix(vec3(0.62, 0.57, 0.47), vec3(0.30, 0.31, 0.30), soaked), pale) * (0.45 + 0.75 * groove), normal = normalize(facing);
+	ALBEDO = colour * (sky_shed(normal) * 0.6 + sun_tint * sunlit(world) * clamp((dot(normal, sun_towards) + 0.3) / 1.3, 0.0, 1.0))
+		+ glow_tint * soaked * smoothstep(0.55, 1.0, yarn) * 0.16 * seen * step(UV2.x, 0.5);
 }

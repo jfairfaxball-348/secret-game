@@ -39,9 +39,10 @@ public sealed partial class Pausing : CanvasLayer
     /// <summary>What is not to be seen while this is.</summary>
     public CanvasLayer? Hides { get; init; }
 
-    public Pausing(Controls controls, Sketch sketch)
+    /// <param name="stays">The last word only goes on, for runs that press things at random.</param>
+    public Pausing(Controls controls, Sketch sketch, bool stays)
     {
-        (_controls, _sketch, _choosing) = (controls, sketch, new Choosing(controls.Preferences, Always));
+        (_controls, _sketch, _choosing) = (controls, sketch, new Choosing(controls.Preferences, Always) { Stays = stays });
         Layer = 10;
         ProcessMode = ProcessModeEnum.Always;
         // Before whoever is played, so that a press that opens or closes this does nothing else as well.

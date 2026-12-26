@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, skip_vertex_transform;
+render_mode unshaded, cull_disabled, skip_vertex_transform;
 #include "state.gdshaderinc"
 #include "look.gdshaderinc"
 #include "shade.gdshaderinc"
@@ -43,11 +43,6 @@ void fragment() {
 	vec3 view = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 normal = normalize(across * round_.x + upright * round_.y + view * sqrt(1.0 - r2));
 	sun_here = sunlit(world);
-	ALBEDO = vec3(0.0);
-	SPECULAR = 0.0;
-	ROUGHNESS = 1.0;
-	body = vec4(FLAKES_BRIGHT * 0.85, 0.8);
-	lie = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
-	EMISSION = silver_emission(FLAKES_BRIGHT * 0.8, 0.9, normal, normal, view, sky_at(reflect(-view, normal)), 1.0, 0.0);
-	NORMAL = lie;
+	ALBEDO = silver_emission(FLAKES_BRIGHT * 0.8, 0.9, normal, normal, view, sky_at(reflect(-view, normal)), 1.0, 0.0)
+		+ sun_tint * sun_here * silver_lit(normal, normal, view, sun_towards, vec4(FLAKES_BRIGHT * 0.85, 0.8));
 }

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, depth_prepass_alpha;
+render_mode unshaded, cull_back, depth_prepass_alpha;
 #include "state.gdshaderinc"
 #include "look.gdshaderinc"
 #include "shade.gdshaderinc"
@@ -83,11 +83,6 @@ void fragment() {
 	float folds = smoothstep(0.15, 0.70, rope);
 	vec3 flakes = mix(FLAKES_DARK, FLAKES_BRIGHT, folds);
 	sun_here = sunlit(world);
-	ALBEDO = vec3(0.0);
-	SPECULAR = 0.0;
-	ROUGHNESS = 1.0;
-	body = vec4(flakes, 0.95);
-	lie = normalize((VIEW_MATRIX * vec4(flake, 0.0)).xyz);
-	EMISSION = silver_emission(flakes, folds, normal, flake, view, sky_at(reflect(-view, normal)), 1.0, 0.0);
-	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
+	ALBEDO = silver_emission(flakes, folds, normal, flake, view, sky_at(reflect(-view, normal)), 1.0, 0.0)
+		+ sun_tint * sun_here * silver_lit(normal, flake, view, sun_towards, vec4(flakes, 0.95));
 }

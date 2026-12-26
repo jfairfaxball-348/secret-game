@@ -20,7 +20,7 @@ public static class ToyLand
     private readonly record struct Bend(float X, float Z, float Floor);
     private static readonly Bend[] Chute = [new(-29f, -34f, 16.1f), new(-19.6f, -23.8f, 16.0f), new(-13f, -15f, 14.6f), new(-6.5f, -6f, 12.7f), new(-1.5f, 1.5f, 11.7f)];
     private static readonly Bend[] Outflow = [new(17f, 18f, 9.3f), new(27f, 25f, 8.9f), new(38f, 31f, 8.0f), new(52f, 37f, 6.6f)];
-    private static readonly Bend[] Cut = [new(-43f, -13f, 9.6f), new(-38f, -4f, 9.2f), new(-34.5f, 7f, 8.6f), new(-29f, 15f, 8.2f), new(-22.5f, 24f, 7.7f), new(-21.3f, 31f, 7.4f)];
+    private static readonly Bend[] Cut = [new(-43f, -13f, 9.6f), new(-38f, -4f, 9.2f), new(-34.5f, 7f, 8.6f), new(-29f, 15f, 8.2f), new(-22.5f, 24f, 7.7f), new(-21.3f, 31f, 7.45f), new(-21.6f, 34.5f, 7.35f)];
     private static readonly Bend[] ToPond = [new(28f, -7f, 11.75f), new(22f, 1f, 10.9f), new(17f, 7f, 9.0f)];
 
     /// <summary>How far it is to a line of bends, and how high the line's floor is there.</summary>
@@ -55,7 +55,10 @@ public static class ToyLand
         return MathF.Min(a, b) - h * h / (4f * soft);
     }
 
-    /// <summary>How far from the middle of its channel, and how high that is, for a channel that winds twice round a place and down into it.</summary>
+    /// <summary>How much lower the spiral is after every turn.</summary>
+    private const float Deeper = 1.9f;
+
+    /// <summary>How far from the middle of its channel, and how high that is, for a channel that winds twice round a place and down into it. Outwards is positive.</summary>
     private static (float Off, float Floor) Winding(float x, float z)
     {
         float dx = x - Spiral.X, dz = z - Spiral.Y, r = MathF.Sqrt(dx * dx + dz * dz), turn = MathF.Atan2(dz, dx) / MathF.Tau;
@@ -63,8 +66,8 @@ public static class ToyLand
         const float outer = 11.7f, apart = 5f;
         if (turn < 0f) turn += 1f;
         float k = MathF.Round((outer - r) / apart - turn), whole = Math.Clamp(k, 0f, 1f) + turn, middle = outer - apart * whole;
-        if (r < 2.2f) return (0f, 4.6f);
-        return (r - middle, 7.4f - 1.4f * whole);
+        if (r < 2.2f) return (0f, 7.4f - 2f * Deeper);
+        return (r - middle, 7.4f - Deeper * whole);
     }
 
     private static float Height(float x, float z, uint noise)
@@ -108,17 +111,17 @@ public static class ToyLand
         (away, floor) = From(Outflow, x, z);
         h = Lower(h, floor + 0.12f * away * away, 0.6f);
 
-        // A block of hard rock with a narrow cut through it.
+        // A block of hard rock with a narrow cut through it, and on into the spiral.
         To(Gorge, 12.5f, 3f, 14.8f);
+        To(Spiral, 14.5f, 2.5f, 8.9f);
         (away, floor) = From(Cut, x, z);
         float steep = 1.5f + 0.5f * Noise.Fractal(x * 0.2f, z * 0.2f, noise, 2);
         h = Lower(h, floor + (away > steep ? 3.4f * (away - steep) : 0f), 0.3f);
-
-        To(Spiral, 14.5f, 2.5f, 8.9f);
         if (Away(Spiral, x, z) < 14.6f)
         {
+            // The wall between two turns is as high above the outer one all along, and wide enough on top that the cells do not make teeth of it.
             (away, floor) = Winding(x, z);
-            h = Lower(h, floor + 0.16f * away * away + 1.5f * TestLand.Smooth(1.7f, 2.4f, MathF.Abs(away)), 0.2f);
+            h = Lower(h, Lower(floor + 0.16f * away * away + 5f * MathF.Max(MathF.Abs(away) - 1.55f, 0f), floor + 2.1f + (away > 0f ? Deeper : 0f), 0.5f), 0.2f);
         }
 
         To(Mesa, 7f, 1.3f, MesaTop + 0.3f * Noise.Fractal(x * 0.3f, z * 0.3f, noise, 2));
@@ -154,8 +157,10 @@ public static class ToyLand
                 else if (Away(Pond, x, z) < 14.5f) level = PondLevel;
                 foreach (Vector3 step in Stairs) if (Away(new Vector2(step.X, step.Z), x, z) < 8f) level = step.Y - 0.05f;
                 // The one in the gorge has been running for a while.
-                var (off, bed) = Away(Spiral, x, z) < 14f && z > 26f ? Winding(x, z) : From(Cut, x, z);
-                if (off < 2.2f && x < -20f) level = MathF.Max(level, bed + 0.55f);
+                var (off, bed) = From(Cut, x, z);
+                if (off < 2.2f) level = MathF.Max(level, bed + 1.5f);
+                (off, bed) = Winding(x, z);
+                if (off < 2.2f && Away(Spiral, x, z) < 14f) level = MathF.Max(level, bed + 0.9f);
                 g.Depth[i] = MathF.Max(FlowGrid.Quantise(level - g.Ground[i]), 0f);
             }
 

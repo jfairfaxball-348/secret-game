@@ -1,6 +1,7 @@
 using Godot;
 using SecretGame.Game.Harness;
 using SecretGame.Game.Play;
+using SecretGame.Game.World;
 
 namespace SecretGame.Game;
 
@@ -9,6 +10,8 @@ public sealed partial class Main : Node
 {
     public override void _Ready()
     {
+        Loading.Done("the engine");
+        Ahead.Begin();
         RunOptions options = RunOptions.FromCommandLine();
         var scene = new PlayScene(options);
         AddChild(scene);
@@ -22,5 +25,17 @@ public sealed partial class Main : Node
                 Crop = options.Numbers("crop") is [var left, var top, var wide, var tall] ? new Rect2I((int)left, (int)top, (int)wide, (int)tall) : null,
                 Slit = options.Numbers("slit") is [var x0, var y0, var x1, var y1] ? [new Vector2I((int)x0, (int)y0), new Vector2I((int)x1, (int)y1)] : null,
             });
+    }
+
+    /// <summary>
+    /// The last thing we do, however the program is left. The engine never finishes if it is told to stop while more pipelines wait to be compiled than it compiles at a time, and that
+    /// is so during the first seconds of the first start ever. So this puts a piece of work at the end of that queue and waits for its turn, with the window already out of the way.
+    /// </summary>
+    public override void _ExitTree()
+    {
+        long last = WorkerThreadPool.AddTask(Callable.From(() => { }));
+        for (int n = 0; n < 10 && !WorkerThreadPool.IsTaskCompleted(last); n++) OS.DelayMsec(5);
+        if (!WorkerThreadPool.IsTaskCompleted(last)) DisplayServer.WindowSetMode(DisplayServer.WindowMode.Minimized);
+        WorkerThreadPool.WaitForTaskCompletion(last);
     }
 }

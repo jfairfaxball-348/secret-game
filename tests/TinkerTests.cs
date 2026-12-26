@@ -38,7 +38,17 @@ public class TinkerTests
         Land land = ToyLand.Make(256, 1);
         var before = land.Sinkers.All.Select(s => (s.At, s.Rests)).ToArray();
         double lake = Tinker.Fluid(land, ToyLand.Lake, 13f);
-        for (int i = 0; i < 1800; i++) land.Step();
+        // One floats down the spiral, round and round.
+        double Angle() => Math.Atan2(land.Sinkers.All[10].At.Z - ToyLand.Spiral.Y, land.Sinkers.All[10].At.X - ToyLand.Spiral.X);
+        double last = Angle(), turns = 0;
+        for (int i = 0; i < 1800; i++)
+        {
+            land.Step();
+            double now = Angle();
+            turns += Math.IEEERemainder(now - last, Math.Tau) / Math.Tau;
+            last = now;
+        }
+        Assert.True(turns > 0.3, $"{turns} turns, now at {land.Sinkers.All[10].At}");
         Assert.InRange(Tinker.Fluid(land, ToyLand.Lake, 13f), 0.97 * lake, 1.03 * lake);
         for (int k = 0; k < before.Length; k++)
         {

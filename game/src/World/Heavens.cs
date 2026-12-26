@@ -20,9 +20,8 @@ public sealed partial class Heavens : Node3D
 
     public Heavens(Palette palette)
     {
-        const int size = 1024;
-        _silk = Picture(size, Swatch.Silk(size));
-        _matter = Picture(size, Swatch.Matter(size));
+        _silk = Picture(Ahead.Patterns, Ahead.Silk.Result);
+        _matter = Picture(Ahead.Patterns, Ahead.Matter.Result);
 
         Sun = new DirectionalLight3D
         {

@@ -133,7 +133,7 @@ public class SomebodyTests
         play.For(1.5f);
         double before = 0, beyond = 0;
         foreach (int c in Grounds.CellsOf(land.Grid)) if (c / land.Grid.Stride > land.Grid.At(0, (int)land.CellY(6f)) / land.Grid.Stride) beyond += land.Grid.Depth[c]; else before += land.Grid.Depth[c];
-        Assert.True(beyond > 2 * before, $"{beyond} beyond, {before} before");
+        Assert.True(beyond > 10 * before, $"{beyond} beyond, {before} before");
     }
 
     [Fact]

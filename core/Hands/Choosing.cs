@@ -37,6 +37,8 @@ public sealed class Choosing(Preferences preferences, IReadOnlyDictionary<Source
 
     /// <summary>The player wants to stop playing.</summary>
     public bool Leaves { get; private set; }
+    /// <summary>Whoever only presses things at random never wants to, and plays on.</summary>
+    public bool Stays { get; init; }
 
     /// <summary>Counts the changes to what the player has set.</summary>
     public int Changes { get; private set; }
@@ -98,6 +100,7 @@ public sealed class Choosing(Preferences preferences, IReadOnlyDictionary<Source
         switch (At)
         {
             case Word.On: Open = false; return;
+            case Word.Leave when Stays: Open = false; return;
             case Word.Leave: Leaves = true; return;
             case Word.Shake: preferences.Shake = Less(preferences.Shake); break;
             case Word.Rumble: preferences.Rumble = Less(preferences.Rumble); break;

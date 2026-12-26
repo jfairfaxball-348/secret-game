@@ -138,6 +138,17 @@ public sealed class ChoosingTests
         Assert.True(choosing.Leaves);
     }
 
+    [Fact]
+    public void Whoever_plays_at_random_goes_on_playing_instead_of_leaving()
+    {
+        var choosing = new Choosing(new Preferences(new Bindings(Usual)), Always) { Stays = true };
+        choosing.Begin();
+        while (choosing.At != Choosing.Word.Leave) choosing.Press(Key(4));
+        choosing.Press(Key(Enter));
+        Assert.False(choosing.Leaves);
+        Assert.False(choosing.Open);
+    }
+
     private static List<(float At, Act? Now)> Play(Preferences preferences, float seconds, Func<float, Doings> who, Action<float, Hinting>? does = null)
     {
         var hinting = new Hinting(preferences);

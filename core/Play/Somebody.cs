@@ -28,6 +28,8 @@ public sealed class Somebody
     /// <summary>What they pour now, 0 to 1, and what they draw.</summary>
     public float Pouring { get; private set; }
     public float Drawing { get; private set; }
+    /// <summary>How hard they are pulled up now because they let go of weight in the air, 0 to 1. Their cord shows it.</summary>
+    public float Hoisted { get; private set; }
 
     public Somebody(SeenLand land, Exchange exchange)
     {
@@ -78,9 +80,12 @@ public sealed class Somebody
     /// </summary>
     private void Hang(float lost)
     {
-        const float hoist = 5f;
+        const float hoist = 5f, plain = 9f;
+        Hoisted = 0f;
         if (Body.OnGround || Body.Stance == Stance.Slam || lost == 0f) return;
-        Body.Shove(Vector3.Zero, new Vector3(0f, hoist * Heavy * lost / Mass, 0f));
+        float up = hoist * Heavy * lost / Mass;
+        Body.Shove(Vector3.Zero, new Vector3(0f, up, 0f));
+        Hoisted = Math.Clamp(up / (plain * Body.StepSeconds), 0f, 1f);
     }
 
     /// <summary>

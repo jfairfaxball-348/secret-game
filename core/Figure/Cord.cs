@@ -51,10 +51,11 @@ public sealed class Cord
         leaves = At[Wound - 1];
     }
 
-    public void Step(Body body, Pose pose, IGround ground)
+    /// <param name="hoisted">How hard they are pulled up by it, 0 to 1, for some other reason than that they hang.</param>
+    public void Step(Body body, Pose pose, IGround ground, float hoisted = 0f)
     {
         _time += Dt;
-        float w = body.Weight, hangs = body.Hanging ? 1f - 0.6f * w : 0f, was = _taut;
+        float w = body.Weight, hangs = MathF.Max(body.Hanging ? 1f - 0.6f * w : 0f, hoisted), was = _taut;
         _taut += (hangs - _taut) * (1f - MathF.Exp(-Dt / (hangs > _taut ? 0.05f : 0.16f)));
         if (hangs > 0.3f && was < 0.05f) _hum = 1f;
         _hum *= 1f - Dt / 0.5f;

@@ -113,7 +113,7 @@ public sealed partial class Player : Node3D
             {
                 _who.Step(wish);
                 tidings |= Body.Tidings;
-                _cord.Step(Body, _who.Bearing.Pose, _who.Ground);
+                _cord.Step(Body, _who.Bearing.Pose, _who.Ground, _who.Hoisted);
                 _plumb.Step(Body, _who.Bearing.Pose, _who.Ground);
                 _traces.Step();
                 Num3 busy = (_who.Pouring > 0f ? _who.Aim.Place : _who.Drawing > 0f ? _who.Aim.Source : Body.At) - Body.At;

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, skip_vertex_transform;
+render_mode unshaded, cull_disabled, skip_vertex_transform;
 #include "state.gdshaderinc"
 #include "look.gdshaderinc"
 #include "shade.gdshaderinc"
@@ -12,7 +12,6 @@ const float PULL = 22.0;
 varying vec3 world;
 varying vec3 facing;
 varying vec3 own; // its tone, whether it is silver, how deep in shade it lies
-varying float sun_here;
 
 vec3 turned(vec3 v, vec3 axis, float angle) {
 	float s = sin(angle), c = cos(angle);
@@ -41,18 +40,8 @@ void vertex() {
 
 void fragment() {
 	vec3 normal = normalize(facing);
-	sun_here = sunlit(world);
-	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
-	ALBEDO = mix(mix(bone, dust, 0.35) * own.x * mix(0.55, 1.0, own.z), vec3(0.5), own.y);
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.0;
+	vec3 colour = mix(mix(bone, dust, 0.35) * own.x * mix(0.55, 1.0, own.z), vec3(0.5), own.y);
 	// The side away from the sun has the light of the haze and of the ground.
-	EMISSION = glow_tint * own.y * 0.8 + ALBEDO * (sky_mist * 0.75 + sky_high * max(normal.y, 0.0) * 0.5 + sun_tint * 0.035);
-	AO = 0.45 + 0.45 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
-}
-
-void light() {
-	vec3 lit = LIGHT_COLOR * ATTENUATION / PI;
-	if (LIGHT_IS_DIRECTIONAL) lit *= sun_here;
-	DIFFUSE_LIGHT += lit * clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	vec3 shed = sky_mist * 0.75 + sky_high * max(normal.y, 0.0) * 0.5 + sun_tint * 0.035 + sky_shed(normal) * (0.45 + 0.45 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0));
+	ALBEDO = glow_tint * own.y * 0.8 + colour * (shed + sun_tint * sunlit(world) * clamp(dot(normal, sun_towards), 0.0, 1.0));
 }

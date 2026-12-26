@@ -44,7 +44,7 @@ public sealed partial class SinkerView : Node3D
         cord.SetShaderParameter("points", _points);
         cord.SetShaderParameter("soaked", 0.25f);
         var kinds = new ArrayMesh[LoomWeight.Kinds];
-        for (int k = 0; k < kinds.Length; k++) kinds[k] = Made(LoomWeight.Shape(k).Triangles(LoomWeight.Cell));
+        for (int k = 0; k < kinds.Length; k++) kinds[k] = Made(Ahead.Lumps[k].Result);
         ArrayMesh line = Lines.Tube();
         var patch = new PlaneMesh { Size = new Vector2(2f, 2f), SubdivideWidth = 15, SubdivideDepth = 15 };
         MeshInstance3D Part(Mesh mesh, ShaderMaterial look, bool shadow)

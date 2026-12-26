@@ -38,17 +38,23 @@ vec3 silver_emission(vec3 flakes, float folds, vec3 normal, vec3 flake, vec3 vie
 	return flakes * (satin * (1.0 - froth) + round_about * mix(0.35, 1.0, froth)) * (1.0 - 0.6 * shine) + own + mirror * shine;
 }
 
+// What it gives back of a light of strength one. All directions are of the same space. "stuff" is as in body.
+vec3 silver_lit(vec3 normal, vec3 flake, vec3 view, vec3 towards, vec4 stuff) {
+	vec3 between = normalize(towards + view);
+	// Flakes: a broad sheen where they face half way between eye and light.
+	float sheen = pow(clamp(dot(flake, between), 0.0, 1.0), 22.0);
+	float even = clamp((dot(normal, towards) + 0.2) / 1.2, 0.0, 1.0);
+	// The surface: a hard glint.
+	float rough = mix(0.34, 0.12, stuff.a), a2 = rough * rough * rough * rough;
+	float n_h = clamp(dot(normal, between), 0.0, 1.0), d = n_h * n_h * (a2 - 1.0) + 1.0;
+	float glint = min(a2 / (4.0 * d * d), 3.5) * step(0.0, dot(normal, towards));
+	return stuff.rgb * (even * mix(0.70, 0.17, stuff.a) + sheen * 0.45 * stuff.a) + glint * 0.16;
+}
+
+// For materials that are "unshaded" and add the sun themselves, with silver_lit(). The engine's own lighting takes the graphics driver one and a half seconds to prepare for each
+// material, and all it would add to drops, ropes and falls is the shadow of what stands on the land.
 void light() {
 	vec3 lit = LIGHT_COLOR * ATTENUATION / PI;
 	if (LIGHT_IS_DIRECTIONAL) lit *= sun_here;
-	vec3 between = normalize(LIGHT + VIEW);
-	float smooth_part = body.a;
-	// Flakes: a broad sheen where they face half way between eye and light.
-	float sheen = pow(clamp(dot(lie, between), 0.0, 1.0), 22.0);
-	float even = clamp((dot(NORMAL, LIGHT) + 0.2) / 1.2, 0.0, 1.0);
-	// The surface: a hard glint.
-	float rough = mix(0.34, 0.12, smooth_part), a2 = rough * rough * rough * rough;
-	float n_h = clamp(dot(NORMAL, between), 0.0, 1.0), d = n_h * n_h * (a2 - 1.0) + 1.0;
-	float glint = min(a2 / (4.0 * d * d), 3.5) * step(0.0, dot(NORMAL, LIGHT));
-	SPECULAR_LIGHT += lit * (body.rgb * (even * mix(0.70, 0.17, smooth_part) + sheen * 0.45 * smooth_part) + glint * 0.16);
+	SPECULAR_LIGHT += lit * silver_lit(NORMAL, lie, VIEW, LIGHT, body);
 }

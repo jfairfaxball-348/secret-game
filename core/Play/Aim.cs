@@ -112,7 +112,7 @@ public sealed class Aim(Footing ground)
         {
             float high = Height(d);
             // Far enough behind it, for whatever comes down there heaps up at first.
-            if (high < highest - 0.35f) return d + 1.5f;
+            if (high < highest - 0.35f) return MathF.Min(d + 2.5f, Farthest + 2.5f);
             highest = MathF.Max(highest, high);
         }
         return far;

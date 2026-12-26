@@ -125,6 +125,7 @@ public sealed partial class CaptureDirector : Node
             if (!CheckSize()) return;
             _ready = true;
             _firstPicture = Report.SinceLaunch();
+            Loading.Done("the first picture");
             if (_play > 0) _log.Tick();
             GetTree().Paused = false;
             return;
@@ -204,6 +205,7 @@ public sealed partial class CaptureDirector : Node
     {
         Godot.Collections.Dictionary report = Report.Environment();
         report["first_picture_ms"] = Math.Round(_firstPicture);
+        report["loading"] = Loading.Told;
         report["frames_simulated"] = _frame;
         if (_play > 0) report["timing"] = _log.Summary();
         else report["pictures"] = _frames;

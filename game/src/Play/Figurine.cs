@@ -30,7 +30,7 @@ public sealed partial class Figurine : MeshInstance3D
         land.Dress(_material);
         _material.SetShaderParameter("joints", _joints);
         _material.SetShaderParameter("shoulders", _rest[Joint.ShoulderL].Y);
-        Mesh = Made(Idol.Shape(build).Triangles(Idol.Cell));
+        Mesh = Made(build == Build.Default ? Ahead.Figure.Result : Idol.Shape(build).Triangles(Idol.Cell));
     }
 
     private static ArrayMesh Made(Solid.Mesh solid)
