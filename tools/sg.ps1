@@ -220,6 +220,13 @@ switch ($command) {
         & $KitExe walk "--keep=$Captures\worn" @rest; exit $LASTEXITCODE
     }
 
+    'tinker' {
+        # .\sg tinker [--each] [--seed=1]
+        # Lets a bot go about the land that is there to be played with and change it, saves it, loads it, and checks that all of it is still so. "--each": every change on a land of its own.
+        Build-Kit
+        & $KitExe tinker @rest; exit $LASTEXITCODE
+    }
+
     'prices' {
         # Measures what each rendering feature costs on this machine at 1920x1080.
         Build-All

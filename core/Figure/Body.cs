@@ -422,11 +422,13 @@ public sealed class Body
         Carried = Taken(ground);
         speed -= Carried;
         Vector3 along = Along(speed);
+        Impact = (speed - along).Length();
+        bool slammed = Stance == Stance.Slam;
+        // Whoever slams stands like a post. But on a slope, whoever holds the slip as well turns all of it into speed.
+        if (slammed && !_slipHeld) along = Vector3.Zero;
         Speed = along;
         _climb = Vector2.Dot(Slope, new Vector2(along.X, along.Z));
-        Impact = (speed - along).Length();
         Tidings |= Tidings.Landed;
-        bool slammed = Stance == Stance.Slam;
         (Plunging, _airSlip, _leapt) = (false, false, false);
         if (_slipHeld && new Vector2(along.X, along.Z).Length() > _t.GlideSlowest) { Become(Stance.Glide); }
         else

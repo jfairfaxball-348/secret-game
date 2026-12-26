@@ -79,6 +79,18 @@ public sealed class Land
     /// </summary>
     public long Dent(float x, float y, float radius, float metres) => Grid.Dent(CellX(x), CellY(y), Cells(radius), metres);
 
+    /// <summary>
+    /// So much fluid has just come down there out of the air, so fast. It wears the ground like any other fall, and throws aside what lies loose, unless the fluid is already
+    /// deep there. So whoever pours on sand gets a pool.
+    /// </summary>
+    public void Strike(float x, float y, float radius, float speed, long units)
+    {
+        const float digs = 0.08f, usual = 11f, cushion = 0.7f;
+        Grid.Strike(CellX(x), CellY(y), Cells(radius), Grid.Settings.FallBite * speed * speed);
+        float hard = speed / usual, deep = DepthAt(x, y) / cushion;
+        Grid.Dent(CellX(x), CellY(y), Cells(0.75f * radius), digs * (float)Grid.CubicMetresOf(units) * hard * hard / (1f + deep * deep), breaks: false);
+    }
+
     /// <summary>Something stands in the fluid there during the next step, and is this high at its top.</summary>
     public void Stand(float x, float y, float radius, float top) => Grid.Stand(CellX(x), CellY(y), Cells(radius), top);
 

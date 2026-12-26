@@ -137,6 +137,26 @@ public class SomebodyTests
     }
 
     [Fact]
+    public void A_pour_digs_where_it_comes_down_but_hardly_into_rock()
+    {
+        float Digs(float loose)
+        {
+            Land land = Level();
+            foreach (int c in Grounds.CellsOf(land.Grid)) land.Grid.Loose[c] = loose;
+            var play = new Playing(land, 0f, 0f, 0.01f, 1f);
+            long ground = land.Grid.GroundUnits() + land.Grid.SiltUnits();
+            play.For(2.5f, new Wish(default, Pour: 1f));
+            play.For(1f);
+            Assert.Equal(ground, land.Grid.GroundUnits() + land.Grid.SiltUnits());
+            float deepest = 0f;
+            for (float x = -4f; x <= 4f; x += 0.4f) for (float z = 2f; z <= 14f; z += 0.4f) deepest = MathF.Max(deepest, 10f - land.GroundAt(x, z));
+            return deepest;
+        }
+        float sand = Digs(3f), rock = Digs(0f);
+        Assert.True(sand > 0.3f && rock < 0.3f * sand, $"{sand} in what is loose, {rock} in rock");
+    }
+
+    [Fact]
     public void Fluid_that_runs_takes_the_light_ones_along_first()
     {
         float Went(float weight)

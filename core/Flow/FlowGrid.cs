@@ -237,6 +237,14 @@ public sealed partial class FlowGrid
 
     private readonly List<(Patch Patch, float Radius, float Top)> _stands = [];
 
+    /// <summary>
+    /// Fluid comes down there out of the air during the next step only, so hard (the square of a speed, as in <see cref="Falls"/>). It digs like any other fall, the less the
+    /// deeper the fluid is that it falls into.
+    /// </summary>
+    public void Strike(float centreX, float centreY, float radius, float power) => _strikes.Add((PatchOf(centreX, centreY, radius), power));
+
+    private readonly List<(Patch Patch, float Power)> _strikes = [];
+
     /// <summary>By how much whatever stood there in the last step was higher than the ground, for each cell where it was. If there is fluid in such a cell, that stands on top.</summary>
     internal readonly List<(int Cell, float By)> Raised = [];
 
@@ -248,7 +256,8 @@ public sealed partial class FlowGrid
     /// harder it is. Nothing is lost, and the outermost cells are left alone, or a hole would open in the side of the land. Returns how many units were moved.
     /// </summary>
     /// <param name="metres">How deep the middle gets in ground of hardness 1.</param>
-    public long Dent(float centreX, float centreY, float radius, float metres)
+    /// <param name="breaks">Whether it breaks rock, or only moves what lies loose.</param>
+    public long Dent(float centreX, float centreY, float radius, float metres, bool breaks = true)
     {
         Patch around = PatchOf(centreX, centreY, radius * DentThrows);
         (int x0, int x1, int y0, int y1) = (Math.Max(1, around.X0), Math.Min(Width - 2, around.X1), Math.Max(1, around.Y0), Math.Min(Height - 2, around.Y1));
@@ -264,7 +273,7 @@ public sealed partial class FlowGrid
                 if (want <= 0f) continue;
                 int i = At(x, y);
                 float lying = Loose[i], first = MathF.Min(lying, want);
-                long loose = (long)(first * PerUnit), rock = (long)(MathF.Min((want - first) / Hardness[i], Ground[i] - lying) * PerUnit);
+                long loose = (long)(first * PerUnit), rock = breaks ? (long)(MathF.Min((want - first) / Hardness[i], Ground[i] - lying) * PerUnit) : 0;
                 Loose[i] -= loose * Unit;
                 Ground[i] -= (loose + rock) * Unit;
                 dug += loose + rock;

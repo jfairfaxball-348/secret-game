@@ -21,6 +21,7 @@ public sealed partial class FlowGrid
     {
         MeasureSpeed();
         FindFalls();
+        AddStrikes();
         Wear();
         // Straight across the edges of cells one time and across their corners the next, or every heap would be a pyramid.
         if (Steps % SlideEvery == 0) Slide(Steps % (2 * SlideEvery) != 0);
@@ -69,6 +70,21 @@ public sealed partial class FlowGrid
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static Vector<float> Drop(ref float ground, ref float depth, int from, Vector<float> floor) =>
             Vector.MaxNative(Load(ref ground, from) + Load(ref depth, from) - floor, Vector<float>.Zero);
+    }
+
+    /// <summary>What was thrown falls too. It is narrower than a fall over an edge, and is lost sooner in deep fluid.</summary>
+    private void AddStrikes()
+    {
+        const float cushion = 1f / 0.5f;
+        foreach (var (patch, power) in _strikes)
+            for (int y = patch.Y0; y <= patch.Y1; y++)
+                for (int x = Math.Max(patch.X0, _from[y]), end = Math.Min(patch.X1, _to[y] - 1); x <= end; x++)
+                {
+                    int i = At(x, y);
+                    float held = Depth[i] * cushion;
+                    Falls[i] += power * patch.Soft(x, y) / (1f + held * held);
+                }
+        _strikes.Clear();
     }
 
     private void Wear()

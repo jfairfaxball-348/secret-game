@@ -10,12 +10,12 @@ namespace SecretGame.Core.Flow;
 public static class ToyLand
 {
     /// <summary>All places in metres from the middle, along x and z.</summary>
-    public static readonly Vector2 Lake = new(-29f, -34f), Dam = new(-19.6f, -23.8f), Sand = new(4f, -31f), Needle = new(17f, -15f), Pond = new(9f, 12f),
+    public static readonly Vector2 Lake = new(-29f, -34f), Gate = new(-19.6f, -23.8f), Sand = new(4f, -31f), Needle = new(17f, -15f), Pond = new(9f, 12f),
         Gorge = new(-35f, 5f), Spiral = new(-33f, 33f), Mesa = new(-6f, 35f), Bluff = new(41f, 9f), Scales = new(31f, 11f), Notch = new(49.5f, 36f), Start = new(-3f, -16f);
     /// <summary>One above the other, each running over into the next, and the last into the pond.</summary>
     public static readonly Vector3[] Stairs = [new(32f, 16.2f, -37f), new(35f, 13.9f, -21.5f), new(28f, 11.9f, -7f)];
 
-    private const float LakeLevel = 18.7f, PondLevel = 9.4f, MesaTop = 18.3f, BluffTop = 16.6f;
+    private const float LakeLevel = 18.85f, PondLevel = 9.4f, MesaTop = 18.3f, BluffTop = 16.6f;
 
     private readonly record struct Bend(float X, float Z, float Floor);
     private static readonly Bend[] Chute = [new(-29f, -34f, 16.1f), new(-19.6f, -23.8f, 16.0f), new(-13f, -15f, 14.6f), new(-6.5f, -6f, 12.7f), new(-1.5f, 1.5f, 11.7f)];
@@ -36,6 +36,15 @@ public static class ToyLand
         }
         return best;
     }
+
+    /// <summary>The gate of the lake: how high its floor is, and how wide the gap is on either side of the middle.</summary>
+    private const float GateFloor = 16f, Gap = 1.3f;
+    /// <summary>The way through it, out of the lake.</summary>
+    public static readonly Vector2 Outwards = Vector2.Normalize(new Vector2(-13f + 29f, -15f + 34f));
+
+    /// <summary>How far a place is beyond the gate, or before it if that is negative, and how far aside.</summary>
+    private static (float Beyond, float Aside) AtGate(float x, float z) =>
+        ((x - Gate.X) * Outwards.X + (z - Gate.Y) * Outwards.Y, MathF.Abs((x - Gate.X) * -Outwards.Y + (z - Gate.Y) * Outwards.X));
 
     private static float Away(Vector2 from, float x, float z) => MathF.Sqrt((x - from.X) * (x - from.X) + (z - from.Y) * (z - from.Y));
     /// <summary>1 inside a circle, 0 outside.</summary>
@@ -70,6 +79,14 @@ public static class ToyLand
         To(Lake, 10.5f, 3.5f, 16.1f);
         var (away, floor) = From(Chute, x, z);
         h = Lower(h, floor + 0.17f * away * away, 0.6f);
+        // A wall of rock across the way out, with a gap in it that is just wide enough for what stands there.
+        var (beyond, aside) = AtGate(x, z);
+        if (aside < 9f && MathF.Abs(beyond) < 6f)
+        {
+            float rough = Noise.Fractal(x * 0.45f, z * 0.45f, noise ^ 0x11u, 2);
+            if (aside < Gap + 0.2f && MathF.Abs(beyond) < 2.2f) h = MathF.Min(h, GateFloor);
+            h = MathF.Max(h, MathF.Min(20.3f + 0.35f * rough - 2.6f * MathF.Max(MathF.Abs(beyond + 0.5f * rough) - 1.4f, 0f), GateFloor + 5f * (aside - Gap)));
+        }
 
         foreach (Vector3 step in Stairs)
         {
@@ -123,6 +140,8 @@ public static class ToyLand
                 // What has to keep its shape for a while is of harder stuff.
                 float hard = MathF.Max(MathF.Max(Within(Away(Gorge, x, z), 14f, 3f), Within(Away(Spiral, x, z), 14f, 2f)), MathF.Max(Within(Away(Mesa, x, z), 9f, 1f), Within(Away(Bluff, x, z), 9.5f, 1f)));
                 hard = MathF.Max(hard, MathF.Max(1.5f * Within(Away(Needle, x, z), 3.5f, 0.5f), 0.5f * Within(From(Chute, x, z).Away, 3.5f, 1f)));
+                var (beyond, aside) = AtGate(x, z);
+                hard = MathF.Max(hard, 0.9f * Within(MathF.Max(MathF.Abs(beyond) * 1.6f, aside), 8f, 1f));
                 g.Layers.Tough[i] = Layers.Quantise(g.Layers.Tough[i] * (1f + 6f * hard));
 
                 float loose = 0f;
@@ -130,17 +149,8 @@ public static class ToyLand
                 float deep = 3.4f * Within(Away(Sand, x, z), 9.5f, 3f);
                 if (deep > 0f) loose = MathF.Min(deep, g.Ground[i] - 1f);
                 g.Loose[i] = FlowGrid.Quantise(loose);
-                // A wall of loose stuff in the way out of the lake.
-                Vector2 along = Vector2.Normalize(new Vector2(-13f + 29f, -15f + 34f));
-                float before = MathF.Abs((x - Dam.X) * along.X + (z - Dam.Y) * along.Y), aside = MathF.Abs((x - Dam.X) * -along.Y + (z - Dam.Y) * along.X);
-                if (aside < 8f)
-                {
-                    float across = aside / 8f, top = 19.3f + 0.9f * across * across - 6f * TestLand.Smooth(0.75f, 1f, across) - 0.62f * (MathF.Sqrt(before * before + 0.8f) - 0.9f) + 0.35f * Noise.Fractal(x * 0.35f, z * 0.35f, noise, 2), more = MathF.Max(FlowGrid.Quantise(top - g.Ground[i]), 0f);
-                    g.Loose[i] += more;
-                    g.Ground[i] += more;
-                }
                 float level = float.MinValue;
-                if (Away(Lake, x, z) < 15f && (x - Dam.X) * along.X + (z - Dam.Y) * along.Y < 0f) level = LakeLevel;
+                if (Away(Lake, x, z) < 15f && AtGate(x, z).Beyond < 0f) level = LakeLevel;
                 else if (Away(Pond, x, z) < 14.5f) level = PondLevel;
                 foreach (Vector3 step in Stairs) if (Away(new Vector2(step.X, step.Z), x, z) < 8f) level = step.Y - 0.05f;
                 // The one in the gorge has been running for a while.
@@ -148,7 +158,6 @@ public static class ToyLand
                 if (off < 2.2f && x < -20f) level = MathF.Max(level, bed + 0.55f);
                 g.Depth[i] = MathF.Max(FlowGrid.Quantise(level - g.Ground[i]), 0f);
             }
-        land.PouredUnits += g.FluidUnits();
 
         land.Springs.Add(new Spring(Stairs[0].X, Stairs[0].Z, 1.5f, land.PerStep(1.8)));
         land.Springs.Add(new Spring(-42f, -11f, 1.5f, land.PerStep(4.5)));
@@ -178,6 +187,17 @@ public static class ToyLand
         s.Add(-7f, -38f, 1.1f, 1.5f, 10f, 0.30f, 0.1f);
         s.Add(-9.5f, -35f, 1.1f, 1.5f, 10f, 0.45f, 1.7f);
         s.Add(-5.8f, -34f, 1.1f, 1.5f, 10f, 0.02f, 3.0f);
+        // The gate of the lake. Whoever empties it lets it rise.
+        s.Add(Gate.X, Gate.Y, 1.6f, 3.9f, 28f, 0.78f, 0.86f);
+        // Where one stands there is no fluid. Otherwise it would run off over the top of it in the first second.
+        for (int row = 0; row < size; row++)
+            for (int column = 0; column < size; column++)
+            {
+                float x = (column + 0.5f) / size * 100f - 50f, z = (row + 0.5f) / size * 100f - 50f;
+                foreach (Sinker one in s.All)
+                    if (one.Full >= Sinker.Floats && Away(new Vector2(one.At.X, one.At.Z), x, z) < one.Radius + 0.2f) g.Depth[g.At(column, row)] = 0f;
+            }
+        land.PouredUnits += g.FluidUnits();
         return land;
     }
 }

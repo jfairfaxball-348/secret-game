@@ -14,6 +14,9 @@ public sealed class Somebody
     /// <summary>How much their arms show that they pour and draw, 0 to 1, and how far they bend down for it.</summary>
     private float _pours, _draws, _low;
 
+    /// <summary>Where they last ploughed the ground up.</summary>
+    private Vector2 _ploughed;
+
     public Body Body { get; } = new();
     public Bearing Bearing { get; } = new();
     public Exchange Exchange { get; }
@@ -60,10 +63,22 @@ public sealed class Somebody
         Marks();
         Arms(wish);
         Hands(wish);
+        Driven();
     }
 
     /// <summary>How hard they are to push, in the measure of <see cref="Sinker.Mass"/>.</summary>
-    public float Mass => 0.15f + 3.2f * Body.Weight;
+    public float Mass => 0.15f + Heavy * Body.Weight;
+    private const float Heavy = 3.2f;
+
+    /// <summary>How much of the push that a pour gives comes to be. All of it would send whoever is nearly empty over the moon.</summary>
+    private const float Push = 0.55f;
+
+    /// <summary>What they pour pushes them the other way, the more the less there is left of them: in the air, and wherever they float. On the ground their feet hold them.</summary>
+    private void Driven()
+    {
+        if (Pouring <= 0f || Rides >= 0 || Body.OnGround && !Body.Afloat) return;
+        Body.Shove(Vector3.Zero, _aim.Speed * (-Push * Pouring * Heavy * Vessel.PourRate / Vessel.Most / Mass * Body.StepSeconds));
+    }
 
     // ---- what is in the way ----------------------------------------------------------------------------
 
@@ -99,8 +114,9 @@ public sealed class Somebody
         float w = Body.Weight;
         if (Bearing.Stepped >= 0) Tread(Bearing.SteppedAt, Bearing.SteppedHard, w);
         Tidings news = Body.Tidings;
-        if (news == Tidings.None) return;
         var at = new Vector2(Body.At.X, Body.At.Z);
+        Plough(at, w);
+        if (news == Tidings.None) return;
         // Whoever comes down on deep fluid never gets to the ground, and whoever stands on something else does not touch it.
         bool wet = Wet(Body.At), bare = Rides < 0 && Ground.Has(at.X, at.Y) && Body.At.Y - Ground.GroundAt(at.X, at.Y) < 0.4f;
         if ((news & Tidings.Slammed) != 0)
@@ -136,6 +152,20 @@ public sealed class Somebody
         if (w < 0.45f || Rides >= 0 || at.Y - Ground.GroundAt(at.X, at.Z) > 0.3f) return;
         float heavy = (w - 0.45f) / 0.55f;
         Exchange.Dent(there, 0.45f + 0.15f * heavy, 0.13f * hard * heavy * MathF.Sqrt(heavy), 1);
+    }
+
+    /// <summary>Whether they plough the ground up now: whoever is heavy and slides does. Fluid finds that furrow.</summary>
+    public bool Ploughs => Body.Weight > 0.4f && Rides < 0 && Body.OnGround && (Body.Stance is Stance.Slip or Stance.Glide || Body.Losing && !Body.Scrambling) && !Body.Afloat;
+
+    private void Plough(Vector2 at, float w)
+    {
+        if (!Ploughs) { _ploughed = at; return; }
+        if ((at - _ploughed).Length() < 0.4f) return;
+        float heavy = (w - 0.4f) / 0.6f;
+        // Behind them, or they would run into what they heap up.
+        Vector2 behind = at - Body.Level * 0.05f;
+        if (Ground.Has(behind.X, behind.Y)) Exchange.Dent(behind, 0.5f + 0.3f * heavy, 0.05f + 0.24f * heavy, 1);
+        _ploughed = at;
     }
 
     /// <summary>The ground shakes, and what stands on it near by is thrown up, the lighter it is the higher.</summary>
@@ -182,7 +212,7 @@ public sealed class Somebody
     {
         Vector3 left = Bearing.Pose[Joint.FingersL], right = Bearing.Pose[Joint.FingersR];
         // Out of the hand, as soon as that is raised.
-        _aim.Pour(Body, right, _pours > 0.5f && Exchange.Weight > 0f ? wish.Pour : 0f, Rides);
+        _aim.Pour(Body, right, _pours > 0.5f && Exchange.Weight > 0f ? wish.Pour : 0f, Rides, !Body.OnGround && (wish.Held & Deeds.Jump) != 0);
         _aim.Draw(Body, (left + right) * 0.5f, _draws > 0.35f ? wish.Draw : 0f, Rides);
         Pouring = _aim.Strength;
         Drawing = _aim.Found ? wish.Draw : 0f;

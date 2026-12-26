@@ -7,7 +7,7 @@ namespace SecretGame.Core.Play;
 /// <summary>
 /// Where somebody pours to, and from where they draw. Nobody ever has to aim. How hard they pour says how far it goes, and their own speed takes it further. It leans towards a
 /// sinker that is more or less in front of them. It never falls on a slope from which it would only run back to their feet, if the crest is near enough to reach
-/// over. And drawing finds the deepest fluid ahead, unless they stand in some already.
+/// over. Whoever holds on to a jump pours straight down, and is lifted by it. And drawing finds the deepest fluid ahead, unless they stand in some already.
 /// </summary>
 public sealed class Aim(Footing ground)
 {
@@ -17,6 +17,9 @@ public sealed class Aim(Footing ground)
     private const float Begins = 0.35f, Swells = 0.8f;
     /// <summary>How far off somebody can draw from, and how much lower that may lie.</summary>
     private const float Draws = 8f, Lower = 11f;
+
+    /// <summary>How fast it leaves whoever pours down in the air, and how fast at most against the way that they want to go.</summary>
+    private const float Down = 9f, Back = 5f;
 
     private bool _pours, _draws;
     private float _swollen = Begins;
@@ -45,7 +48,8 @@ public sealed class Aim(Footing ground)
     /// <summary>Call in every step of the body.</summary>
     /// <param name="asked">How hard is asked for, 0 to 1.</param>
     /// <param name="rides">The sinker that they stand on, or -1.</param>
-    public void Pour(Body body, Vector3 hand, float asked, int rides)
+    /// <param name="hangs">Whether they are in the air and hold on to the jump.</param>
+    public void Pour(Body body, Vector3 hand, float asked, int rides, bool hangs)
     {
         _steps++;
         if (asked <= 0f) { (_pours, _swollen, Strength, Into) = (false, Begins, 0f, -1); return; }
@@ -53,6 +57,11 @@ public sealed class Aim(Footing ground)
         Strength = MathF.Min(asked, _swollen);
         if (!_pours || _steps % 4 == 0) Choose(body, hand, rides);
         Vector3 wanted = Launch(hand, Place, _arc);
+        if (hangs && Into < 0)
+        {
+            wanted = new Vector3(-Back * body.Wanted.X, -Down, -Back * body.Wanted.Y);
+            Place = new Vector3(body.At.X, ground.Land.Has(body.At.X, body.At.Z) ? Surface(new Vector2(body.At.X, body.At.Z)) : body.At.Y - 6f, body.At.Z);
+        }
         // It swings over from one place to the next.
         Speed = _pours ? Vector3.Lerp(Speed, wanted, 1f - MathF.Exp(-Body.StepSeconds / 0.07f)) : wanted;
         _pours = true;

@@ -102,4 +102,25 @@ public class LandFileTests
         for (int i = 0; i < 100; i++) land.Step();
         Assert.Equal(0, land.Unaccounted);
     }
+
+    /// <summary>Written in Session 05, with one of each kind that stands, hangs, floats, is stacked, hangs from a line with another or fell off, and some fluid in the air.</summary>
+    [Fact]
+    public void Version_2_still_opens()
+    {
+        Land land = LandFile.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "data", "land-v2.land")));
+        FlowGrid g = land.Grid;
+        Assert.Equal((48, 48, 700L), (g.Width, g.Height, g.Steps));
+        Assert.Equal((2978819593L, 341983L, 10941305L, 645902L), (g.GroundUnits(), g.LooseUnits(), g.FluidUnits(), g.SiltUnits()));
+        Assert.Equal((9983820L, 663397L, 1761900L, 141018L), (land.PouredUnits, land.DrawnUnits, land.SprungUnits, land.DrainedUnits));
+        Assert.Equal((105696L, 0L, 58890L, 13), (land.Sinkers.LostUnits, land.Flights.LostUnits, land.Flights.Units, land.Flights.All.Count));
+        List<Sinker> all = land.Sinkers.All;
+        Assert.Equal([308029L, 298970L, 21743L, 815372L, 90597L, 72477L, 108716L, 0L], all.Select(s => s.Held));
+        Assert.Equal([-1, -1, -1, -1, -1, 6, 5, -1], all.Select(s => s.Partner));
+        Assert.Equal([true, true, false, true, true, false, true, false], all.Select(s => s.Rests));
+        Assert.Equal((3, true, 1.6f, 2.2f, 0.4f), (all[4].On, all[7].Gone, all[0].Radius, all[0].Tall, all[0].Turn));
+        Assert.Equal(0x188749B9FF295194UL, land.Fingerprint());
+        Assert.Equal(0, land.Unaccounted);
+        for (int i = 0; i < 100; i++) land.Step();
+        Assert.Equal(0, land.Unaccounted);
+    }
 }

@@ -95,6 +95,7 @@ public sealed class Flights(Land land)
         if (!land.Has(l.At.X, l.At.Z) && surface - to.Y > 1.5f) return false;
         long landed = land.Pour(to.X, to.Z, l.Radius, l.Units);
         LostUnits += l.Units - landed;
+        land.Strike(to.X, to.Z, l.Radius, l.Speed.Length(), landed);
         News.Add(new Landing(new Vector3(to.X, surface, to.Z), l.Speed, landed, -1));
         return true;
     }
@@ -112,7 +113,7 @@ public sealed class Flights(Land land)
             float off = MathF.Sqrt(away), above = to.Y - s.At.Y;
             Vector2 way = off > 0.05f ? new Vector2(dx, dz) / off : Vector2.UnitX;
             // How hard it is hit goes by how much of it that is.
-            land.Sinkers.Push(k, l.Speed * new Vector3(1f, 0.4f, 1f) * (float)(share * 2.0));
+            land.Sinkers.Push(k, l.Speed * new Vector3(1f, 0.4f, 1f) * (float)(share * 0.7));
             if (l.At.Y >= s.Top - 0.05f && off < s.Radius * Sinker.Narrow + 0.1f)
             {
                 long stays = land.Sinkers.Fill(k, l.Units);

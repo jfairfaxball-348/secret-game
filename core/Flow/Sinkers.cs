@@ -89,6 +89,9 @@ public sealed class Sinkers(Land land)
         s.Held = (long)(s.Most * (double)Math.Clamp(full, 0f, 1f));
         s.Under = Floor(s, x, z, out _);
         s.At = new Vector3(x, s.Under + (s.Full < Sinker.Hangs ? High * (1f - s.Full / Sinker.Hangs) : 0f), z);
+        s.Rests = s.Full >= Sinker.Floats;
+        var (surface, share, _) = Fluid(s);
+        if (s.Rests && share > 0.3f) s.Sunk = Math.Clamp((surface - s.At.Y) / tall, 0f, 1f);
         All.Add(s);
         return s;
     }
@@ -250,7 +253,7 @@ public sealed class Sinkers(Land land)
         {
             float high = s.Under + High * (1f - load / Sinker.Hangs);
             up += Math.Clamp(1.5f * (high - s.At.Y) - 2.3f * up, -6f, 5f) * dt;
-            level *= 1f - 0.35f * dt;
+            level *= 1f - 0.6f * dt;
             // It wants to stay over the land.
             float half = 0.5f * land.Wide - 2f;
             level -= new Vector2(Beyond(s.At.X, half), Beyond(s.At.Z, half)) * (0.5f * dt);

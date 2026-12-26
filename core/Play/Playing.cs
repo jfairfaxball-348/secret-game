@@ -40,15 +40,31 @@ public sealed class Playing
     /// <summary>A thirtieth of a second.</summary>
     public void Step(Wish wish)
     {
-        Exchange.HandOver();
-        Exchange.Act();
-        Land.Step();
-        Show();
+        Before();
         for (int i = 0; i < Between; i++, wish = wish.Again)
         {
             Seen.Blend = (i + 1f) / Between;
             Who.Step(wish);
         }
+    }
+
+    /// <summary>The same for a bot, which is asked in every step of the body.</summary>
+    public void Let(Func<Wish> decide)
+    {
+        Before();
+        for (int i = 0; i < Between; i++)
+        {
+            Seen.Blend = (i + 1f) / Between;
+            Who.Step(decide());
+        }
+    }
+
+    private void Before()
+    {
+        Exchange.HandOver();
+        Exchange.Act();
+        Land.Step();
+        Show();
         Seconds += Land.Grid.Settings.StepSeconds;
     }
 
