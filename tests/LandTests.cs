@@ -244,11 +244,12 @@ public class LandFlowTests
 
     private static float DepthAt(Land land, float x, float y) => LandPicture.Smooth(land.Grid, land.Grid.Depth, land.CellX(x), land.CellY(y));
 
-    /// <summary>Fluid that outruns the waves on its own surface breaks into pieces with dry ground between them.</summary>
+    /// <summary>Without <see cref="FlowSettings.Carry"/> it breaks into a ladder of waves with dry ground between them.</summary>
     [Theory]
     [InlineData(0.3f)]
     [InlineData(0.6f)]
     [InlineData(1f)]
+    [InlineData(1.6f)]
     public void A_stream_down_a_slope_stays_whole(float slope)
     {
         Land land = Stream(0.4f, slope);
@@ -260,6 +261,31 @@ public class LandFlowTests
             most = MathF.Max(most, depth);
         }
         Assert.True(least > 0.06f && least > 0.3f * most, $"between {least:F3} and {most:F3} m deep along its middle");
+    }
+
+    /// <summary>
+    /// Fluid let go in bursts runs down as surges that can still be told apart far below, and are still joined to each other.
+    /// This is most of what there is to watch, and is easily lost: too much smoothing of any kind makes one even sheet of it.
+    /// </summary>
+    [Theory]
+    [InlineData(0.6f)]
+    [InlineData(1f)]
+    public void Surges_stay_surges(float slope)
+    {
+        float c = MathF.Cos(0.4f), s = MathF.Sin(0.4f), least = float.MaxValue, most = 0f;
+        Land land = Grounds.Of(128, (x, y) => 40f - slope * (x * c + y * s));
+        for (int i = 0; i < 1200; i++)
+        {
+            // One second in every three.
+            if (i % 90 < 30) land.Pour(-14f * c, -14f * s, 2f, land.PerStep(15));
+            land.Grid.Step(wear: false);
+            if (i < 900) continue;
+            float depth = DepthAt(land, 10f * c, 10f * s);
+            least = MathF.Min(least, depth);
+            most = MathF.Max(most, depth);
+        }
+        Assert.True(least > 0.06f, $"dry between surges: {least:F3} m");
+        Assert.True(most > 1.4f * least, $"between {least:F3} and {most:F3} m deep, 24 m from the source");
     }
 
     /// <summary>Straight down the slope, whichever way that is, and as wide and as fast at every angle to the grid.</summary>

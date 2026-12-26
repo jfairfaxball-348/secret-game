@@ -50,17 +50,17 @@ public sealed record FlowSettings
 
     /// <summary>
     /// Drag that grows with the square of speed. On a slope S the fluid settles at the square root of S over this, times the
-    /// speed of waves on its own surface. Much below 0.5 it outruns its waves on any hill, and breaks into separate ropes
-    /// with dry ground between them.
+    /// speed of waves on its own surface.
     /// </summary>
     public float Roughness { get; init; } = 0.35f;
 
     /// <summary>
-    /// How fast motion is carried along by the fluid, as a multiple of the fluid's own speed. Without it a stream on a steep,
-    /// even slope breaks into a ladder of separate waves. Swellings in a stream run at one and a half times its speed, so
-    /// from there on up they can no longer outrun what feeds them, and it stays whole on any slope.
+    /// How fast motion is carried along by the fluid, as a multiple of the fluid's own speed. At 0 a stream on a steep slope
+    /// breaks into a ladder of separate waves with dry ground between them. At 1, as in any real fluid, it stays whole, and a
+    /// surge keeps its round front and long tail as far as it runs. At 1.5, which is as fast as swellings travel, every surge
+    /// is ironed flat on its way.
     /// </summary>
-    public float Carry { get; init; } = 1.5f;
+    public float Carry { get; init; } = 1f;
 
     public float MaxSpeed { get; init; } = 12f;
 
