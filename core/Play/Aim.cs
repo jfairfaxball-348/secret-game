@@ -64,7 +64,7 @@ public sealed class Aim(Footing ground)
         var at = new Vector2(body.At.X, body.At.Z);
         Vector2 ahead = body.Ahead;
         float far = Nearest + (Farthest - Nearest) * MathF.Pow(Strength, 1.25f) + MathF.Max(Vector2.Dot(body.Level, ahead), 0f) * 0.4f;
-        Into = Faced(at, ahead, 0.45f, far + 2.5f, rides, Into, s => s.Top < hand.Y + 7f && s.Full < 0.999f, out SeenSinker best);
+        Into = Faced(at, ahead, 0.45f, far + 2.5f, rides, Into, hand.Y, false, out SeenSinker best);
         if (Into >= 0)
         {
             // Where it will be by the time.
@@ -120,7 +120,8 @@ public sealed class Aim(Footing ground)
 
     /// <summary>The sinker that is most in front of somebody, of those that will do, or -1. The one they had before counts a little more than others.</summary>
     /// <param name="aside">How far to the side it may be, in radians.</param>
-    private int Faced(Vector2 at, Vector2 ahead, float aside, float far, int rides, int before, Predicate<SeenSinker> will, out SeenSinker best)
+    /// <param name="draws">Whether they want something out of it. If not, it must have room.</param>
+    private int Faced(Vector2 at, Vector2 ahead, float aside, float far, int rides, int before, float hand, bool draws, out SeenSinker best)
     {
         int found = -1;
         float least = 1f;
@@ -129,7 +130,7 @@ public sealed class Aim(Footing ground)
         {
             Vector2 to = new Vector2(s.At.X, s.At.Z) - at;
             float away = to.Length();
-            if (k == rides || away > far + s.Radius || !will(s)) continue;
+            if (k == rides || away > far + s.Radius || !(draws ? s.Full > 0.004f && MathF.Abs(s.Top - hand) < Lower : s.Full < 0.999f && s.Top < hand + 7f)) continue;
             float turn = MathF.Abs(MathF.Atan2(to.X * ahead.Y - to.Y * ahead.X, Vector2.Dot(to, ahead)));
             // Close by it takes up more room.
             turn = MathF.Max(turn - MathF.Atan(0.6f * s.Radius / MathF.Max(away, 0.5f)), 0f);
@@ -186,7 +187,7 @@ public sealed class Aim(Footing ground)
     {
         var at = new Vector2(body.At.X, body.At.Z);
         Vector2 ahead = body.Ahead;
-        Of = Faced(at, ahead, 0.6f, Draws, -1, Of, s => s.Full > 0.004f && MathF.Abs(s.Top - hand.Y) < Lower, out SeenSinker best);
+        Of = Faced(at, ahead, 0.6f, Draws, -1, Of, hand.Y, true, out SeenSinker best);
         if (Of < 0 && rides >= 0)
             foreach (var (k, s) in ground.Around) if (k == rides && s.Full > 0.01f) (Of, best) = (k, s);
         if (Of >= 0)

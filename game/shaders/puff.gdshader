@@ -30,6 +30,6 @@ void vertex() {
 
 void fragment() {
 	float torn = texture(matter, at * 0.16 + own.x * 7.0 + own.z * 0.04).g, edge = 1.0 - smoothstep(0.15, 0.95, length(at) + (torn - 0.5) * 1.1);
-	ALBEDO = dust * light_ * (0.8 + 0.5 * torn);
+	ALBEDO = dust * light_ * (1.02 + 0.70 * torn);
 	ALPHA = own.y * edge * clear_ * (1.0 - own.z) * (1.0 - own.z);
 }

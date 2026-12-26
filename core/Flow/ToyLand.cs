@@ -106,7 +106,7 @@ public static class ToyLand
 
         To(Mesa, 7f, 1.3f, MesaTop + 0.3f * Noise.Fractal(x * 0.3f, z * 0.3f, noise, 2));
         To(Bluff, 7.5f, 1.4f, BluffTop + 0.3f * Noise.Fractal(x * 0.3f, z * 0.3f, noise, 2));
-        To(Needle, 1.75f, 0.95f, 21.2f);
+        To(Needle, 1.75f, 0.95f, 18.6f);
         return h;
     }
 

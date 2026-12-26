@@ -19,6 +19,7 @@ public sealed partial class Traces : Node3D
     private readonly Onlooker _eye;
     private readonly Marks _prints, _breaks;
     private readonly Puffs _puffs;
+    private readonly Clods _clods;
     private readonly Likeness _likeness;
     private float _trail;
 
@@ -37,6 +38,7 @@ public sealed partial class Traces : Node3D
         AddChild(_prints = new Marks(marks, 200, 3));
         AddChild(_breaks = new Marks(marks, 14, 26));
         AddChild(_puffs = new Puffs(Look("puff", 1)));
+        AddChild(_clods = new Clods(view.Seen, Look("clod", 0)));
     }
 
     /// <summary>Call after every step of theirs.</summary>
@@ -77,6 +79,7 @@ public sealed partial class Traces : Node3D
         _prints.Send();
         _breaks.Send();
         _puffs.Send();
+        _clods.Send();
     }
 
     private static System.Numerics.Vector2 Flat(Vector3 at) => new(at.X, at.Z);
@@ -120,6 +123,7 @@ public sealed partial class Traces : Node3D
         {
             if (force > 0.12f && Bare) _breaks.Leave(at.X, at.Z, 0.45f + 2.0f * force, 0.05f + 0.13f * force, Silver(w), 0.25f + 0.75f * force, 6f + 24f * w, now);
             _puffs.Ring(at, 4 + (int)(7f * force), 1.2f + 3.2f * force, 0.32f + 0.45f * force, 0.16f + 0.34f * force, 0.9f + 0.6f * force, now);
+            if (Bare && force > 0.15f) _clods.Throw(at, 0.3f + 0.6f * force, (int)(26f * force), 3f + 5f * force, 0.05f + 0.10f * force, 0.4f * Silver(w), now);
         }
         _eye.Shake(0.15f + 0.55f * force);
         _controls.Rumble(0.25f * hard, 0.15f + 0.6f * force, 0.08f + 0.10f * force);
@@ -132,7 +136,10 @@ public sealed partial class Traces : Node3D
         else
         {
             if (Bare) _breaks.Leave(at.X, at.Z, 1.2f + 3.0f * force, 0.09f + 0.22f * force, Silver(w), 1f, 12f + 30f * w, now);
-            _puffs.Ring(at, 9 + (int)(9f * force), 2.6f + 6.5f * force, 0.5f + 0.8f * force, 0.28f + 0.35f * force, 1.3f + 0.7f * force, now);
+            _puffs.Ring(at, 9 + (int)(9f * force), 3.0f + 8f * force, 0.5f + 0.9f * force, 0.36f + 0.40f * force, 1.3f + 0.7f * force, now);
+            // What rises over it stays longer than what runs away along the ground.
+            _puffs.Ring(at, 3 + (int)(4f * force), 0.8f + 1.4f * force, 0.7f + 0.9f * force, 0.30f + 0.30f * force, 1.8f + 1.2f * force, now);
+            if (Bare) _clods.Throw(at, 0.5f + 1.2f * force, 10 + (int)(50f * force), 5.5f + 8f * force, 0.09f + 0.19f * force, 0.25f * Silver(w), now);
         }
         _eye.Shake(0.45f + 0.55f * force);
         _controls.Rumble(0.4f, 0.5f + 0.5f * force, 0.16f + 0.18f * force);
@@ -154,6 +161,7 @@ public sealed partial class Traces : Node3D
         {
             _breaks.Leave(at.X, at.Z, k.Radius * (1.35f + 1.3f * force), k.Radius * 0.85f, Silver(k.Spilled > 0 ? 1f : 0f), Mathf.Min(0.3f + force, 1f), 14f + 26f * force, now);
             _puffs.Ring(at, 8 + (int)(10f * Mathf.Min(force, 1f)), k.Radius * 1.4f + 5f * force, 0.45f * k.Radius + 0.6f * force, 0.24f + 0.3f * Mathf.Min(force, 1f), 1.2f + 0.6f * force, now);
+            if (force > 0.08f) _clods.Throw(at, k.Radius, 6 + (int)(46f * Mathf.Min(force, 1.2f)), 3f + 7f * force, 0.06f + 0.16f * Mathf.Min(force, 1f), k.Spilled > 0 ? 0.4f : 0f, now);
         }
         _eye.Shake((0.18f + 0.75f * force) * near);
         _controls.Rumble(0.3f * force * near, 0.8f * force * near, 0.10f + 0.16f * force);
@@ -167,6 +175,7 @@ public sealed partial class Traces : Node3D
         {
             if (Bare) _breaks.Leave(at.X, at.Z, 0.5f + 1.1f * w, 0.05f + 0.06f * w, Silver(w), 0.4f + 0.6f * w, 6f + 20f * w, now);
             _puffs.Ring(at, 4 + (int)(4f * w), 1.3f + 2.2f * w, 0.30f + 0.25f * w, 0.16f + 0.22f * w, 0.9f, now);
+            if (Bare && w > 0.3f) _clods.Throw(at, 0.35f, (int)(14f * w), 2.5f + 3f * w, 0.04f + 0.06f * w, 0.3f * Silver(w), now);
         }
         _eye.Shake(0.15f + 0.35f * w);
         _controls.Rumble(0.2f, 0.2f + 0.5f * w, 0.09f);
