@@ -1,7 +1,19 @@
+using System.Numerics;
 using System.Runtime.InteropServices;
 using SecretGame.Core.Figure;
 
 namespace SecretGame.Core.Flow;
+
+/// <summary>One of the <see cref="Sinkers"/> as it is on the screen.</summary>
+/// <param name="At">The middle of its foot.</param>
+/// <param name="Full">How much of what it could hold is in it, 0 to 1.</param>
+/// <param name="Hung">Where the line that it hangs from comes down, if it is one of two on one line.</param>
+public readonly record struct SeenSinker(Vector3 At, Vector3 Speed, Vector2 Tilt, float Turn, float Radius, float Tall, float Full, bool Gone, Vector2? Hung)
+{
+    public float Top => At.Y + Tall;
+    /// <summary>How wide it is at a height above its foot.</summary>
+    public float WideAt(float above) => Radius * (1f - (1f - Sinker.Narrow) * Math.Clamp(above / Tall, 0f, 1f));
+}
 
 /// <summary>
 /// A land as it is on the screen: somewhere between the last two pictures of it (see <see cref="LandPicture"/>). The land itself is
@@ -14,6 +26,9 @@ public sealed class SeenLand : IGround
     private const int Ground = 0, Depth = 1, Speed = 3, Numbers = 4;
 
     private readonly byte[][] _pictures;
+    /// <summary>For each cell how fast the fluid runs along x and z. The shaders need not know, so it is not in the pictures.</summary>
+    private readonly float[][] _ways;
+    private SeenSinker[][] _sinkers = [[], [], []];
     private readonly int _width, _height;
     private readonly float _cell;
     private int _before, _now = 1, _next = 2;
@@ -22,6 +37,7 @@ public sealed class SeenLand : IGround
     {
         (_width, _height, _cell) = (grid.Width, grid.Height, grid.Settings.CellSize);
         _pictures = [new byte[_width * _height * 16], new byte[_width * _height * 16], new byte[_width * _height * 16]];
+        _ways = [new float[_width * _height * 2], new float[_width * _height * 2], new float[_width * _height * 2]];
     }
 
     /// <summary>Cells along each side.</summary>
@@ -31,8 +47,35 @@ public sealed class SeenLand : IGround
     /// <summary>0 shows the earlier picture, 1 the later one.</summary>
     public float Blend { get; set; }
 
-    /// <summary>Where the next picture is to be written. Nobody else looks at it until <see cref="Turn"/>.</summary>
+    /// <summary>The next picture, once it has been taken. Nobody but whoever takes it looks at it until <see cref="Turn"/>.</summary>
     public byte[] Next => _pictures[_next];
+
+    /// <summary>Takes the next picture of a land. This may be done by the thread that works on the land, while others ask about the last two.</summary>
+    public void Take(Land land, LandPicture picture)
+    {
+        picture.Write(MemoryMarshal.Cast<byte, float>(_pictures[_next].AsSpan()));
+        picture.WriteWays(_ways[_next]);
+        List<Sinker> all = land.Sinkers.All;
+        if (_sinkers[_next].Length != all.Count) _sinkers[_next] = new SeenSinker[all.Count];
+        for (int k = 0; k < all.Count; k++)
+        {
+            Sinker s = all[k];
+            _sinkers[_next][k] = new SeenSinker(s.At, s.Speed, s.Tilt, s.Turn, s.Radius, s.Tall, s.Full, s.Gone, s.Partner >= 0 ? s.Hung : null);
+        }
+    }
+
+    /// <summary>Shows a land as it is now, for whoever has no use for a picture between two others: tests and bots.</summary>
+    public static SeenLand Of(Land land)
+    {
+        var picture = new LandPicture(land.Grid);
+        var seen = new SeenLand(land.Grid);
+        for (int i = 0; i < 2; i++)
+        {
+            seen.Take(land, picture);
+            seen.Turn();
+        }
+        return seen;
+    }
 
     /// <summary>The later of the two pictures that show.</summary>
     public byte[] Now => _pictures[_now];
@@ -51,6 +94,30 @@ public sealed class SeenLand : IGround
 
     /// <summary>How fast the fluid runs there, in m/s.</summary>
     public float SpeedAt(float x, float z) => At(x, z, Speed);
+
+    /// <summary>How fast and which way the fluid runs there, in m/s.</summary>
+    public Vector2 FlowAt(float x, float z)
+    {
+        x = Math.Clamp(x / _cell + _width * 0.5f - 0.5f, 0f, _width - 1.001f);
+        z = Math.Clamp(z / _cell + _height * 0.5f - 0.5f, 0f, _height - 1.001f);
+        int left = (int)x, top = (int)z, p = 2 * (top * _width + left);
+        float fx = x - left, fz = z - top;
+        float[] before = _ways[_before], now = _ways[_now];
+        Vector2 At(int i) => new(before[i] + (now[i] - before[i]) * Blend, before[i + 1] + (now[i + 1] - before[i + 1]) * Blend);
+        int down = 2 * _width;
+        return Vector2.Lerp(Vector2.Lerp(At(p), At(p + 2), fx), Vector2.Lerp(At(p + down), At(p + down + 2), fx), fz);
+    }
+
+    /// <summary>How many things stand on the land or hang over it. Each keeps its number for ever.</summary>
+    public int Sinkers => _sinkers[_now].Length;
+
+    public SeenSinker SinkerAt(int k)
+    {
+        SeenSinker now = _sinkers[_now][k];
+        if (k >= _sinkers[_before].Length) return now;
+        SeenSinker before = _sinkers[_before][k];
+        return now with { At = Vector3.Lerp(before.At, now.At, Blend), Tilt = Vector2.Lerp(before.Tilt, now.Tilt, Blend), Full = before.Full + (now.Full - before.Full) * Blend };
+    }
 
     /// <summary>How much the ground rises towards x and towards z, metre for metre.</summary>
     public (float X, float Z) SlopeAt(float x, float z)

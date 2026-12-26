@@ -106,6 +106,8 @@ public sealed class Bearing
         Stepped = -1;
         const float quickest = 24f * Dt;
         _yaw += Math.Clamp(MathF.IEEERemainder(body.Facing - _yaw, MathF.Tau) * (1f - MathF.Exp(-Dt / 0.03f)), -quickest, quickest);
+        // Whatever carries it takes its feet along.
+        if (body.Carried is var along && along != Vector3.Zero) for (int side = 0; side < 2; side++) (_soles[side].At, _soles[side].From) = (_soles[side].At + along * Dt, _soles[side].From + along * Dt);
         float weight = body.Weight;
         Vector2 level = body.Level, change = (level - _before) / Dt;
         _before = level;
@@ -177,7 +179,7 @@ public sealed class Bearing
 
     private void Choose(Body body, IGround ground)
     {
-        float w = body.Weight, speed = body.Speed.Length(), run = Math.Clamp(speed / body.Tuning.Run.At(w), 0f, 1.6f);
+        float w = body.Weight, speed = body.Own.Length(), run = Math.Clamp(speed / body.Tuning.Run.At(w), 0f, 1.6f);
         Vector2 ahead = Ahead, left = new(ahead.Y, -ahead.X);
         float onward = Vector2.Dot(_pull, ahead), aside = Vector2.Dot(_pull, left);
         _rate = new ByWeight(5.2f, 4.2f, 3.0f).At(w);
@@ -187,6 +189,7 @@ public sealed class Bearing
         switch (body.Stance)
         {
             case Stance.Stand when body.Down > 0f && !body.Scrambling: Nailed(body); break;
+            case Stance.Stand when body.Swept: Glide(body, aside); break;
             case Stance.Stand when body.Losing && !body.Scrambling: Skid(body, aside); break;
             case Stance.Stand: Run(body, run, onward, aside); break;
             case Stance.Glide: Glide(body, aside); break;
@@ -396,7 +399,8 @@ public sealed class Bearing
     {
         Pose p = Pose;
         float w = body.Weight, yaw = _yaw, drawn = 1f + this[Of.Drawn], pitch = this[Of.Pitch], roll = this[Of.Roll];
-        bool onFeet = body.Stance == Stance.Stand && body.Down <= 0f && !(body.Losing && !body.Scrambling);
+        bool onFeet = body.Stance == Stance.Stand && body.Down <= 0f && !body.Swept && !(body.Losing && !body.Scrambling);
+        bool glides = body.Stance == Stance.Glide || body.Swept;
         bool skates = body.Stance == Stance.Glide || body.Stance == Stance.Stand && !onFeet && body.Down <= 0f;
         Vector2 way = Ahead;
         var ahead = new Vector3(way.X, 0f, way.Y);
@@ -421,8 +425,8 @@ public sealed class Bearing
             else if (skates)
             {
                 // Both on the ground, one ahead of the other.
-                float on = (side == _lead ? 0.34f : -0.36f) * (body.Stance == Stance.Glide ? 1f : 0.6f);
-                Vector3 tip = body.At + ahead * on + beside * (x * (body.Stance == Stance.Glide ? 0.02f : 0.14f));
+                float on = (side == _lead ? 0.34f : -0.36f) * (glides ? 1f : 0.6f);
+                Vector3 tip = body.At + ahead * on + beside * (x * (glides ? 0.02f : 0.14f));
                 tip.Y = ground.Has(tip.X, tip.Z) ? body.Carries(ground, tip.X, tip.Z) : body.At.Y;
                 heel = Vector3.Normalize(Vector3.UnitY - ahead * MathF.Sign(on) * 0.5f);
                 ankle = tip + heel * _build.Foot;
@@ -619,8 +623,9 @@ public sealed class Bearing
 
     private void Tread(Body body, IGround ground)
     {
-        Vector2 level = body.Level, ahead = Ahead;
-        float speed = body.Speed.Length(), flat = level.Length(), w = body.Weight, apart = Spread(w, speed);
+        // Its own steps: what carries it has nothing to do with them.
+        Vector2 level = new(body.Own.X, body.Own.Z), ahead = Ahead;
+        float speed = body.Own.Length(), flat = level.Length(), w = body.Weight, apart = Spread(w, speed);
         Vector2 way = flat > 0.05f ? level / flat : ahead;
         var (stands, stride) = Gait(w, speed);
         bool walks = flat > (_walks ? 0.25f : 0.45f);
@@ -720,7 +725,7 @@ public sealed class Bearing
     private float Bob(Body body)
     {
         if (!_walks) return 0f;
-        float speed = body.Speed.Length(), w = body.Weight;
+        float speed = body.Own.Length(), w = body.Weight;
         var (stands, _) = Gait(w, speed);
         float high = new ByWeight(0.012f, 0.0065f, 0.007f).At(w) * MathF.Min(speed, 11f);
         return -high * MathF.Cos(2f * MathF.Tau * (_phase - stands * 0.5f));

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Numerics;
 using SecretGame.Core.Util;
 
 namespace SecretGame.Core.Flow;
@@ -16,7 +17,8 @@ namespace SecretGame.Core.Flow;
 /// </summary>
 public static class LandFile
 {
-    public const ushort Version = 1;
+    /// <summary>1: Session 02. 2: Session 05, whatever stands on the land, hangs over it or flies, after everything else.</summary>
+    public const ushort Version = 2;
     private const int HeadLength = 16;
     private const float PerFine = 256f;
     private static ReadOnlySpan<byte> Magic => "SGLD"u8;
@@ -50,7 +52,7 @@ public static class LandFile
         var plain = new byte[BinaryPrimitives.ReadInt32LittleEndian(bytes[12..])];
         using (var unpack = new BrotliStream(new MemoryStream(bytes[HeadLength..].ToArray()), CompressionMode.Decompress)) unpack.ReadExactly(plain);
         using var r = new BinaryReader(new MemoryStream(plain));
-        return ReadBody(r, tuning ?? new FlowSettings());
+        return ReadBody(r, tuning ?? new FlowSettings(), version);
     }
 
     private static void WriteBody(BinaryWriter w, Land land)
@@ -73,9 +75,44 @@ public static class LandFile
         WriteField(w, g, g.FlowX, 1, 0, FlowGrid.PerUnit);
         WriteField(w, g, g.FlowY, 0, 1, FlowGrid.PerUnit);
         WriteNumbers(w, StaleBands(g), g.Width);
+        w.Write((ushort)land.Sinkers.All.Count);
+        w.Write(land.Sinkers.LostUnits);
+        foreach (Sinker s in land.Sinkers.All) WriteSinker(w, s);
+        w.Write((ushort)land.Flights.All.Count);
+        w.Write(land.Flights.LostUnits);
+        foreach (Lump l in land.Flights.All)
+        {
+            foreach (float v in (ReadOnlySpan<float>)[l.At.X, l.At.Y, l.At.Z, l.Speed.X, l.Speed.Y, l.Speed.Z, l.Radius, l.Age]) w.Write(v);
+            w.Write(l.Units);
+        }
     }
 
-    private static Land ReadBody(BinaryReader r, FlowSettings tuning)
+    /// <summary>These are not whole numbers, so they are written bit by bit as they are.</summary>
+    private static void WriteSinker(BinaryWriter w, Sinker s)
+    {
+        foreach (float v in (ReadOnlySpan<float>)[s.Radius, s.Tall, s.At.X, s.At.Y, s.At.Z, s.Speed.X, s.Speed.Y, s.Speed.Z, s.Tilt.X, s.Tilt.Y, s.TiltSpeed.X, s.TiltSpeed.Y, s.Turn, s.Under, s.Sunk, s.Hung.X, s.Hung.Y, s.Both]) w.Write(v);
+        w.Write(s.Most);
+        w.Write(s.Held);
+        w.Write((short)s.Partner);
+        w.Write((short)s.On);
+        w.Write(s.Rests);
+        w.Write(s.Gone);
+    }
+
+    private static Sinker ReadSinker(BinaryReader r)
+    {
+        float Next() => r.ReadSingle();
+        Vector2 Two() => new(Next(), Next());
+        Vector3 Three() => new(Next(), Next(), Next());
+        var (radius, tall, at, speed, tilt, tiltSpeed, turn, under, sunk, hung, both) = (Next(), Next(), Three(), Three(), Two(), Two(), Next(), Next(), Next(), Two(), Next());
+        return new Sinker(radius, tall, r.ReadInt64())
+        {
+            At = at, Speed = speed, Tilt = tilt, TiltSpeed = tiltSpeed, Turn = turn, Under = under, Sunk = sunk, Hung = hung, Both = both,
+            Held = r.ReadInt64(), Partner = r.ReadInt16(), On = r.ReadInt16(), Rests = r.ReadBoolean(), Gone = r.ReadBoolean(),
+        };
+    }
+
+    private static Land ReadBody(BinaryReader r, FlowSettings tuning, int version)
     {
         int width = r.ReadUInt16(), height = r.ReadUInt16();
         var settings = tuning with { CellSize = r.ReadSingle(), Rim = (Rim)r.ReadByte() };
@@ -99,6 +136,18 @@ public static class LandFile
                 g.Hardness[i] = g.Layers.Hardness[g.Layers.BandAt(i, g.Ground[i] - g.Loose[i]) + stale[y * width + x]] * g.Layers.Tough[i];
             }
         g.Remeasure();
+        if (version < 2) return land;
+        int many = r.ReadUInt16();
+        land.Sinkers.LostUnits = r.ReadInt64();
+        for (int k = 0; k < many; k++) land.Sinkers.All.Add(ReadSinker(r));
+        many = r.ReadUInt16();
+        land.Flights.LostUnits = r.ReadInt64();
+        for (int k = 0; k < many; k++)
+            land.Flights.All.Add(new Lump
+            {
+                At = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), Speed = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()),
+                Radius = r.ReadSingle(), Age = r.ReadSingle(), Units = r.ReadInt64(),
+            });
         return land;
     }
 

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Util;
 
@@ -8,9 +7,9 @@ public sealed class SeenLandTests
 {
     private const int Size = 64;
 
-    private static void Show(LandPicture picture, SeenLand seen)
+    private static void Show(Land land, LandPicture picture, SeenLand seen)
     {
-        picture.Write(MemoryMarshal.Cast<byte, float>(seen.Next.AsSpan()));
+        seen.Take(land, picture);
         seen.Turn();
     }
 
@@ -31,8 +30,8 @@ public sealed class SeenLandTests
         Land land = Wet();
         var picture = new LandPicture(land.Grid);
         var seen = new SeenLand(land.Grid);
-        Show(picture, seen);
-        Show(picture, seen);
+        Show(land, picture, seen);
+        Show(land, picture, seen);
         Rng rng = Rng.For(1, "places");
         for (int k = 0; k < 500; k++)
         {
@@ -48,10 +47,10 @@ public sealed class SeenLandTests
         Land land = Wet();
         var picture = new LandPicture(land.Grid);
         var seen = new SeenLand(land.Grid);
-        Show(picture, seen);
+        Show(land, picture, seen);
         float x = 3.3f, z = -7.1f;
         for (int i = 0; i < land.Grid.Ground.Length; i++) land.Grid.Ground[i] += 2f;
-        Show(picture, seen);
+        Show(land, picture, seen);
         seen.Blend = 0f;
         float before = seen.GroundAt(x, z);
         seen.Blend = 1f;
@@ -66,8 +65,8 @@ public sealed class SeenLandTests
         Land land = Wet();
         var picture = new LandPicture(land.Grid);
         var seen = new SeenLand(land.Grid);
-        Show(picture, seen);
-        Show(picture, seen);
+        Show(land, picture, seen);
+        Show(land, picture, seen);
         int wet = 0;
         for (int y = 1; y < Size - 1; y++)
             for (int x = 1; x < Size - 1; x++)
@@ -90,8 +89,8 @@ public sealed class SeenLandTests
         for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) land.Grid.Ground[land.Grid.At(x, y)] = (0.5f * x - 0.25f * y) * cell + 20f;
         var picture = new LandPicture(land.Grid);
         var seen = new SeenLand(land.Grid);
-        Show(picture, seen);
-        Show(picture, seen);
+        Show(land, picture, seen);
+        Show(land, picture, seen);
         var (alongX, alongZ) = seen.SlopeAt(0.13f, -0.2f);
         Assert.Equal(0.5f, alongX, 3);
         Assert.Equal(-0.25f, alongZ, 3);

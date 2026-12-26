@@ -31,7 +31,7 @@ public sealed partial class FlowGrid
         for (int part = 0; part < Parts; part++)
         {
             RefreshRim();
-            if (part == 0 && _presses.Count > 0) felt = ApplyPresses();
+            if (part == 0 && _presses.Count + _stands.Count > 0) felt = ApplyPresses();
             MeasureSpeed();
             Accelerate(felt);
             (FlowX, _nextX) = (_nextX, FlowX);
@@ -42,6 +42,7 @@ public sealed partial class FlowGrid
             Apply();
         }
         _presses.Clear();
+        _stands.Clear();
         if (wear) WearGround();
         Steps++;
     }
@@ -192,6 +193,15 @@ public sealed partial class FlowGrid
         foreach (var (patch, metres) in _presses)
             for (int y = patch.Y0; y <= patch.Y1; y++)
                 for (int x = patch.X0; x <= patch.X1; x++) _felt[At(x, y)] += metres * patch.Cone(x, y);
+        // What stands there is as hard as it is high, whatever leans on the fluid beside it.
+        const float steep = 3f;
+        foreach (var (patch, radius, top) in _stands)
+            for (int y = patch.Y0; y <= patch.Y1; y++)
+                for (int x = patch.X0; x <= patch.X1; x++)
+                {
+                    float off = patch.Away(x, y) - radius;
+                    if (off < 1.5f) _felt[At(x, y)] = MathF.Max(_felt[At(x, y)], top - MathF.Max(off, 0f) * steep);
+                }
         return _felt;
     }
 

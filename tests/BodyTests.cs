@@ -3,7 +3,6 @@ using SecretGame.Core.Bots;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Util;
-using System.Runtime.InteropServices;
 
 namespace SecretGame.Tests;
 
@@ -375,14 +374,7 @@ public sealed class BodyTests
             land.Pour(-10f, -12f, 2.5f, land.PerStep(6f));
             land.Step();
         }
-        var picture = new LandPicture(land.Grid);
-        var seen = new SeenLand(land.Grid);
-        for (int i = 0; i < 2; i++)
-        {
-            picture.Write(MemoryMarshal.Cast<byte, float>(seen.Next.AsSpan()));
-            seen.Turn();
-        }
-        return seen;
+        return SeenLand.Of(land);
     }
 
     [Theory]

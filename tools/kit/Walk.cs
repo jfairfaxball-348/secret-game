@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using SecretGame.Core.Bots;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
@@ -40,7 +39,7 @@ internal static class Walk
         var seen = new SeenLand[lands.Length];
         var limited = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount * 3 / 4) };
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
-        Parallel.For(0, lands.Length, limited, k => seen[k] = See(lands[k].Make()));
+        Parallel.For(0, lands.Length, limited, k => seen[k] = SeenLand.Of(lands[k].Make()));
         double made = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalSeconds;
         var jobs = (from land in Enumerable.Range(0, lands.Length) from weight in weights from trip in Enumerable.Range(0, trips) select (land, weight, trip)).ToArray();
         var results = new Trip[jobs.Length];
@@ -198,18 +197,6 @@ internal static class Walk
             land.Step();
         }
         return land;
-    }
-
-    private static SeenLand See(Land land)
-    {
-        var picture = new LandPicture(land.Grid);
-        var seen = new SeenLand(land.Grid);
-        for (int i = 0; i < 2; i++)
-        {
-            picture.Write(MemoryMarshal.Cast<byte, float>(seen.Next.AsSpan()));
-            seen.Turn();
-        }
-        return seen;
     }
 
     // ---- how it feels ----------------------------------------------------------------------------------

@@ -102,6 +102,24 @@ public sealed class LandPicture
         }
     }
 
+    /// <summary>Writes two numbers for each cell, row by row: how fast the fluid runs along x and along y, in m/s. Nothing where there is too little to feel.</summary>
+    public void WriteWays(Span<float> into)
+    {
+        FlowGrid g = _grid;
+        int p = 0;
+        for (int y = 0; y < g.Height; y++)
+        {
+            int row = g.At(0, y);
+            ReadOnlySpan<float> depth = g.Depth.AsSpan(row, g.Width), alongX = g.AlongX.AsSpan(row, g.Width), alongY = g.AlongY.AsSpan(row, g.Width);
+            for (int x = 0; x < depth.Length; x++, p += 2)
+            {
+                bool runs = depth[x] > 0.03f;
+                into[p] = runs ? alongX[x] : 0f;
+                into[p + 1] = runs ? alongY[x] : 0f;
+            }
+        }
+    }
+
     /// <summary>
     /// For a land cut into so many tiles a side, row by row: whether there was anything to draw in each at the last
     /// <see cref="Write"/>. Most of a land is dry most of the time, and drawing nothing still costs.

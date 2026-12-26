@@ -16,6 +16,10 @@ public sealed class Land
     public readonly FlowGrid Grid;
     public readonly List<Spring> Springs = [];
     public readonly List<Drain> Drains = [];
+    /// <summary>Whatever stands on this land, or hangs over it, and holds weight of its own.</summary>
+    public readonly Sinkers Sinkers;
+    /// <summary>Fluid that has been thrown and is still in the air.</summary>
+    public readonly Flights Flights;
 
     /// <summary>Totals since the start, in units.</summary>
     public long PouredUnits { get; internal set; }
@@ -23,7 +27,12 @@ public sealed class Land
     public long SprungUnits { get; internal set; }
     public long DrainedUnits { get; internal set; }
 
-    public Land(FlowGrid grid) => Grid = grid;
+    public Land(FlowGrid grid)
+    {
+        Grid = grid;
+        Sinkers = new Sinkers(this);
+        Flights = new Flights(this);
+    }
 
     public float Wide => Grid.Width * Grid.Settings.CellSize;
     public float Deep => Grid.Height * Grid.Settings.CellSize;
@@ -64,12 +73,32 @@ public sealed class Land
     /// <summary>Pushes fluid away (positive metres) or calls it in (negative) for the next step. Takes and gives nothing.</summary>
     public void Press(float x, float y, float radius, float metres) => Grid.Press(CellX(x), CellY(y), Cells(radius), metres);
 
+    /// <summary>
+    /// Beats a bowl into the ground and heaps what was in it up around it, as loose matter. "metres" is how deep it gets in soft earth. Returns the units of ground
+    /// that were moved. None is lost.
+    /// </summary>
+    public long Dent(float x, float y, float radius, float metres) => Grid.Dent(CellX(x), CellY(y), Cells(radius), metres);
+
+    /// <summary>Something stands in the fluid there during the next step, and is this high at its top.</summary>
+    public void Stand(float x, float y, float radius, float top) => Grid.Stand(CellX(x), CellY(y), Cells(radius), top);
+
+    /// <summary>The height of the ground, of the fluid's surface over it, and how deep that is, at a place between cells.</summary>
+    public float GroundAt(float x, float y) => LandPicture.Smooth(Grid, Grid.Ground, Math.Clamp(CellX(x), 0f, Grid.Width - 1f), Math.Clamp(CellY(y), 0f, Grid.Height - 1f));
+    public float DepthAt(float x, float y) => LandPicture.Smooth(Grid, Grid.Depth, Math.Clamp(CellX(x), 0f, Grid.Width - 1f), Math.Clamp(CellY(y), 0f, Grid.Height - 1f));
+
+    /// <summary>Whether there is land at a place. It ends in the middle of the outermost cells.</summary>
+    public bool Has(float x, float y) => MathF.Abs(x) <= (Grid.Width - 1) * 0.5f * Grid.Settings.CellSize && MathF.Abs(y) <= (Grid.Height - 1) * 0.5f * Grid.Settings.CellSize;
+
     /// <summary>Advances by one fixed step.</summary>
     public void Step()
     {
         foreach (Spring s in Springs) SprungUnits += Grid.Pour(CellX(s.X), CellY(s.Y), Cells(s.Radius), s.UnitsPerStep);
-        foreach (Drain d in Drains) DrainedUnits += Grid.Draw(CellX(d.X), CellY(d.Y), Cells(d.Radius), d.UnitsPerStep);
+        foreach (Drain d in Drains)
+            if (!Sinkers.Stop(d)) DrainedUnits += Grid.Draw(CellX(d.X), CellY(d.Y), Cells(d.Radius), d.UnitsPerStep);
+        Flights.Step();
+        Sinkers.Block();
         Grid.Step();
+        Sinkers.Step();
     }
 
     /// <summary>A rate in cubic metres a second, as units a step.</summary>
@@ -83,6 +112,8 @@ public sealed class Land
         foreach (Spring s in Springs) Mix((ulong)s.UnitsPerStep);
         foreach (Drain d in Drains) Mix((ulong)d.UnitsPerStep);
         foreach (long total in (long[])[PouredUnits, DrawnUnits, SprungUnits, DrainedUnits]) Mix((ulong)total);
+        Sinkers.Mix(Mix);
+        Flights.Mix(Mix);
         return h;
     }
 }

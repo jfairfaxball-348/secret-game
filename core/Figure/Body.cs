@@ -93,6 +93,12 @@ public sealed class Body
     public float Rim { get; private set; }
     /// <summary>What is wanted of it now, for whoever draws it.</summary>
     public Vector2 Wanted { get; private set; }
+    /// <summary>How whatever carries it moves by itself, and takes it along: fluid that runs, or something else that it stands on.</summary>
+    public Vector3 Carried { get; private set; }
+    /// <summary>What it does itself: how fast it moves over whatever carries it.</summary>
+    public Vector3 Own => Speed - Carried;
+    /// <summary>Fluid takes it along, and it lets that happen.</summary>
+    public bool Swept { get; private set; }
 
     private float _jumpAsked, _slipAsked, _heavyAsked, _grace, _crouch, _breath, _rest, _climb, _downFor;
     private Vector2 _slipWay;
@@ -115,7 +121,18 @@ public sealed class Body
         (_cut, _airSlip, Scrambling, Losing, Hanging, Plunging, Afloat, Submerged) = (false, false, false, false, false, false, false, 0f);
         _breath = _t.Breath.At(_weight);
         Lost = 0f;
+        (Carried, Swept) = (Vector3.Zero, false);
         Become(Stance.Air);
+    }
+
+    /// <summary>Something in its way moves it aside, by so much at once, and makes it so much faster.</summary>
+    public void Shove(Vector3 by, Vector3 faster)
+    {
+        At += by;
+        Speed += faster;
+        if (!OnGround || faster.Y < 1f) return;
+        _climb = faster.Y;
+        Leave(At, Level);
     }
 
     /// <summary>One step of <see cref="StepSeconds"/>.</summary>
@@ -135,6 +152,7 @@ public sealed class Body
         _rest = MathF.Max(0f, _rest - Dt);
         bool jumpHeld = (wish.Held & Deeds.Jump) != 0;
         Hanging = false;
+        BeCarried(ground);
 
         switch (Stance)
         {
@@ -144,8 +162,38 @@ public sealed class Body
             case Stance.Glide: StepGlide(move, ground); break;
             case Stance.Slam: StepSlam(ground); break;
         }
+        Speed += Carried;
         if (ground.Has(At.X, At.Z)) (Rim, Lost) = (ground.GroundAt(At.X, At.Z), 0f);
         else if (At.Y < Rim - 1.5f) Lost += Dt;
+    }
+
+    /// <summary>
+    /// Whatever it stands on takes it along first. All that it does itself in this step is reckoned from there, and whoever jumps off keeps the speed.
+    /// </summary>
+    private void BeCarried(IGround ground)
+    {
+        Vector3 before = Carried;
+        Carried = OnGround ? Taken(ground) : Vector3.Zero;
+        Swept = Stance == Stance.Stand && Wanted.LengthSquared() < 0.01f && _downFor <= 0f && new Vector2(Carried.X, Carried.Z).Length() > (Swept ? 1.1f : 1.6f) && Submerged + (Afloat ? 1f : 0f) > 0.05f;
+        if (Carried == Vector3.Zero) return;
+        // What drops away under it does not pull it down.
+        _climb += MathF.Max(before.Y - Carried.Y, 0f);
+        At += Carried * Dt;
+        Speed -= Carried;
+    }
+
+    /// <summary>
+    /// How whatever is under it moves it. Fluid takes along whoever floats on it, and those who wade the more the nearer they are to floating. So a stream that
+    /// carries off the light ones is a wind to those in between, and nothing to the heavy ones.
+    /// </summary>
+    private Vector3 Taken(IGround ground)
+    {
+        if (!ground.Has(At.X, At.Z)) return Vector3.Zero;
+        Vector3 moves = ground.MovesAt(At.X, At.Z);
+        float floats = MathF.Max(_t.Draft.At(_weight), 0.3f), t = Math.Clamp((ground.DepthAt(At.X, At.Z) / floats - 0.25f) / 0.75f, 0f, 1f);
+        if (t <= 0f) return moves;
+        Vector2 flow = ground.FlowAt(At.X, At.Z) * (t * t * (3f - 2f * t));
+        return moves + new Vector3(flow.X, 0f, flow.Y);
     }
 
     // ---- on the ground ---------------------------------------------------------------------------------
@@ -240,6 +288,7 @@ public sealed class Body
         }
 
         if (push > 1e-3f) TurnTo(way, _t.Turning.At(_weight) * (0.35f + 0.65f * push));
+        else if (Swept) TurnTo(Vector2.Normalize(new Vector2(Carried.X, Carried.Z)), 2.5f);
         Follow(level, ground);
     }
 
@@ -249,7 +298,8 @@ public sealed class Body
         float x = At.X + level.X * Dt, z = At.Z + level.Y * Dt;
         if (!ground.Has(x, z)) { Leave(new Vector3(x, At.Y, z), level); return; }
         float height = Carries(ground, x, z), flown = At.Y + _climb * Dt;
-        if (height >= flown)
+        // Whoever has just come down with all they had goes down with the ground that they broke.
+        if (height >= flown || _downFor > 0f && flown - height < 1f)
         {
             At = new Vector3(x, height, z);
             // By the slope as it is felt, or every small step would throw it into the air.
@@ -368,6 +418,9 @@ public sealed class Body
         }
         At = new Vector3(to.X, height, to.Z);
         Feel(ground);
+        // Whatever it has come down on may be moving itself. How hard it lands goes by both.
+        Carried = Taken(ground);
+        speed -= Carried;
         Vector3 along = Along(speed);
         Speed = along;
         _climb = Vector2.Dot(Slope, new Vector2(along.X, along.Z));
@@ -491,8 +544,13 @@ public sealed class Body
     private void Feel(IGround ground)
     {
         float reach = _t.Stride;
-        float Height(float x, float z) => ground.Has(x, z) ? Carries(ground, x, z) : At.Y;
-        Slope = new Vector2(Height(At.X + reach, At.Z) - Height(At.X - reach, At.Z), Height(At.X, At.Z + reach) - Height(At.X, At.Z - reach)) / (2f * reach);
+        var here = new Vector2(At.X, At.Z);
+        float Height(float x, float z)
+        {
+            Vector2 at = ground.Feels(here, here + new Vector2(x, z));
+            return ground.Has(at.X, at.Y) ? Carries(ground, at.X, at.Y) : At.Y;
+        }
+        Slope = new Vector2(Height(reach, 0f) - Height(-reach, 0f), Height(0f, reach) - Height(0f, -reach)) / (2f * reach);
         if (!ground.Has(At.X, At.Z)) { (Afloat, Submerged) = (false, 0f); return; }
         float depth = ground.DepthAt(At.X, At.Z);
         Afloat = depth > _t.Draft.At(_weight);

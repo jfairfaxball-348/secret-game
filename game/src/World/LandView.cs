@@ -148,7 +148,7 @@ public sealed partial class LandView : Node3D
         // Both pictures that show, or the land would grow out of the plain at its first step.
         for (int i = 0; i < 2; i++)
         {
-            _picture.Write(MemoryMarshal.Cast<byte, float>(Seen.Next.AsSpan()));
+            Seen.Take(_land, _picture);
             Encode();
             Seen.Turn();
         }
@@ -422,7 +422,7 @@ public sealed partial class LandView : Node3D
             _work.Lap(1);
         }
         // Whoever stands on the land asks what is in here, whether anything is drawn or not.
-        _picture.Write(MemoryMarshal.Cast<byte, float>(Seen.Next.AsSpan()));
+        Seen.Take(_land, _picture);
         if (_draws)
         {
             Encode();

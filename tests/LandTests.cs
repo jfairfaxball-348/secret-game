@@ -1,3 +1,4 @@
+using System.Numerics;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Util;
 
@@ -40,14 +41,44 @@ public class LandVerbTests
         FlowGrid g = land.Grid;
         var rng = new Rng(seed * 77);
         long solid = g.GroundUnits() + g.SiltUnits();
+        // What went into sinkers or into the air, and where all of that has to be: still there, lost over the edge, or poured on the land from there.
+        long given = 0, direct = 0;
+        long Held() => land.Sinkers.All.Sum(s => s.Held) + land.Flights.Units + land.Sinkers.LostUnits + land.Flights.LostUnits + land.PouredUnits - direct;
         for (int i = 0; i < 1200; i++)
         {
             float x = rng.Range(-54, 54), y = rng.Range(-54, 54), radius = rng.Range(0.3f, 14);
             long before = g.FluidUnits(), units = g.UnitsOf(rng.Range(0.01f, 60));
-            switch (rng.Next(12))
+            switch (rng.Next(20))
             {
+                case 5:
+                    long ground = g.GroundUnits(), moved = land.Dent(x, y, MathF.Min(radius, 5f), rng.Range(0.05f, 3f));
+                    Assert.True(moved >= 0);
+                    Assert.Equal((ground, before), (g.GroundUnits(), g.FluidUnits()));
+                    break;
+                case 6:
+                    land.Stand(x, y, MathF.Min(radius, 5f), rng.Range(0f, 40f));
+                    Assert.Equal(before, g.FluidUnits());
+                    break;
+                case 7 when land.Sinkers.All.Count < 12:
+                    given += land.Sinkers.Add(MathF.Min(x, 17f), y * 0.3f, rng.Range(0.8f, 2.5f), rng.Range(1f, 3f), rng.Range(4f, 60f), rng.Range(0f, 1f)).Held;
+                    break;
+                case 8 when land.Sinkers.All.Count > 0:
+                    given += land.Sinkers.Fill(rng.Next(land.Sinkers.All.Count), units / 4);
+                    break;
+                case 9 when land.Sinkers.All.Count > 0:
+                    given -= land.Sinkers.Empty(rng.Next(land.Sinkers.All.Count), units / 4);
+                    break;
+                case 10 or 11:
+                    given += land.Flights.Throw(new Vector3(x * 0.4f, rng.Range(10f, 50f), y * 0.4f), new Vector3(rng.Range(-9f, 9f), rng.Range(-4f, 6f), rng.Range(-9f, 9f)), 1.4f, units / 8);
+                    break;
+                case 12 when land.Sinkers.All.Count > 0:
+                    int which = rng.Next(land.Sinkers.All.Count);
+                    land.Sinkers.Ride(which, units / 3, Vector2.Zero);
+                    land.Sinkers.Push(which, new Vector3(rng.Range(-9f, 9f), rng.Range(-9f, 9f), rng.Range(-9f, 9f)));
+                    break;
                 case 0:
                     long added = land.Pour(x, y, radius, units);
+                    direct += added;
                     Assert.True(added == units || added == 0, "a pour is given whole or not at all");
                     Assert.Equal(before + added, g.FluidUnits());
                     break;
@@ -70,6 +101,8 @@ public class LandVerbTests
             }
             land.Step();
             Assert.Equal(0, land.Unaccounted);
+            Assert.Equal(given, Held());
+            foreach (Sinker s in land.Sinkers.All) Assert.True(s.Held >= 0 && s.Held <= s.Most && float.IsFinite(s.At.X + s.At.Y + s.At.Z + s.Speed.Length() + s.Tilt.Length()), $"{s.At}, {s.Speed}, {s.Held} at step {i}");
             if (i % 20 != 0) continue;
             Assert.Equal(solid, g.GroundUnits() + g.SiltUnits() + g.SpilledSiltUnits);
             foreach (int c in Grounds.CellsOf(g))

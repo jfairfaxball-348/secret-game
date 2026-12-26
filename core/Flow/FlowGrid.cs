@@ -229,6 +229,64 @@ public sealed partial class FlowGrid
 
     private readonly List<(Patch Patch, float Metres)> _presses = [];
 
+    /// <summary>
+    /// Something stands in the fluid during the next step only: within this radius the ground feels at least as high as "top", and falls away steeply beyond.
+    /// So the fluid goes round it, or over it once it is deep enough.
+    /// </summary>
+    public void Stand(float centreX, float centreY, float radius, float top) => _stands.Add((PatchOf(centreX, centreY, radius + 1.5f), radius, top));
+
+    private readonly List<(Patch Patch, float Radius, float Top)> _stands = [];
+
+    /// <summary>How far a dent throws what was in it, as a multiple of its own radius.</summary>
+    public const float DentThrows = 1.8f;
+
+    /// <summary>
+    /// Beats a bowl into the ground and heaps what was in it up all round, as loose matter. What lies loose gives way at once, and rock the less the
+    /// harder it is. Nothing is lost, and the outermost cells are left alone, or a hole would open in the side of the land. Returns how many units were moved.
+    /// </summary>
+    /// <param name="metres">How deep the middle gets in ground of hardness 1.</param>
+    public long Dent(float centreX, float centreY, float radius, float metres)
+    {
+        Patch around = PatchOf(centreX, centreY, radius * DentThrows);
+        (int x0, int x1, int y0, int y1) = (Math.Max(1, around.X0), Math.Min(Width - 2, around.X1), Math.Max(1, around.Y0), Math.Min(Height - 2, around.Y1));
+        double total = 0;
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++) total += around.Heap(x, y, radius);
+        if (total <= 0 || metres <= 0f) return 0;
+        long dug = 0;
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                float want = metres * around.Bowl(x, y, radius);
+                if (want <= 0f) continue;
+                int i = At(x, y);
+                float lying = Loose[i], first = MathF.Min(lying, want);
+                long loose = (long)(first * PerUnit), rock = (long)(MathF.Min((want - first) / Hardness[i], Ground[i] - lying) * PerUnit);
+                Loose[i] -= loose * Unit;
+                Ground[i] -= (loose + rock) * Unit;
+                dug += loose + rock;
+            }
+        // As in Pour: the parts always add up to the whole.
+        double soFar = 0;
+        long given = 0;
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                double share = around.Heap(x, y, radius);
+                int i = At(x, y);
+                if (share > 0)
+                {
+                    soFar += share;
+                    long upToHere = soFar >= total ? dug : (long)(dug * (soFar / total));
+                    Loose[i] += (upToHere - given) * Unit;
+                    Ground[i] += (upToHere - given) * Unit;
+                    given = upToHere;
+                }
+                Hardness[i] = Layers.At(i, Ground[i] - Loose[i]);
+            }
+        return dug;
+    }
+
     private Patch PatchOf(float x, float y, float radius) => new(x, y, radius,
         Math.Max(0, (int)MathF.Floor(x - radius)), Math.Min(Width - 1, (int)MathF.Ceiling(x + radius)),
         Math.Max(0, (int)MathF.Floor(y - radius)), Math.Min(Height - 1, (int)MathF.Ceiling(y + radius)));
@@ -243,10 +301,26 @@ public sealed partial class FlowGrid
         }
 
         /// <summary>1 in the middle, falling at an even slope to 0 at the edge.</summary>
-        public float Cone(int x, int y)
+        public float Cone(int x, int y) => MathF.Max(0f, 1f - Away(x, y) / Radius);
+
+        public float Away(int x, int y)
         {
             float dx = x - CentreX, dy = y - CentreY;
-            return MathF.Max(0f, 1f - MathF.Sqrt(dx * dx + dy * dy) / Radius);
+            return MathF.Sqrt(dx * dx + dy * dy);
+        }
+
+        /// <summary>A round bowl of this radius in the middle of the patch: 1 at its deepest.</summary>
+        public float Bowl(int x, int y, float radius)
+        {
+            float dx = x - CentreX, dy = y - CentreY;
+            return MathF.Max(0f, 1f - (dx * dx + dy * dy) / (radius * radius));
+        }
+
+        /// <summary>The wall that is heaped up round that bowl: highest just outside its edge, and nothing at the edge of the patch.</summary>
+        public float Heap(int x, int y, float radius)
+        {
+            float from = 0.72f * radius, t = (Away(x, y) - from) / (Radius - from);
+            return t <= 0f || t >= 1f ? 0f : t * (1f - t) * (1f - t);
         }
     }
 
