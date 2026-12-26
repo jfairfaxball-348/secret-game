@@ -64,6 +64,33 @@ public class FlowStabilityTests
         }
     }
 
+    /// <summary>A sound scheme lets a bump die away. An unsound one lets a checkerboard grow out of it.</summary>
+    [Theory]
+    [MemberData(nameof(CellsAndDepths))]
+    public void Deep_fluid_calms_down(float cell, float depth)
+    {
+        var grid = new FlowGrid(64, 64, new FlowSettings { CellSize = cell, Rim = Rim.Wall });
+        for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++) grid.Depth[grid.At(x, y)] = FlowGrid.Quantise(depth);
+        grid.Pour(32, 32, 6, 20f * depth * cell * cell);
+        for (int i = 0; i < 600; i++) grid.Step(wear: false);
+        for (int y = 1; y < 63; y++)
+            for (int x = 1; x < 63; x++)
+            {
+                float At(int a, int b) => grid.Depth[grid.At(a, b)];
+                float odd = At(x, y) - 0.25f * (At(x - 1, y) + At(x + 1, y) + At(x, y - 1) + At(x, y + 1));
+                Assert.True(MathF.Abs(odd) < 0.01f, $"{odd} m out of line at {x},{y} in {grid.Parts} part(s)");
+            }
+    }
+
+    public static TheoryData<float, float> CellsAndDepths()
+    {
+        var data = new TheoryData<float, float>();
+        foreach (float cell in (float[])[100f / 192f, 100f / 384f])
+            foreach (float depth in (float[])[1f, 5f, 12f, 20f, 45f]) data.Add(cell, depth);
+        return data;
+    }
+
     [Fact]
     public void A_still_pool_goes_flat()
     {
@@ -114,6 +141,7 @@ public class FlowOracleTests
         for (int i = 0; i < 400; i++)
         {
             fast.Step(wear: false);
+            Assert.Equal(1, fast.Parts);
             plain.Step();
         }
         for (int y = 0; y < 64; y++)

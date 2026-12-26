@@ -60,7 +60,13 @@ function Start-Staged([string[]]$program, [string[]]$gameOptions, [int]$seconds,
 }
 
 switch ($command) {
-    'setup'  { & "$PSScriptRoot\setup.ps1" @rest; exit $LASTEXITCODE }
+    'setup'  {
+        # --from=DIR uses archives already on disk. --keep-downloads leaves them in .local\downloads.
+        $from = Take-Option 'from' ''
+        $keep = [bool](Take-Option 'keep-downloads' '')
+        & "$PSScriptRoot\setup.ps1" -From $from -KeepDownloads:$keep
+        exit $LASTEXITCODE
+    }
 
     'build'  { Build-All; Write-Host 'Build ready.' }
 

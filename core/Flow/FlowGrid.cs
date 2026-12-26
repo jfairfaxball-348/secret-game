@@ -26,6 +26,8 @@ public sealed class FlowGrid
     private const float PerUnit = 65536f;
     private const int Pad = 16;
     private const float WallHeight = 1e4f;
+    private const float MaxCrossed = 0.65f;
+    private const int MaxParts = 12;
 
     public readonly FlowSettings Settings;
     public readonly int Width, Height;
@@ -44,6 +46,7 @@ public sealed class FlowGrid
     public float[] FlowX { get; private set; }
     public float[] FlowY { get; private set; }
 
+    private float _seconds;
     private float[] _nextX, _nextY;
     private readonly float[] _moveX, _moveY, _siltX, _siltY, _share, _load;
 
@@ -144,23 +147,51 @@ public sealed class FlowGrid
         return h;
     }
 
+    /// <summary>How many parts the last step was split into.</summary>
+    public int Parts { get; private set; } = 1;
+
     /// <summary>Advances by one fixed step.</summary>
     public void Step(bool wear = true)
     {
-        RefreshRim();
-        Accelerate(0, Height);
-        (FlowX, _nextX) = (_nextX, FlowX);
-        (FlowY, _nextY) = (_nextY, FlowY);
-        Limit(0, Height);
-        Transfer(0, Height);
-        CountSpill();
-        Apply(0, Height);
+        Parts = PartsNeeded();
+        _seconds = Settings.StepSeconds / Parts;
+        for (int part = 0; part < Parts; part++)
+        {
+            RefreshRim();
+            Accelerate(0, Height);
+            (FlowX, _nextX) = (_nextX, FlowX);
+            (FlowY, _nextY) = (_nextY, FlowY);
+            Limit(0, Height);
+            Transfer(0, Height);
+            CountSpill();
+            Apply(0, Height);
+        }
         if (wear)
         {
             Wear(0, Height);
             if ((Steps & 3) == 0) Slump();
         }
         Steps++;
+    }
+
+    /// <summary>
+    /// Waves in deep fluid are fast. One that crosses more than about a cell per step makes the surface explode into a
+    /// checkerboard (measured: at half-metre cells one step copes with 10 m of depth and fails at 15 m), so deep fluid
+    /// gets several shorter steps. The deepest cell decides, and a maximum does not depend on the order it is taken in.
+    /// </summary>
+    private int PartsNeeded()
+    {
+        ref float depth = ref MemoryMarshal.GetArrayDataReference(Depth);
+        var deepest = Vector<float>.Zero;
+        for (int y = 0; y < Height; y++)
+        {
+            int row = At(0, y);
+            for (int i = row; i < row + Width; i += Vector<float>.Count) deepest = Vector.MaxNative(deepest, Load(ref depth, i));
+        }
+        float most = 0f;
+        for (int i = 0; i < Vector<float>.Count; i++) most = MathF.Max(most, deepest[i]);
+        float crossed = MathF.Sqrt(2f * Settings.Gravity * most) * Settings.StepSeconds / Settings.CellSize;
+        return Math.Clamp((int)MathF.Ceiling(crossed / MaxCrossed), 1, MaxParts);
     }
 
     // ---- passes ----------------------------------------------------------------------------------------
@@ -206,12 +237,13 @@ public sealed class FlowGrid
     private void Accelerate(int fromRow, int toRow)
     {
         var s = Settings;
-        var push = new Vector<float>(s.Gravity * s.StepSeconds / s.CellSize);
-        var drag = new Vector<float>(3f * s.Viscosity * s.StepSeconds);
+        var push = new Vector<float>(s.Gravity * _seconds / s.CellSize);
+        var drag = new Vector<float>(3f * s.Viscosity * _seconds);
         var cling = new Vector<float>(s.ClingDepth);
         var fastest = new Vector<float>(s.MaxSpeed);
-        var own = new Vector<float>(1f - s.Cohesion);
-        var others = new Vector<float>(s.Cohesion * 0.25f);
+        float cohesion = s.Cohesion / Parts;
+        var own = new Vector<float>(1f - cohesion);
+        var others = new Vector<float>(cohesion * 0.25f);
         ref float ground = ref MemoryMarshal.GetArrayDataReference(Ground);
         ref float depth = ref MemoryMarshal.GetArrayDataReference(Depth);
         ref float flowX = ref MemoryMarshal.GetArrayDataReference(FlowX);
@@ -254,7 +286,7 @@ public sealed class FlowGrid
 
     private void Limit(int fromRow, int toRow)
     {
-        var perStep = new Vector<float>(Settings.StepSeconds / Settings.CellSize);
+        var perStep = new Vector<float>(_seconds / Settings.CellSize);
         var tiny = new Vector<float>(1e-9f);
         var most = new Vector<float>(0.999f);
         var one = Vector<float>.One;
@@ -304,7 +336,7 @@ public sealed class FlowGrid
     {
         ref float share = ref MemoryMarshal.GetArrayDataReference(_share);
         ref float load = ref MemoryMarshal.GetArrayDataReference(_load);
-        var perStep = new Vector<float>(Settings.StepSeconds / Settings.CellSize * PerUnit);
+        var perStep = new Vector<float>(_seconds / Settings.CellSize * PerUnit);
         var unit = new Vector<float>(Unit);
         var perUnit = new Vector<float>(PerUnit);
         var wanted = Load(ref flow, i);
