@@ -1,0 +1,119 @@
+using System.Numerics;
+using SecretGame.Core.Bots;
+using SecretGame.Core.Figure;
+using SecretGame.Core.Util;
+
+namespace SecretGame.Tests;
+
+public sealed class OnlookerTests
+{
+    private static readonly Vector3 Sun = new(0.45f, 0.55f, -0.7f);
+
+    private static (Body, Onlooker) Begin(IGround ground, float weight = 0.5f, float yaw = 0f)
+    {
+        var body = new Body { Weight = weight };
+        body.Drop(new Vector3(0f, ground.GroundAt(0f, 0f) + 0.01f, 0f));
+        for (int i = 0; i < 30; i++) body.Step(default, ground);
+        var eye = new Onlooker(Sun);
+        eye.Begin(body, yaw);
+        return (body, eye);
+    }
+
+    private static bool Sees(IGround ground, Vector3 from, Vector3 to)
+    {
+        for (int i = 0; i <= 200; i++)
+        {
+            Vector3 p = Vector3.Lerp(from, to, i / 200f);
+            if (ground.Has(p.X, p.Z) && p.Y < ground.GroundAt(p.X, p.Z)) return false;
+        }
+        return true;
+    }
+
+    [Fact]
+    public void Up_on_the_stick_is_away_from_the_eye_and_right_is_right()
+    {
+        foreach (float yaw in new[] { 0f, 1f, -2.4f })
+        {
+            var (body, eye) = Begin(Place.Flat, yaw: yaw);
+            Vector2 away = new(body.At.X - eye.Eye.X, body.At.Z - eye.Eye.Z), up = eye.Meant(Vector2.UnitY), right = eye.Meant(Vector2.UnitX);
+            Assert.True(Vector2.Dot(Vector2.Normalize(away), up) > 0.999f);
+            // Seen along the way it looks, with y up, right is forward × up.
+            Vector3 cross = Vector3.Cross(new Vector3(up.X, 0f, up.Y), Vector3.UnitY);
+            Assert.Equal(cross.X, right.X, 4);
+            Assert.Equal(cross.Z, right.Y, 4);
+        }
+    }
+
+    [Fact]
+    public void On_a_bot_s_way_over_rough_land_it_nearly_always_sees_the_body_and_never_enters_the_ground()
+    {
+        var land = BodyTests.Worn("hill", 5);
+        foreach (float weight in new[] { 0f, 0.5f, 1f })
+        {
+            var (body, eye) = Begin(land, weight, 1f);
+            var bot = new Crosser(2);
+            int hidden = 0, looked = 0, step = 0;
+            Rng rng = Rng.For(3, "goals");
+            for (int trip = 0; trip < 5; trip++)
+            {
+                bot.Begin(new Vector2(rng.Range(-20f, 20f), rng.Range(-20f, 20f)));
+                for (int i = 0; i < 700; i++, step++)
+                {
+                    body.Step(bot.Decide(body, land), land);
+                    float yaw = eye.Yaw;
+                    eye.Step(body, land);
+                    Assert.True(MathF.Abs(MathF.IEEERemainder(eye.Yaw - yaw, MathF.Tau)) < 1.3f * Body.StepSeconds, "it swings round too fast");
+                    if (land.Has(eye.Eye.X, eye.Eye.Z)) Assert.True(eye.Eye.Y > land.GroundAt(eye.Eye.X, eye.Eye.Z) + 0.5f);
+                    if (step % 6 != 0) continue;
+                    looked++;
+                    if (!Sees(land, eye.Eye, body.At + new Vector3(0f, 1.2f, 0f))) hidden++;
+                }
+            }
+            Assert.True(hidden < 0.02f * looked, $"hidden in {hidden} of {looked} looks at weight {weight}");
+        }
+    }
+
+    [Fact]
+    public void It_climbs_over_a_wall_that_comes_in_between()
+    {
+        // Running along a wall towards the eye's side: the wall is between them as soon as the body is behind it.
+        var wall = new Place((x, z) => z is > -9f and < -7f ? 6f : 0f);
+        var (body, eye) = Begin(wall);
+        for (int i = 0; i < 480; i++) { body.Step(default, wall); eye.Step(body, wall); }
+        Assert.True(Sees(wall, eye.Eye, body.At + new Vector3(0f, 1.2f, 0f)));
+    }
+
+    [Fact]
+    public void A_hop_does_not_make_it_nod_and_the_same_run_looks_the_same()
+    {
+        var (body, eye) = Begin(Place.Flat, 1f);
+        for (int i = 0; i < 240; i++) { body.Step(default, Place.Flat); eye.Step(body, Place.Flat); }
+        float high = eye.Eye.Y, most = 0f;
+        body.Step(new Wish(default, Deeds.Jump, Deeds.Jump), Place.Flat);
+        for (int i = 0; i < 120; i++)
+        {
+            body.Step(new Wish(default, i < 60 ? Deeds.Jump : Deeds.None), Place.Flat);
+            eye.Step(body, Place.Flat);
+            most = MathF.Max(most, MathF.Abs(eye.Eye.Y - high));
+        }
+        Assert.True(most < 0.2f, $"it moved by {most} m");
+    }
+
+    [Fact]
+    public void Shaking_dies_down_and_can_be_switched_off()
+    {
+        foreach (float share in new[] { 1f, 0f })
+        {
+            var (body, eye) = Begin(Place.Flat);
+            eye.ShakeShare = share;
+            for (int i = 0; i < 240; i++) eye.Step(body, Place.Flat);
+            Vector3 still = eye.Target;
+            eye.Shake(1f);
+            float most = 0f;
+            for (int i = 0; i < 40; i++) { eye.Step(body, Place.Flat); most = MathF.Max(most, (eye.Target - still).Length()); }
+            if (share > 0f) Assert.InRange(most, 0.05f, 0.5f); else Assert.True(most < 0.02f);
+            for (int i = 0; i < 200; i++) eye.Step(body, Place.Flat);
+            Assert.True((eye.Target - still).Length() < 0.02f);
+        }
+    }
+}

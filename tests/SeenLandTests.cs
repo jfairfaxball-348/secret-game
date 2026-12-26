@@ -95,6 +95,10 @@ public sealed class SeenLandTests
         var (alongX, alongZ) = seen.SlopeAt(0.13f, -0.2f);
         Assert.Equal(0.5f, alongX, 3);
         Assert.Equal(-0.25f, alongZ, 3);
+        // There is land as far as the middle of the outermost cells, and none beyond.
+        float half = 0.5f * (land.Wide - cell);
+        Assert.True(seen.Has(half - 0.01f, 0f) && seen.Has(0f, 0.01f - half));
+        Assert.False(seen.Has(half + 0.02f, 0f) || seen.Has(0f, -half - 0.02f));
         // Beyond the rim the ground goes on as high as the rim itself.
         Assert.Equal(seen.GroundAt(0.5f * land.Wide, 0f), seen.GroundAt(land.Wide, 0f), 3);
     }

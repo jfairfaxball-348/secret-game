@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using SecretGame.Core.Figure;
 
 namespace SecretGame.Core.Flow;
 
@@ -7,7 +8,7 @@ namespace SecretGame.Core.Flow;
 /// worked on by a thread of its own and must not be asked in the meantime. This can be asked at any moment by whatever stands,
 /// walks, floats or lands on it, and the answer is what the player sees there.
 /// </summary>
-public sealed class SeenLand
+public sealed class SeenLand : IGround
 {
     /// <summary>What a picture holds for each cell.</summary>
     private const int Ground = 0, Depth = 1, Speed = 3, Numbers = 4;
@@ -38,6 +39,9 @@ public sealed class SeenLand
 
     /// <summary>The picture that was written becomes the later one, and the later one the earlier.</summary>
     public void Turn() => (_before, _now, _next) = (_now, _next, _before);
+
+    /// <summary>Whether there is land at a place. It ends in the middle of the outermost cells, as the drawn ground does.</summary>
+    public bool Has(float x, float z) => MathF.Abs(x) <= (_width - 1) * 0.5f * _cell && MathF.Abs(z) <= (_height - 1) * 0.5f * _cell;
 
     /// <summary>The height of the ground at a place, in metres from the middle of the land. Beyond the rim it is that of the rim.</summary>
     public float GroundAt(float x, float z) => At(x, z, Ground);

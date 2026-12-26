@@ -1,0 +1,91 @@
+using System.Numerics;
+using SecretGame.Core.Figure;
+using SecretGame.Core.Util;
+
+namespace SecretGame.Core.Bots;
+
+/// <summary>
+/// Goes from where it is to a place, as somebody would who has never been here: straight on, looking only a few steps ahead, jumping at what is
+/// too high, and trying another way when it gets nowhere. It has the same buttons as a person and is as slow to react, and it knows no paths.
+/// So if it ever cannot get out of somewhere, neither could a person who does not think long about it.
+/// </summary>
+public sealed class Crosser
+{
+    /// <summary>It looks up and changes its mind so many steps apart: a tenth of a second.</summary>
+    private const int Reaction = 12;
+
+    private readonly Rng _start;
+    private Rng _rng;
+    private Wish _wish;
+    private Vector2 _since, _detour;
+    private int _steps, _detourFor, _jumpFor, _restFor, _tries;
+
+    public Vector2 Goal { get; set; }
+    /// <summary>How often it got nowhere for a while and had to try something else.</summary>
+    public int Detours { get; private set; }
+
+    public Crosser(ulong seed) => _rng = _start = Rng.For(seed, "crosser");
+
+    public void Begin(Vector2 goal)
+    {
+        Goal = goal;
+        (_steps, _detourFor, _jumpFor, _restFor, _tries, Detours) = (0, 0, 0, 0, 0, 0);
+        _wish = default;
+    }
+
+    public Wish Decide(Body body, IGround ground)
+    {
+        var at = new Vector2(body.At.X, body.At.Z);
+        if (_steps == 0) _since = at;
+        bool looks = _steps++ % Reaction == 0;
+        if (!looks) return _wish = _wish.Again;
+
+        Vector2 to = Goal - at;
+        float far = to.Length();
+        Vector2 way = far > 1e-3f ? to / far : Vector2.UnitY;
+        // Every second and a half: has it come any nearer than a step or two?
+        if (_steps % (15 * Reaction) == 1 && _steps > 1)
+        {
+            if ((Goal - _since).Length() - far < 1.2f && far > 2f)
+            {
+                Detours++;
+                _tries++;
+                float turn = _rng.Range(0.5f, 1.2f + 0.25f * Math.Min(_tries, 6)) * (_rng.Chance(0.5f) ? 1f : -1f);
+                var (sin, cos) = MathF.SinCos(turn);
+                _detour = new Vector2(way.X * cos - way.Y * sin, way.X * sin + way.Y * cos);
+                _detourFor = 6 + _rng.Next(6 + 3 * Math.Min(_tries, 6));
+            }
+            else _tries = 0;
+            _since = at;
+        }
+        if (_detourFor > 0) { _detourFor--; way = _detour; }
+
+        // What is in front: how much higher the ground is one, two and four steps on.
+        float Up(float metres)
+        {
+            Vector2 there = at + way * metres;
+            return ground.Has(there.X, there.Y) ? ground.GroundAt(there.X, there.Y) - body.At.Y : -99f;
+        }
+        float near = MathF.Max(Up(0.8f), Up(1.6f)), grip = body.Tuning.Grip.At(body.Weight);
+        // It does not walk off the edge of the land.
+        if (Up(2.5f) < -90f) way = Vector2.Normalize(-at);
+
+        var held = Deeds.None;
+        var pressed = Deeds.None;
+        if (_restFor > 0) _restFor--;
+        if (_jumpFor > 0) { _jumpFor--; held |= Deeds.Jump; }
+        else if (_restFor == 0 && body.OnGround && (near > 1.6f * MathF.Min(grip, 1.8f) * 0.8f || body.Losing || _detourFor > 0 && _rng.Chance(0.4f)))
+        {
+            pressed |= Deeds.Jump;
+            held |= Deeds.Jump;
+            _jumpFor = 5 + _rng.Next(6);
+            _restFor = _jumpFor + 2;
+        }
+        // The light ones let themselves be carried over whatever lies below.
+        if (body.Hanging && far > 6f && Up(3f) > -8f && Up(3f) < 1f) held |= Deeds.Jump;
+        return _wish = new Wish(way * (far < 1.5f ? MathF.Max(far / 1.5f, 0.35f) : 1f), held, pressed);
+    }
+
+    /// <summary>Starts again with the same luck.</summary>
+    public void Reset() => _rng = _start;
+}

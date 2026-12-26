@@ -170,6 +170,13 @@ switch ($command) {
         & $KitExe lab "--out=$Captures\$name.png" @rest; exit $LASTEXITCODE
     }
 
+    'walk'   {
+        # .\sg walk [--feel] [--trips=20] [--seed=1,2,3] [--land=hollow,hill,dam] [--worn=300] [--weights=0,0.5,1] [--worst]
+        # Prints how moving feels as numbers, then lets bots cross worn lands at every weight. Fails if one of them never arrives.
+        Build-Kit
+        & $KitExe walk "--keep=$Captures\worn" @rest; exit $LASTEXITCODE
+    }
+
     'prices' {
         # Measures what each rendering feature costs on this machine at 1920x1080.
         Build-All
@@ -227,6 +234,7 @@ switch ($command) {
   .\sg export     build and prove the Windows program
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
+  .\sg walk       numbers of moving, and bots         --feel --trips=20 --seed=1,2,3 --worst
   .\sg swatch     draw the patterns of all materials
   .\sg state      describe this machine               .\sg check        look for leaks
   .\sg save K     check, commit and push checkpoint K; "save complete" at the end of a session
