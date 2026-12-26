@@ -10,6 +10,7 @@ Thirty sessions, each an unattended run of an hour or more. Read `BRIEF.md` firs
 - **Look at it.** Any visual change needs captured frames that you have actually viewed.
 - **Spend a fifth of the session on polish** of what already exists.
 - **Keep the budgets** for frame time, memory, words and load time in `BRIEF.md`.
+- **Nothing new to the graphics driver in play.** Whatever a session adds is made while loading and drawn in the first picture (`LandView.Rehearse`). `sg run` names what came too late.
 - **Watch the sameness.** Before finishing, ask what a player would compare it to. If the answer comes quickly, change something.
 - **Keep files current.** `TECH.md` (from Session 01) says how to build and run everything.
 
@@ -75,7 +76,8 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Build the camera that never needs aiming, and keeps terrain shape readable.
 - Procedural animation: lean, stretch, trailing cloth, prints, landing.
 - Controller and keyboard input, rebinding and device-aware prompts.
-- *From Session 02:* feet must ask `LandPicture.Smooth` for the height of the ground. Hard layers make ledges with drops of 1 to 4 m on every slope that was ever flooded, so choose the jump and the step with those in view. The fluid is drawn up to one step (33 ms) late. The body must not be.
+- *From Session 02:* hard layers make ledges with drops of 1 to 4 m on every slope that was ever flooded, so choose the jump and the step with those in view.
+- *From Session 03:* feet must ask `LandView.Seen` for the height and slope of the ground, never the land itself, which another thread may be working on. The fluid is drawn up to 50 ms late. The body must not be. At low quality things cast no shadow, so the body needs a simple dark patch under it there, or it will float. The figure in the captures is a placeholder: a plain dark capsule 1.8 m tall. It reads well against silver and badly against rock in shadow, so give the body a bright edge or something that catches the light. The captures were taken from 17 to 20 m away, 22 to 28 degrees up, seeing 42 degrees, which shows the shape of the land well. Fluid looks best with the sun to one side, and loses its shape when a calm pool is seen towards it. In `TECH.md`, "The thread of the land" and "How it looks" are new.
 
 **Done when**
 
@@ -89,6 +91,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Show weight on the body so clearly that no bar is needed.
 - Slams crater, heavy steps mark, floods push.
 - Make a small toy land with ten interesting things to do and no goals.
+- *From Session 03:* pour, draw and press inside `LandView.BeforeStep`, and show a pour with `LandView.Pour`. The rope of a pour swings after whoever pours, and stirs what it falls into. The pool does not mirror it yet, which is the first thing missed when standing beside one. Drawing has no picture of its own yet: a rope that rises is the obvious one.
 - *From Session 02:* `Land.Pour`, `Draw` and `Press` are ready and exact. `Press` is made for slams, heavy steps and wind. A surprise worth keeping: whoever draws hard at a lake bed digs a hole, heaps a cone of silt around it, and the fluid then climbs that cone to reach them. Silt stays behind when fluid is drawn.
 
 **Done when**
@@ -118,6 +121,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Check each one can be crossed, gives fluid somewhere to go, and has something worth noticing.
 - Encounter and landmark placement with quiet stretches built in.
 - *From Session 02:* give every land cells of 100/256 m, since the physics was tuned at that size, and make the outer few metres of rock several times tougher, as `TestLand` does, or every river saws through the rim and drains its lake. One spring of 5 to 7 m³/s makes one strong river in about ten minutes, and it needs a hollow at its foot to build a delta. A land takes 20 to 55 ms to make, so make it on another thread.
+- *From Session 03:* the straight, square outline of the land is the least believable thing in the picture, so give lands ragged rims. That touches the grid's edge (`FlowGrid` counts what leaves by cells of a rectangle), `BrokenStone` (which takes a rectangle) and `Overflow`. The cheapest way may be columns that are simply not there, with fluid leaving at their edge. The sun must stand more over y than over x (`Shade`). A dam that bursts is a fine thing to come across: `TestLand.Dam` shows how, and what does not work.
 
 **Done when**
 
@@ -402,7 +406,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 ### Session 29: Hardening
 
 - Long soak runs, save migration from every earlier version, controller disconnection, sleep and wake, window changes, low battery.
-- Performance on battery and mains. Quality chosen automatically.
+- Performance on battery and mains. Quality chosen automatically. *From Session 03:* `Quality` has three levels. The graphics time of the first seconds is enough to choose by. The very first launch took 8 s to its first picture then, most of it spent preparing shaders, and every new material adds to that. The budget is 10 s. The engine can prepare part of it at export ("shader baker"), which has not been tried.
 - Settings: bindings, volume, camera shake, text size, contrast, hold or toggle.
 - Remove debugging paths and dead code.
 

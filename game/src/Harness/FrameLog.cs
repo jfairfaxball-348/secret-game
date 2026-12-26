@@ -18,6 +18,20 @@ public sealed class FrameLog
     private long _last, _bytes;
     private int _collections;
 
+    /// <summary>
+    /// What makes the graphics driver prepare something new. It does so when a material is first drawn in some way, and on a machine that has
+    /// never seen it, that frame may take ten times as long. The count is the same on every machine, whether the frame was slow here or not.
+    /// </summary>
+    private static readonly (string For, RenderingServer.RenderingInfo Count)[] Preparing =
+    [
+        ("a mesh", RenderingServer.RenderingInfo.PipelineCompilationsMesh),
+        ("a surface", RenderingServer.RenderingInfo.PipelineCompilationsSurface),
+        ("what was being drawn", RenderingServer.RenderingInfo.PipelineCompilationsDraw),
+        ("something flat", RenderingServer.RenderingInfo.PipelineCompilationsCanvas),
+    ];
+    private readonly ulong[] _prepared = new ulong[Preparing.Length];
+    private readonly Godot.Collections.Array<string> _late = [];
+
     /// <param name="laps">Those who know where the time goes, to be written down with every frame. Only the first is part of the frame itself.</param>
     public FrameLog(Viewport viewport, params Laps[] laps)
     {
@@ -34,6 +48,7 @@ public sealed class FrameLog
         _cpu.Clear();
         _gpu.Clear();
         _parts.Clear();
+        _late.Clear();
         _last = 0;
     }
 
@@ -44,6 +59,12 @@ public sealed class FrameLog
     public void Tick()
     {
         long now = Stopwatch.GetTimestamp();
+        for (int k = 0; k < Preparing.Length; k++)
+        {
+            ulong count = RenderingServer.GetRenderingInfo(Preparing[k].Count);
+            if (_last != 0 && count > _prepared[k]) _late.Add($"frame {_frame.Count}: {count - _prepared[k]} for {Preparing[k].For}");
+            _prepared[k] = count;
+        }
         if (_last != 0)
         {
             _frame.Add(Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds);
@@ -69,6 +90,7 @@ public sealed class FrameLog
         ["over_50_ms"] = _frame.FindAll(t => t > 50).Count,
         ["managed_kb_per_frame"] = Math.Round(KilobytesPerFrame, 2),
         ["collections"] = GC.CollectionCount(0) - _collections,
+        ["prepared_late"] = _late,
         ["parts"] = Parts(),
         ["slowest"] = Slowest(),
     };

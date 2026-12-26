@@ -28,6 +28,7 @@ public sealed partial class RimFalls : Node3D
     private readonly MultiMeshInstance3D[] _drops;
     private readonly ShaderMaterial[] _materials;
     private long _sent = -1;
+    private bool _rehearsing;
 
     public RimFalls(Land land, ShaderMaterial sheet, ShaderMaterial drop)
     {
@@ -57,6 +58,15 @@ public sealed partial class RimFalls : Node3D
         foreach (ShaderMaterial material in _materials) material.SetShaderParameter(name, value);
     }
 
+    /// <summary>Has all of it drawn until the next <see cref="Send"/>, though nothing falls yet. See LandView.</summary>
+    public void Rehearse()
+    {
+        for (int p = 0; p < _sheets.Length; p++) _sheets[p].Visible = _drops[p].Visible = true;
+        // One of each even if the camera looks elsewhere.
+        _sheets[0].ExtraCullMargin = _drops[0].ExtraCullMargin = 1000f;
+        _rehearsing = true;
+    }
+
     /// <summary>Call after every step of the land.</summary>
     public void Step() => _overflow.Record();
 
@@ -64,6 +74,8 @@ public sealed partial class RimFalls : Node3D
     public void Send()
     {
         for (int p = 0; p < _sheets.Length; p++) _sheets[p].Visible = _drops[p].Visible = _overflow.Falling(p);
+        if (_rehearsing) _sheets[0].ExtraCullMargin = _drops[0].ExtraCullMargin = 0f;
+        _rehearsing = false;
         if (!_overflow.Any) return;
         // Rows that were missed while nothing fell, or nothing was drawn, are caught up with now.
         for (long step = Math.Max(_sent + 1, _grid.Steps - Overflow.Rows + 1); step <= _grid.Steps; step++)

@@ -41,7 +41,7 @@ public sealed partial class Heavens : Node3D
         palette.Apply();
         _shapes.Draw(155f, 60f, Towards, 0f);
 
-        var sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
+        var sky = new ShaderMaterial { Shader = Shaders.Load("res://shaders/sky.gdshader") };
         Dress(sky);
         Environment = new Environment
         {

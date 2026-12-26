@@ -125,6 +125,7 @@ public sealed partial class CaptureDirector : Node
             if (!CheckSize()) return;
             _ready = true;
             _firstPicture = Report.SinceLaunch();
+            if (_play > 0) _log.Tick();
             GetTree().Paused = false;
             return;
         }

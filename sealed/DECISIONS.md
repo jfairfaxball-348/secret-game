@@ -28,6 +28,16 @@ Newest last. Format: number, session, decision, reason. Supersede old entries ra
 23. **S03. No screen-space ambient occlusion.** It made the engine draw everything twice. A coarse map of the heights around a place does it (`Surroundings`).
 24. **S03. Fluid is lit by its own shader alone:** black ALBEDO, all light in EMISSION and `light()`. One shared file (`silver.gdshaderinc`) serves pools, falls, drops and pours, so that they are visibly one stuff.
 25. **S03. What falls past the rim is worked out from when and how it left,** not simulated. Ropes run out to a point and become drops.
+26. **S03. The land, and all that follows it for the eye, runs on a thread of its own, and the main thread never waits for it.** This refines decision 10: it is still one thread, and still exact. On the main thread one step in a hundred took 20 ms, and each was a hitch. The price is that fluid is drawn 17 ms later than before, 50 ms at most. In return nobody outside may touch the land while a step is under way: `LandView.Seen` answers questions, `BeforeStep` takes orders.
+27. **S03. The edge of fluid is drawn from the root of its depth where a front runs, and from its level where a lake lies.** With the level alone, every front hopped from cell to cell, up to 0.36 m at once, and stood still in between. Stills never showed it, only one line of the picture stacked over time (`--slit`).
+28. **S03. Only calm fluid mirrors sharply.** Fast and frothing fluid, and the rings around a pour, take a rough guess at what is around. A sharp picture broken up by ripples looked like agate or like rows of little eyes.
+29. **S03. The constants of the flow stay as Session 02 left them.** Session 03 was to tune speed and viscosity until watching is a pleasure. Strips over five seconds at three places, and eight moments across five minutes, gave no reason to. What had looked wrong in the motion was the drawing of it.
+30. **S03. Only weight is bright.** The ground of the first palette (`Palette.Half`) was made a quarter darker for that, and even the sun has no disc. A new depth is a new record of ten colours and nothing else.
+31. **S03. Three levels of quality, high by default.** Sharpness goes first because nearly all the time is spent on colouring pixels. High takes 5 ms of graphics time here, so the lower two are for weaker machines.
+32. **S03. A dam that is to burst stands too steep, or is held by something that lets go.** Loose matter at its own slope never bursts. Fluid that loosens the ground it soaks was tried as a new constant and hardly helped, so it was taken out again.
+33. **S03. Whatever can ever appear is drawn in the first picture.** The graphics driver prepares a material when it is first drawn, and on a machine that has never seen it the frame waits. A plain engine material that turned up in play held one up for 1.8 s here. So everything is made while loading, and `LandView.Rehearse` has it drawn at once, though it shows nothing yet. `sg run` names every frame that had to prepare something later.
+
+Tried in S03 and dropped: the engine's sun shadow for the land (2.8 ms), soft edges on that shadow (1.2 ms), SSAO (2 to 3 ms), a shadow of the pour (a hard black bar across the pool), a sharp mirror for all fluid (ten times the cost, and worse).
 
 ## Tools installed
 

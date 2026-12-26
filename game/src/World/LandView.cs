@@ -184,6 +184,7 @@ public sealed partial class LandView : Node3D
         AddChild(_stream = new Stream(land, stream));
         SetMeshSquares(2 * (_grid.Width - 1));
         Bind();
+        Rehearse();
         WarmUp(_grid.Settings);
         _helper = new Helper("land", Work);
     }
@@ -212,6 +213,17 @@ public sealed partial class LandView : Node3D
             overflow.Record();
             around.Follow(0.25f);
         }
+    }
+
+    /// <summary>
+    /// Has every material drawn in the first pictures, until the first step is taken over, though none of them shows anything yet. The
+    /// graphics driver prepares a material when it is first drawn, and on a machine that has never seen it this can take a tenth of a second.
+    /// </summary>
+    private void Rehearse()
+    {
+        foreach (MeshInstance3D tile in _fluid) tile.Visible = true;
+        _falls.Rehearse();
+        _stream.Visible = true;
     }
 
     /// <summary>
@@ -278,7 +290,7 @@ public sealed partial class LandView : Node3D
 
     private ShaderMaterial Material(string path)
     {
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>(path) };
+        var material = new ShaderMaterial { Shader = Shaders.Load(path) };
         material.SetShaderParameter("cells", (float)_grid.Width);
         material.SetShaderParameter("extent", _land.Wide);
         return material;

@@ -24,6 +24,7 @@ const float QUICKEST = 16.0;
 varying vec4 here;
 varying vec4 quick;
 varying vec4 sluggish;
+varying vec2 drawn_out;  // how often each quick layer has been drawn out to twice its size here
 varying vec2 stir;       // churn, and how hard it lands here
 varying vec2 stream;     // its velocity, in metres a second
 varying vec2 shadow;     // as in light_at_corner()
@@ -45,6 +46,11 @@ void vertex() {
 	// Where there is no fluid the surface is under the ground, so the shore is simply where the two surfaces cross.
 	VERTEX.y = here.r + here.g;
 	quick = back_from(smooth_map(quick_before, quick_now, uv));
+	// How the place that each layer shows changes from one side of a cell to the other. If by less than a cell, the pattern is stretched.
+	float e = 1.0 / cells, per_metre = 0.5 * cells / extent;
+	vec4 on_x = vec4(1.0, 0.0, 1.0, 0.0) + (back_from(textureLod(quick_now, uv + vec2(e, 0.0), 0.0)) - back_from(textureLod(quick_now, uv - vec2(e, 0.0), 0.0))) * per_metre;
+	vec4 on_z = vec4(0.0, 1.0, 0.0, 1.0) + (back_from(textureLod(quick_now, uv + vec2(0.0, e), 0.0)) - back_from(textureLod(quick_now, uv - vec2(0.0, e), 0.0))) * per_metre;
+	drawn_out = clamp(-0.5 * log2(max(abs(on_x.xz * on_z.yw - on_x.yw * on_z.xz), 0.01)), 0.0, 3.0);
 	sluggish = back_from(mix(textureLod(slow_before, uv, 0.0), textureLod(slow_now, uv, 0.0), blend));
 	vec4 stirred = mix(textureLod(churn_before, uv, 0.0), textureLod(churn_now, uv, 0.0), blend);
 	stir = stirred.rg;
@@ -59,6 +65,13 @@ void vertex() {
 // One layer of the pattern: the fold and its slopes, all around zero. "wide" and "tall" say how large a pixel is on the ground.
 vec3 layer(vec2 at, float size, float turn, vec2 wide, vec2 tall) {
 	return textureGrad(silk, at / size + fract(turn * vec2(0.618, 0.414)), wide / size, tall / size).rgb - vec3(0.45, 0.5, 0.5);
+}
+
+// Bubbles do not grow when the raft they make up is pulled apart. So where it was, a finer pattern takes over.
+float bubbles(vec2 at, float drawn, float turn) {
+	float times = floor(drawn), many = exp2(times) / 3.2;
+	vec2 wide = dFdx(at) * many, tall = dFdy(at) * many;
+	return mix(textureGrad(silk, at * many + turn, wide, tall).a, textureGrad(silk, at * many * 2.0 + turn, wide * 2.0, tall * 2.0).a, drawn - times);
 }
 
 void fragment() {
@@ -98,8 +111,8 @@ void fragment() {
 	// Froth is small, so it is looked up closer. It gathers in rafts, and thins to threads before it goes.
 	float froth = smoothstep(0.05, 0.8, stir.x);
 	if (froth > 0.01) {
-		float bubbles = shares.x * texture(silk, (world.xz + quick.xy) / 3.2 + turns.x).a + shares.y * texture(silk, (world.xz + quick.zw) / 3.2 + turns.y).a;
-		froth = smoothstep(0.55, 1.05, froth * 0.80 + bubbles * 0.26 + strands * 0.75);
+		float raft = shares.x * bubbles(world.xz + quick.xy, drawn_out.x, turns.x) + shares.y * bubbles(world.xz + quick.zw, drawn_out.y, turns.y);
+		froth = smoothstep(0.55, 1.05, froth * 0.80 + raft * 0.26 + strands * 0.75);
 	}
 
 	// A heavy fluid that does not wet the ground ends in a round edge.

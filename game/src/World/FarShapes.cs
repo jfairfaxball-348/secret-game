@@ -11,7 +11,7 @@ namespace SecretGame.Game.World;
 public sealed partial class FarShapes : SubViewport
 {
     private const int Pixels = 2048;
-    private readonly ShaderMaterial _material = new() { Shader = GD.Load<Shader>("res://shaders/shapes.gdshader") };
+    private readonly ShaderMaterial _material = new() { Shader = Shaders.Load("res://shaders/shapes.gdshader") };
 
     /// <summary>Root, how far it leans to the side in degrees, length, thickness, and how far each joint bends down.</summary>
     private readonly record struct Shape(float X, float Y, float Lean, float Length, float Thick, float Bend);

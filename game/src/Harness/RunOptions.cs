@@ -23,6 +23,8 @@ public sealed class RunOptions
         "view", "fov", "near", "near-from", "nobody", "turn",
         // how much drawing: high, middle or low
         "quality",
+        // as on a machine that has never started the program
+        "unseen",
     };
 
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);

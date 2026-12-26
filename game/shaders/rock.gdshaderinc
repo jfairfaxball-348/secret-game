@@ -45,7 +45,7 @@ vec3 rock_at(vec3 world, vec3 facing, float bend, float blur, out float groove) 
 	float split = mix(1.0, smoothstep(0.0, 0.55, mix(texture(matter, world.xz * 0.07 + 0.21).r, upright, steep)), hard);
 	groove = mix((leaves - 0.5) * 0.9, (split - 1.0) * 0.8 + (leaves - 0.5) * 0.25, hard);
 	colour *= 0.74 + 0.52 * leaves * (1.0 - 0.4 * hard);
-	colour *= mix(1.0, 0.60 + 0.40 * split, hard);
+	colour *= mix(1.0, 0.66 + 0.34 * split, hard);
 	return colour;
 }
 

@@ -70,6 +70,7 @@ function Show-Timing([string]$file) {
     Write-Host ('{0} frames at {1}: median {2} ms, 99% under {3} ms, worst {4} ms, {5} over 16.7 ms. Graphics {6} ms. Memory {7:N0} MB. First picture after {8:N1} s. {9} KB of rubbish a frame.' -f `
         $t.frames, $r.pixels, $t.frame_ms.median, $t.frame_ms.p99, $t.frame_ms.max, $t.over_16_7_ms, $t.render_gpu_ms.median, $r.process_mb, ($r.first_picture_ms / 1000), $t.managed_kb_per_frame)
     foreach ($line in @($t.parts) + @($t.slowest)) { if ($line) { Write-Host "  $line" } }
+    if ($t.prepared_late.Count) { Write-Host "  New to the graphics driver after the first picture, so slow on another machine: $($t.prepared_late -join '; ')" }
 }
 
 $StageHome = Join-Path $Local 'stage-home'
@@ -151,7 +152,8 @@ switch ($command) {
         foreach ($launch in 'first ever', 'second') {
             $smoke = Join-Path $Captures "export-smoke-$($launch.Split(' ')[0])"
             $fresh = @('--bare', '--quiet') + @(if ($launch -eq 'first ever') { '--fresh' })
-            $code = Start-Staged @($ExportExe) @('--', "--out=$smoke", '--play=2') 60 "$BuildDir\smoke.log" $fresh
+            $unseen = @(if ($launch -eq 'first ever') { '--unseen' })
+            $code = Start-Staged @($ExportExe) (@('--', "--out=$smoke", '--play=2') + $unseen) 60 "$BuildDir\smoke.log" $fresh
             if ($code -ne 0) { Fail "the exported program did not start and exit cleanly ($launch launch)" $code }
             Write-Host "$launch launch: " -NoNewline; Show-Timing "$smoke\report.json"
         }
@@ -176,6 +178,13 @@ switch ($command) {
         $driver = Take-Option 'driver' 'vulkan'
         $program = @($Godot, '--path', $GameDir, '--rendering-driver', $driver)
         exit (Start-Staged $program (@('--', '--prices') + $rest) 180 "$Captures\prices-$driver.txt")
+    }
+
+    'swatch' {
+        # Draws the patterns that all materials are made from: the four of the fluid above, the four of all else below.
+        Build-Kit
+        New-Item -ItemType Directory -Force $Captures | Out-Null
+        & $KitExe swatch "$Captures\swatch.png"; exit $LASTEXITCODE
     }
 
     'state'  { Build-Kit; & $KitExe state; exit $LASTEXITCODE }
@@ -218,6 +227,7 @@ switch ($command) {
   .\sg export     build and prove the Windows program
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
+  .\sg swatch     draw the patterns of all materials
   .\sg state      describe this machine               .\sg check        look for leaks
   .\sg save K     check, commit and push checkpoint K; "save complete" at the end of a session
 '@

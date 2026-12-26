@@ -45,7 +45,9 @@ void fragment() {
 	float grit = texture(matter, world.xz * 0.45).a, broad = texture(matter, world.xz * 0.017 + 0.4).g;
 	float mottle = mix(texture(matter, world.xz * 0.06).g, mix(texture(matter, face_z * 0.06).g, texture(matter, face_x * 0.06).g, to_x), steep);
 	float torn = mix(texture(matter, world.xz * 0.23).g, mix(texture(matter, face_z * 0.23).g, texture(matter, face_x * 0.23).g, to_x), steep);
-	float flat_enough = clamp((normal.y - 0.775 + (mottle - 0.5) * 0.18 + (torn - 0.5) * 0.14 + (grit - 0.5) * 0.05 + groove * 0.07) * 20.0 + 0.5, 0.0, 1.0);
+	// It lies on what stands out a little, and fills what is truly a crack.
+	float ledge = groove > -0.30 ? groove : -0.60 - groove;
+	float flat_enough = clamp((normal.y - 0.775 + (mottle - 0.5) * 0.18 + (torn - 0.5) * 0.14 + (grit - 0.5) * 0.05 + ledge * 0.07) * 20.0 + 0.5, 0.0, 1.0);
 	vec3 powder = dust * mix(vec3(0.70, 0.80, 0.80), vec3(1.10, 1.07, 1.03), smoothstep(0.30, 0.70, broad)) * (0.86 + 0.26 * mottle) * (0.92 + 0.18 * grit);
 	vec3 silt = dust * vec3(1.10, 1.08, 1.05) * (0.74 + 0.36 * mottle) * (0.80 + 0.40 * grit);
 	vec3 colour = mix(rock * (0.92 + 0.16 * grit), powder, flat_enough * 0.90);
