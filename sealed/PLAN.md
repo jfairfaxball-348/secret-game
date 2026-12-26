@@ -12,6 +12,7 @@ Thirty sessions, each an unattended run of an hour or more. Read `BRIEF.md` firs
 - **Spend a fifth of the session on polish** of what already exists.
 - **Keep the budgets** for frame time, memory, words and load time in `BRIEF.md`.
 - **Nothing new to the graphics driver in play.** Whatever a session adds is made while loading and drawn in the first picture (`LandView.Rehearse`). `sg run` names what came too late.
+- **Hold on to what the engine is given,** and build and take apart only between `Rubbish.Wait` and `Rubbish.Clear`. A new act goes into `$EveryAct` in `sg.ps1`, so that `sg export` plays it under the conditions in which a mistake of this kind shows. `TECH.md`, "Handing things to the engine".
 - **Watch the sameness.** Before finishing, ask what a player would compare it to. If the answer comes quickly, change something.
 - **Keep files current.** `TECH.md` (from Session 01) says how to build and run everything.
 
@@ -138,7 +139,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - *From Session 02:* give every land cells of 100/256 m, since the physics was tuned at that size, and make the outer few metres of rock several times tougher, as `TestLand` does, or every river saws through the rim and drains its lake. One spring of 5 to 7 m³/s makes one strong river in about ten minutes, and it needs a hollow at its foot to build a delta. A land takes 20 to 55 ms to make, so make it on another thread.
 - *From Session 03:* the straight, square outline of the land is the least believable thing in the picture, so give lands ragged rims. That touches the grid's edge (`FlowGrid` counts what leaves by cells of a rectangle), `BrokenStone` (which takes a rectangle) and `Overflow`. The cheapest way may be columns that are simply not there, with fluid leaving at their edge. The sun must stand more over y than over x (`Shade`). A dam that bursts is a fine thing to come across: `TestLand.Dam` shows how, and what does not work.
 - *From Session 04:* `sg walk` and `Crosser` already judge whether a land can be crossed. They take any saved land (`--load`), at five weights, 900 journeys in 2 s, and also say how often the eye loses sight of the body, which is the best measure so far of a land that is too narrow. Gorges with walls over 3 m are where heavy bodies are slow and the eye is blind, up to 1.7 s. Bots count as arrived if they had to let go of weight on the way, and that number is printed too: keep it rare.
-- *From Session 05:* `ToyLand` is a dozen small machines made of ground, fluid and sinkers. Make them pieces that the generator can place, each with a check that a bot can work it.
+- *From Session 05:* `ToyLand` is a dozen small machines made of ground, fluid and sinkers. Make them pieces that the generator can place, each with a check that a bot can work it. So far one scene is built once and never taken apart. As soon as one land gives way to another, that belongs between `Rubbish.Wait` and `Rubbish.Clear`, or it crashes once in a long while.
   - What worked: the gate, the plug and its rafts, the pair on one line, the one on the needle, the stair of hanging ones, the gorge that can be stopped up. What did not: a wall that wear is to open, and the edges of basins, which close themselves again with silt.
   - Put the first sinker in the way where one lands, so that it is found by running into it. Nothing else says what they are good for.
   - Nothing may hang higher than 5 m above the ground, for the eye shows nothing up there.
@@ -258,6 +259,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Four ways of life that come from land shape.
 - Structures grown from simple parts, which change how a land plays.
 - They imitate things the player has done there.
+- *From Session 05:* a `Somebody` takes about 0.05 ms a step, and there are 120 steps a second. Ten or twenty can be that, hundreds cannot. Most Silts need something much simpler that only looks the same, and becomes a `Somebody` when the player comes near.
 
 **Done when**
 
@@ -443,7 +445,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Performance on battery and mains. Quality chosen automatically. *From Session 03:* `Quality` has three levels. The graphics time of the first seconds is enough to choose by. The very first launch took 8 s to its first picture then, most of it spent preparing shaders, and every new material adds to that. The budget is 10 s. The engine can prepare part of it at export ("shader baker"), which has not been tried.
 - Settings: bindings, volume, camera shake, text size, contrast, hold or toggle. *From Session 04:* bindings, shake, rumble and quality are there, in the pause. No mouse is needed for any of it.
 - *From Session 04:* starting takes 2.7 to 3.3 s, of which the engine takes 1.7 to 2.6, the sky 0.6, the land 0.35 and the figure 0.3. The first start ever takes 8.8 to 9.0 s, so little is left of the 10. Only on the player's own screen can these be judged: whether two waiting pictures are enough (`rendering/rendering_device/vsync/swapchain_image_count`, a press then shows one refresh sooner), and real controllers, which were only ever tested as events of the engine.
-- *From Session 05:* a first start takes 8.4 to 8.9 s, a later one 3.3 to 4.7. `TECH.md`, "Starting and ending", says what each part takes and what helps. Not looked into: one frame of 19 to 20 ms half a second after the start, and the 1 KB of rubbish a frame that random play makes on top of the usual 0.4. Leave `Main._ExitTree` as it is, or closing the program in the first seconds of a first start hangs it.
+- *From Session 05:* a first start takes 8.2 to 8.9 s, a later one 2.6 to 4.7. `TECH.md`, "Starting and ending", says what each part takes and what helps. Not looked into: one frame of 19 to 20 ms half a second after the start, and the 1 KB of rubbish a frame that random play makes on top of the usual 0.4. Leave `Main._ExitTree` as it is, or closing the program in the first seconds of a first start hangs it. One start in 90 crashed, through a hole in the engine's C# layer that is closed now ("Handing things to the engine"). Start the exported program a few hundred times here again: `sg starts --count=300`.
 - Remove debugging paths and dead code.
 
 **Done when**

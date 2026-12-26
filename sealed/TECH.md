@@ -13,11 +13,12 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 | `.\sg test` | Runs every test. `.\sg test Deep` runs those whose full name contains the word | 13 s |
 | `.\sg run` | Plays in real time on a private desktop and prints how smooth it was, where the time went, its slowest frames, how long each part of loading took, and what was drawn for the first time too late. `--seconds=15` | that + 5 s |
 | `.\sg capture NAME` | Saves chosen frames, one contact sheet and a report in `captures\NAME` | 5 to 15 s |
-| `.\sg export` | Builds the Windows program into `build\secret-game`, then proves three starts with no developer tools on the path: one as on a machine that has never seen the program, a second one, and one without any option, in full screen, that is walked about in, paused and left by real key messages. Afterwards its settings must remember what was done | 50 s |
+| `.\sg export` | Builds the Windows program into `build\secret-game`, then proves four starts with no developer tools on the path: one as on a machine that has never seen the program, a second one, one in which every act is done while rubbish is cleared all the time (see "Handing things to the engine"), and one without any option, in full screen, that is walked about in, paused and left by real key messages. Afterwards its settings must remember what was done | 60 s |
+| `.\sg starts` | Starts the exported program again and again, three side by side, and says how many went wrong. For what shows once in a hundred starts. `--count=45`, and any option of the program. Run `sg export` first | 80 s |
 | `.\sg walk` | Prints how moving feels as a table of numbers, then lets bots cross worn lands at five weights. Fails if one never arrives. `--feel` for the table only, `--worst` lists the slowest trips and the longest times the body was hidden, `--trips=100 --seed=4,5,6 --worn=900` is the hard version (1 min). The worn lands are kept in `captures\worn`: delete them after any change to the fluid | 3 s, 19 s when it has to make them |
 | `.\sg tinker` | Lets a bot change the toy land in eight ways, with the hands and feet of whoever plays, and sets each next to the same land left alone. Then saves and loads all of it. Fails if a change does not show, or if the loaded land is not the same to the last bit. Below the table is what the bot did and when. `--each` gives every change a land of its own, to see what goes wrong, `--seed=2` takes another land. **Run it after every change to moving, pouring or the land** | 10 s |
 | `.\sg react` | Presses real keys at random moments and times them to the finished picture | 45 s |
-| `.\sg hands` | Plays one script with keys alone and with a controller alone. Fails unless every act was done and all pictures are the same to the last bit. **Add new acts to its script and list** | 30 s |
+| `.\sg hands` | Plays one script with keys alone and with a controller alone. Fails unless every act was done and all pictures are the same to the last bit. **Add new acts to `$EveryAct` in `sg.ps1`, which `sg export` uses as well, and to the list of what must have been done** | 30 s |
 | `.\sg bench` | Times the simulation. `--cells=192,256` for some sizes only | 15 s |
 | `.\sg lab NAME` | Runs one land many ways at once, without the engine, and draws maps seen from above in `captures\NAME.png` | 1 s for every 30 s of a land's time |
 | `.\sg prices` | Times each rendering feature on this graphics chip. `--only=shadow` for some of them, `--only=our` for the parts of our own picture | 35 s |
@@ -65,6 +66,7 @@ More options, for `capture` and `run`:
 | `--near-from=4.5` | When several places take turns, the first stays until half a second after this |
 | `--unseen` | Makes every shader of ours new to the graphics driver, as on a machine that starts the program for the first time. The first picture then comes after 7 to 9 s |
 | `--unseen=WORD` | Does so only for the shaders with that word in their name, to find out what one of them costs a first start: see "the first picture" in the list of what loading took. It is 0.2 s if all are known. Do not begin the word with a slash, or Git Bash makes a path of it |
+| `--collect` | Clears rubbish away all the time while it is played, so that whatever is let go of too early fails at once. It proves something only in the exported program, and makes every picture slow. See "Handing things to the engine" |
 | `--fov=42` | How wide the camera sees, in degrees |
 | `--crop=left,top,width,height` | Keeps only that part of each picture |
 | `--slit=x0,y0,x1,y1` | Stacks this one line of every frame into `slit.png`, time going down. The only way to see motion in a still: what glides is a smooth line, what hops is a staircase, what stands still is upright, and every pulse is a stripe |
@@ -427,7 +429,7 @@ Whoever is played and every bot are a `Somebody`, with the same hands, reach and
 
 **To add an act that works:** give it a scene in `Showing` and `Sketch`, a column in `Choosing.Deeds`, a place in `Hinting.Told` if it needs a hint, and an entry in the script and the list of `sg hands`. `Strike`, `Focus`, `Gear` and `Depths` have their buttons already and are hidden until then.
 
-**How soon a press shows** (`sg react`): 12 ms after the key message until a finished picture shows it at 60 pictures a second, 21 at worst, and 5 more for the graphics chip. At 30 pictures a second 28 and 44, and 10 more. The way to the screen comes on top and cannot be measured on a private desktop: with display sync at 60 Hz it is at most two pictures that wait and one that is being shown.
+**How soon a press shows** (`sg react`): 12 to 13 ms after the key message until a finished picture shows it at 60 pictures a second, 21 to 23 at worst, and 5 more for the graphics chip. At 30 pictures a second 28, 44 to 48, and 10 more. The way to the screen comes on top and cannot be measured on a private desktop: with display sync at 60 Hz it is at most two pictures that wait and one that is being shown.
 
 ## Starting and ending
 
@@ -437,12 +439,23 @@ Whoever is played and every bot are a `Somebody`, with the same hands, reach and
 |---|---|---|---|---|---|---|---|---|---|
 | Usual | 1.7 to 2.9 | 0.2 | 0.5 | 0.4 | 0.1 | 0.1 | 0.3 to 0.5 | 0.2 | 3.4 to 4.7 |
 | With `--unseen` | 1.8 | 0.2 | 0.5 | 0.5 | 0.1 | 0.1 | 0.1 | 4.0 | 7.2 |
-| First start of the exported program | 3.2 | | | | | | | 4.5 | 8.9 |
+| First start of the exported program | 2.5 to 3.2 | 0.1 | 0.4 | 0.4 | 0.1 | 0.1 | 0.1 | 4.1 to 4.7 | 7.8 to 8.9 |
 
 - **At a first start the graphics driver prepares every material, and that is the first picture.** One that the engine lights takes it 1.5 s if it is the only new one, and an `unshaded` one 0.2 to 0.4 s. They are prepared side by side, so they do not simply add up: seven that went over from one kind to the other saved 3 s. Only `land`, `land_side`, `fluid`, `figure` and `clay` are still lit by the engine. They are large, and have to receive the shadows of things.
 - **What needs nothing of the engine begins at once, side by side,** in `Ahead.cs`: patterns, shapes, practice. Whoever needs one asks for its `Result`. Put new slow things there.
 - Code that runs tens of millions of times while loading, and never again, gains from `[MethodImpl(MethodImplOptions.AggressiveOptimization)]`: it is compiled well the first time (`Noise.cs`, a third faster). It has not been tried for code that runs in play.
 - **The engine never ends if it is told to stop while more materials wait than it prepares at a time.** That happens in the first seconds of a first start, and the window stays there for ever. So `Main._ExitTree` puts a task of its own at the end of the engine's queue and waits for it. If that takes longer than 50 ms, the window is minimised meanwhile. Do not take it out. To test it: `.\sg run --built --unseen --seconds=1`.
+
+## Handing things to the engine
+
+The engine's C# layer passes on where a thing is, and then forgets the thing. It keeps hold only of the object whose method is called. If the runtime clears rubbish away at that moment, on another thread, the engine reads what is no longer there. Of 90 starts of the exported program one crashed that way (`0xC0000005` in `ArrayMesh.AddSurfaceFromArrays`), and one ended with "Handle is not initialized". `sg run` and `sg capture` have never shown it: a development build keeps every local to the end of its method.
+
+- **Nothing is cleared while a scene is built or taken apart.** `Rubbish.Wait()` before, `Rubbish.Clear()` after. `Main` does so for the one scene there is, and for the end of the program. Whoever builds or frees nodes, meshes or materials later on, such as another land or another depth, has to do the same: taking a node apart while the runtime lets go of its mesh is a fault of its own, and the message is "Disconnecting nonexistent signal ''".
+- `Wait` sets aside 160 MB for large things and 96 MB for small ones. The usual land needs 80 to 96 and less than 32. If that is not enough, rubbish is cleared after all. `sg run` says so then, and `sg export` fails. Raise the numbers in `Rubbish.cs`.
+- **Shapes and pictures go through `Handing`** (`Take`, `Picture`), which holds on to them. That is what counts for anything made in play, and if there is too little memory for `Wait`.
+- For any other call with a list, a dictionary, an image or an input event that nobody else refers to: `GC.KeepAlive(it)` on the next line.
+- **Whatever is made in play has to be tried with `--collect`,** on the exported program. I put such a fault into every frame on purpose: with the option three of three runs failed within a few pictures, and without it three of three passed. `sg export` does it with every act that `$EveryAct` in `sg.ps1` names, so add new acts there.
+- To find where a crash happened: the runtime writes the call stack to the log (`build\smoke.log`) and to the Windows application log. With `DOTNET_DbgEnableMiniDump=1`, `DOTNET_DbgMiniDumpType=2` and `DOTNET_DbgMiniDumpName` it leaves a dump. If the address is in the runtime's `ProcessCLRException`, the fault happened in the engine.
 
 ## Rules for code
 
@@ -489,4 +502,5 @@ Whoever is played and every bot are a `Somebody`, with the same hands, reach and
 - A test that adds up only the ground after something was beaten into it will miss what went into the fluid as silt. Add both.
 - `GD.Print` is lost if the engine is killed. To find out where something hangs, write with `Console.Error`.
 - The engine with `_console` in its name only starts the real one. Its child has the window, so keys sent to its own process never arrive.
+- A pattern looked up along x and along z shows on one side of a round thing as the mirror of the next, and a mirrored pattern looks like a face. `clay_at` rolls it round instead, a whole number of times, and takes the slope from before the roll (`textureGrad`), or a seam shows.
 - A change to a shader that "cannot be seen" is quickly proven: the same captures before and after, and the greatest difference of any pixel as a number.

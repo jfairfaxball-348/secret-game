@@ -7,14 +7,14 @@ namespace SecretGame.Game.World;
 /// <summary>
 /// When memory that nobody uses any more is cleared away: never while a scene is being built or taken apart. Building hands hundreds of things to the engine, whose C# layer forgets each of them a moment
 /// before the engine has taken hold of it (see <see cref="Handing"/>). In taking apart, the thread that clears and the one that takes apart would both be at things that know each other, and
-/// the engine is not made for that. It used to be cleared about four times during a start, and one start in some hundreds failed. Now it is cleared
+/// the engine is not made for that. It used to be cleared about four times during a start, and of 90 starts one crashed. Now it is cleared
 /// once, when all is built and nobody is using anything. That takes no longer.
 /// </summary>
 internal static class Rubbish
 {
     /// <summary>
     /// How much building may ask for in things of more than 85 KB, and altogether, before it is cleared all the same. The usual land takes 80 to 96 MB in large things and less than 32 MB in small ones.
-    /// It is only set aside, so what is not needed costs nothing.
+    /// What was set aside and not needed is given back afterwards.
     /// </summary>
     private const long Large = 160L << 20, All = 256L << 20;
     private static readonly Lock Round = new();
@@ -42,14 +42,15 @@ internal static class Rubbish
     {
         ClearedTooEarly += GC.CollectionCount(0) - _before;
         if (GCSettings.LatencyMode == GCLatencyMode.NoGCRegion) GC.EndNoGCRegion();
-        GC.Collect();
+        // 10 ms more than an ordinary one, and the program is 50 MB smaller from then on.
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         GC.WaitForPendingFinalizers();
         _waits = false;
     }
 
     /// <summary>
     /// Clears all the time from now on, except between <see cref="Wait"/> and <see cref="Clear"/>, to find out whether something is let go of while the engine still uses it. What would otherwise
-    /// fail in one run of several hundred then fails in the first. Only the exported program lets go of things as early as they can be, so only there does it prove anything.
+    /// fail in one run of a hundred then fails in the first. Only the exported program lets go of things as early as they can be, so only there does it prove anything.
     /// </summary>
     public static void AllTheTime() => new Thread(() =>
     {

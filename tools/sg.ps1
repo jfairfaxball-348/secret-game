@@ -164,7 +164,7 @@ switch ($command) {
             Write-Host "$launch launch: " -NoNewline; Show-Timing "$smoke\report.json"
             if ((Get-Content "$smoke\report.json" -Raw | ConvertFrom-Json).cleared_too_early) { Fail 'the exported program cleared rubbish while it was building the scene' }
         }
-        # Once with everything done in it and rubbish cleared all the time. What we let go of while the engine still uses it fails here, and otherwise in one start of some hundreds.
+        # Once with everything done in it and rubbish cleared all the time. What we let go of while the engine still uses it fails here, and otherwise only once in a long while.
         $code = Start-Staged @($ExportExe) (@('--', "--out=$(Join-Path $Captures 'export-smoke-rubbish')", '--play=10', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere) 60 "$BuildDir\smoke.log" @('--bare', '--quiet')
         if ($code -ne 0) { Fail 'the exported program lets go of something too early (see "Handing things to the engine" in TECH.md)' $code }
         Write-Host 'Played with rubbish cleared all the time, without an error.'
@@ -177,6 +177,33 @@ switch ($command) {
         $known = if (Test-Path $kept) { (Get-Content $kept -Raw | ConvertFrom-Json).known } else { @() }
         if (@($known) -notcontains 'Up' -or @($known) -notcontains 'Jump') { Fail "the exported program did not remember what was done in it (it knows: $known)" }
         Write-Host 'Played, paused and left with its own keys, and it remembered.'
+    }
+
+    'starts' {
+        # .\sg starts [--count=45] [--collect]
+        # Starts the exported program again and again, three side by side, each with a settings folder of its own, and says how many went wrong. For what shows once in a hundred starts.
+        Build-Kit
+        if (-not (Test-Path $ExportExe)) { Fail 'there is no exported program yet. Run .\sg export first' 2 }
+        $count = [int](Take-Option 'count' '45')
+        $folder = Join-Path $Captures 'starts'
+        if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        $workers = foreach ($worker in 1..3) {
+            Start-Job -ArgumentList $KitExe, $ExportExe, "$folder\$worker", ([math]::Floor(($count + 3 - $worker) / 3)), $rest {
+                param($kit, $program, $out, $many, $options)
+                for ($i = 1; $i -le $many; $i++) {
+                    & $kit stage --seconds 60 --strict --quiet --bare --log "$out-$i.txt" --home "$out-home" -- $program --audio-driver Dummy --disable-vsync --windowed -- "--out=$out" --play=0.1 @options 2>&1 | Out-Null
+                    if ($LASTEXITCODE) { "ended with ${LASTEXITCODE}: $out-$i.txt" } else { Remove-Item "$out-$i.txt" }
+                }
+                "$many done"
+            }
+        }
+        $said = @($workers | Wait-Job | Receive-Job)
+        $workers | Remove-Job
+        $bad = @($said | Where-Object { $_ -notlike '* done' })
+        $bad | ForEach-Object { Write-Host "  $_" }
+        if ($bad.Count -or $said.Count -ne 3) { Fail "$($bad.Count) of $count starts" }
+        Write-Host "$count starts, and all of them went well."
     }
 
     'react'  {
@@ -291,12 +318,13 @@ switch ($command) {
   .\sg test       run the tests                       .\sg test WORD    only matching ones
   .\sg run        play on a private desktop           --seconds=15
   .\sg capture    save pictures without showing them  NAME --frames=60,120 --columns=3 --size=1920x1080
-  .\sg export     build and prove the Windows program
+  .\sg export     build and prove the Windows program  .\sg starts     start it many times  --count=45
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature
   .\sg hands      keys and controller do the same
   .\sg react      how soon a press is answered       --react=20 --rates=60,30
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
   .\sg walk       numbers of moving, and bots         --feel --trips=20 --seed=1,2,3 --worst
+  .\sg tinker     let a bot try everything            --seed=2 --each
   .\sg swatch     draw the patterns of all materials
   .\sg state      describe this machine               .\sg check        look for leaks
   .\sg save K     check, commit and push checkpoint K; "save complete" at the end of a session

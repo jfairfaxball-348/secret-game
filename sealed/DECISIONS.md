@@ -70,6 +70,7 @@ Tried in S04 and dropped: the engine's own calls for drawing lines (13 microseco
 59. **S05. What takes long and needs nothing of the engine begins before everything else,** on other threads (`Ahead`), and is fetched where it is used. `sg run` and `sg export` print how long each part of loading took, so that whoever makes it slower finds out at once.
 60. **S05. The program waits before it ends** until the engine has nothing left to prepare (`Main._ExitTree`). The engine would hang for ever otherwise.
 61. **S05. Whoever plays at random never leaves** (`Choosing.Stays`), so that a run is as long as it was meant to be.
+62. **S05. The runtime clears no rubbish while a scene is built or taken apart** (`Rubbish`), and shapes and pictures are held on to until the engine has them (`Handing`). The engine's C# layer has a hole there that crashed one start in 90. Writing `GC.KeepAlive` after each of some forty places would have been forgotten at the forty-first. `sg export` plays once with rubbish cleared all the time, so that a new hole shows at once. The program is 50 MB smaller in play since, because what loading leaves behind is given back.
 
 Tried in S05 and dropped: a wall of loose matter in place of the gate (it held through every way of breaking it that a bot has), breaking the edge of a basin as one of the bot's changes (silt closes the gap again), pouring straight down to stay in the air (see 53), and starting `Ahead` even before the engine calls us (no gain).
 
