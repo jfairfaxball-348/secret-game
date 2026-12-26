@@ -11,7 +11,12 @@ public sealed class Overflow
 
     private readonly FlowGrid _grid;
     private readonly float[] _raw;
-    private long _latest = -1, _lastFlow = long.MinValue / 2;
+    private readonly long[] _lastFlow;
+    private long _latest = -1;
+
+    /// <summary>The rim is cut into pieces of so many cells, and what falls from each is drawn or left out as a whole.</summary>
+    public const int PieceCells = 32;
+    public int Pieces => _lastFlow.Length;
 
     /// <summary>Cells of rim, clockwise from the top left corner, as in <see cref="FlowGrid.RimNow"/>.</summary>
     public int Around => _grid.RimNow.Length;
@@ -27,12 +32,24 @@ public sealed class Overflow
         _grid = grid;
         _raw = new float[Around];
         Trail = new float[Rows * Around * 4];
+        _lastFlow = new long[Around / PieceCells];
+        Array.Fill(_lastFlow, long.MinValue / 2);
     }
 
     public ReadOnlySpan<float> Row(long step) => Trail.AsSpan((int)(step % Rows) * Around * 4, Around * 4);
 
-    /// <summary>Whether anything that left the rim is still falling, as far as is remembered.</summary>
-    public bool Any => _latest - _lastFlow < Rows;
+    /// <summary>Whether anything that left a piece of the rim is still falling, as far as is remembered.</summary>
+    public bool Falling(int piece) => _latest - _lastFlow[piece] < Rows;
+
+    /// <summary>Whether anything that left the rim anywhere is still falling.</summary>
+    public bool Any
+    {
+        get
+        {
+            foreach (long last in _lastFlow) if (_latest - last < Rows) return true;
+            return false;
+        }
+    }
 
     /// <summary>Call after every step of the land.</summary>
     public void Record()
@@ -54,7 +71,7 @@ public sealed class Overflow
             row[4 * k + 1] = Math.Clamp(flow / MathF.Max(g.Depth[i], 0.05f), 0.4f, 9f);
             row[4 * k + 2] = g.Ground[i] + g.Depth[i];
             row[4 * k + 3] = g.Ground[i];
-            if (flow > 1e-4f) _lastFlow = g.Steps;
+            if (flow > 1e-3f) _lastFlow[k / PieceCells] = g.Steps;
         }
     }
 

@@ -1,12 +1,13 @@
 // What the ground is made of. Bands follow the real layers of the simulation, so a cut shows the truth. Include look.gdshaderinc first.
 uniform sampler2D layers : filter_nearest, repeat_disable; // r: hardness, g: a tone of its own
 uniform sampler2D slow : filter_linear, repeat_disable;    // r: loose matter on top, g: bend of the layers, b: damp
-uniform sampler2D near_light : filter_linear, repeat_disable; // light of the fluid near by. r: how much, g: height of what gives it
 const float STACK = 128.0; // metres of layers in the texture
 
 vec2 layer_at(float height, float blur) {
-	// Two looks, so that the edge of a bed is no sharper than a pixel.
-	return 0.5 * (textureLod(layers, vec2((height - blur) / STACK, 0.5), 0.0).rg + textureLod(layers, vec2((height + blur) / STACK, 0.5), 0.0).rg);
+	// Between two bands the change takes as much height as a pixel does, so that the edge of a bed is neither blurred nor jagged.
+	float bands = float(textureSize(layers, 0).x), at = height * bands / STACK, edge = floor(at + 0.5);
+	float above = clamp((at - edge) * STACK / bands / max(blur, 0.01) + 0.5, 0.0, 1.0);
+	return mix(textureLod(layers, vec2((edge - 0.5) / bands, 0.5), 0.0).rg, textureLod(layers, vec2((edge + 0.5) / bands, 0.5), 0.0).rg, above);
 }
 
 float hardness_of(float layer) {
@@ -20,40 +21,44 @@ vec3 bed_colour(vec2 layer) {
 	return mix(soft_rock, hard_rock, hardness_of(layer.r));
 }
 
-// Where a place on a steep face lies along it, in metres.
-float along_face(vec3 world, vec3 facing) {
-	vec2 side = abs(facing.xz) + 0.001;
-	side /= side.x + side.y;
-	return world.x * side.y * sign(facing.z) + world.z * side.x * sign(-facing.x);
+// Patterns on a steep face are looked at along x and along z. How much the face turns to the second of the two.
+float turned_to_x(vec3 facing) {
+	vec2 turn = abs(facing.xz);
+	return smoothstep(0.35, 0.65, turn.x / (turn.x + turn.y + 1e-4));
 }
 
 // Rock as seen on a cut face. "facing" is the direction the face looks, "blur" the size of a pixel in metres of height.
 vec3 rock_at(vec3 world, vec3 facing, float bend, float blur, out float groove) {
-	float along = along_face(world, facing), steep = smoothstep(0.35, 0.8, 1.0 - facing.y);
-	float wander = texture(matter, world.xz * 0.021).g - 0.5;
+	float steep = smoothstep(0.35, 0.8, 1.0 - abs(facing.y)), to_x = turned_to_x(facing);
+	float wander = textureLod(matter, world.xz * 0.021, 4.0).g - 0.5;
 	float height = world.y + bend + wander * 0.9;
-	float ragged = (texture(matter, vec2(along * 0.09, height * 0.05)).g - 0.5) * mix(0.10, 0.45, steep);
-	vec2 layer = layer_at(height + ragged, 0.03 + blur * 0.5);
+	float ragged = mix(textureLod(matter, vec2(world.x, height) * 0.045, 2.0).g, textureLod(matter, vec2(world.z, height) * 0.045 + 0.5, 2.0).g, to_x) - 0.5;
+	ragged *= mix(0.15, 0.60, steep);
+	vec2 layer = layer_at(height + ragged, blur);
 	float hard = hardness_of(layer.r);
 	vec3 colour = bed_colour(layer);
 	// Thin leaves within a bed, deeper in soft rock.
-	float leaves = texture(matter, vec2(height * 0.55 + ragged * 0.3, along * 0.010 + 0.37)).b;
+	float up_leaf = height * 0.55 + ragged * 0.3;
+	float leaves = mix(texture(matter, vec2(up_leaf, world.x * 0.010)).b, texture(matter, vec2(up_leaf, world.z * 0.010 + 0.37)).b, to_x);
 	// Hard rock splits into upright pieces.
-	float split = mix(1.0, texture(matter, vec2(along * 0.052, height * 0.017)).r, hard);
+	float upright = mix(texture(matter, vec2(world.x * 0.052, height * 0.017)).r, texture(matter, vec2(world.z * 0.052 + 0.5, height * 0.017)).r, to_x);
+	float split = mix(1.0, mix(texture(matter, world.xz * 0.07 + 0.21).r, upright, steep), hard);
 	groove = mix((leaves - 0.5) * 0.9, (split - 1.0) * 1.2 + (leaves - 0.5) * 0.25, hard);
 	colour *= 0.74 + 0.52 * leaves * (1.0 - 0.4 * hard);
 	colour *= mix(1.0, 0.45 + 0.55 * split, hard);
 	return colour;
 }
 
-// The light that fluid casts on what stands near it.
-vec3 light_of_fluid(vec3 world, vec3 normal) {
-	vec2 uv = world.xz / extent + 0.5;
-	const float NEXT = 1.0 / 64.0;
-	vec2 here = textureLod(near_light, uv, 0.0).rg;
-	vec2 grows = vec2(textureLod(near_light, uv + vec2(NEXT, 0.0), 0.0).r - textureLod(near_light, uv - vec2(NEXT, 0.0), 0.0).r,
-		textureLod(near_light, uv + vec2(0.0, NEXT), 0.0).r - textureLod(near_light, uv - vec2(0.0, NEXT), 0.0).r);
-	float below = here.g - world.y;
-	vec3 towards = normalize(vec3(grows.x * 3.0, clamp(below * 0.15, -0.5, 0.4), grows.y * 3.0) + normal * 0.15);
-	return glow_tint * here.r * (0.35 + 0.65 * clamp(dot(normal, towards) * 0.7 + 0.3, 0.0, 1.0)) * exp(-max(-below - 0.5, 0.0) * 0.30);
+// Dry, dusty stone: brighter towards the light than a smooth wall would be. Rough 0.6, after Oren and Nayar.
+float dusty(vec3 normal, vec3 light, vec3 view) {
+	float to_light = max(dot(normal, light), 0.0), to_view = max(dot(normal, view), 0.0);
+	float s = dot(light, view) - to_light * to_view;
+	return to_light * (0.74 + 0.36 * s / (s > 0.0 ? max(max(to_light, to_view), 0.05) : 1.0));
+}
+
+// The shine of a wet surface.
+float wet_shine(vec3 normal, vec3 light, vec3 view, float rough) {
+	float a2 = rough * rough * rough * rough;
+	float n_h = max(dot(normal, normalize(light + view)), 0.0), d = n_h * n_h * (a2 - 1.0) + 1.0;
+	return 0.04 * min(a2 / (4.0 * d * d), 8.0) * step(0.0, dot(normal, light));
 }

@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using Godot;
 using SecretGame.Core.Flow;
+using SecretGame.Core.Look;
 
 namespace SecretGame.Game.World;
 
@@ -57,17 +58,25 @@ public sealed partial class LandView : Node3D
     private readonly FlowGrid _grid;
     private readonly LandPicture _picture;
     private readonly Drift _drift;
-    private readonly NearLight _nearLight;
-    private readonly Moving _state, _quick, _sluggish, _churn;
+    private readonly Surroundings _surroundings;
+    private readonly Shade _shade;
+    private readonly Moving _state, _shadow, _quick, _sluggish, _churn;
+    private readonly Moving[] _moving;
     private readonly byte[] _slowBytes;
-    private readonly Image _slowImage, _lightImage;
-    private readonly ImageTexture _slow, _lightPicture;
-    private readonly byte[] _lightBytes;
+    private readonly byte[] _nearBytes;
+    private readonly Image _slowImage, _nearImage;
+    private readonly ImageTexture _slow, _near;
     private readonly ShaderMaterial[] _materials;
     private readonly ShaderMaterial _surface;
+    private readonly RimFalls _falls;
+    private readonly SprayView _spray;
+
+    /// <summary>Draws whatever is poured from above the land.</summary>
+    public Stream Stream { get; }
     /// <summary>The land is drawn in this many tiles a side, so that whatever is out of sight, out of a shadow's reach or dry costs nothing.</summary>
     private const int Tiles = 8;
     private readonly MeshInstance3D[] _ground = new MeshInstance3D[Tiles * Tiles], _fluid = new MeshInstance3D[Tiles * Tiles];
+    private readonly MeshInstance3D _sides;
     private readonly bool[] _wet = new bool[Tiles * Tiles], _wasWet = new bool[Tiles * Tiles];
     private double _clock;
     private int _now;
@@ -81,38 +90,68 @@ public sealed partial class LandView : Node3D
         _grid = land.Grid;
         _picture = new LandPicture(_grid);
         _drift = new Drift(_grid);
-        _nearLight = new NearLight(_grid);
+        _surroundings = new Surroundings(_grid);
+        Vector3 sun = heavens.Towards;
+        float level = new Vector2(sun.X, sun.Z).Length();
+        _shade = new Shade(_grid, sun.X / level, sun.Z / level, sun.Y / level);
         _state = new Moving(_grid, Image.Format.Rgbaf, 16, "state_before", "state_now");
+        _shadow = new Moving(_grid, Image.Format.Rgf, 8, "shade_before", "shade_now");
         _quick = new Moving(_grid, Image.Format.Rgba16, 8, "quick_before", "quick_now");
         _sluggish = new Moving(_grid, Image.Format.Rgba16, 8, "slow_before", "slow_now");
         _churn = new Moving(_grid, Image.Format.Rg16, 4, "churn_before", "churn_now");
+        _moving = [_state, _shadow, _quick, _sluggish, _churn];
         _slowBytes = new byte[_grid.Width * _grid.Height * 16];
         _slowImage = Image.CreateEmpty(_grid.Width, _grid.Height, false, Image.Format.Rgbaf);
-        _lightBytes = new byte[_nearLight.Width * _nearLight.Height * 8];
-        _lightImage = Image.CreateEmpty(_nearLight.Width, _nearLight.Height, false, Image.Format.Rgf);
+        _nearBytes = new byte[_surroundings.Width * _surroundings.Height * 16];
+        _nearImage = Image.CreateEmpty(_surroundings.Width, _surroundings.Height, false, Image.Format.Rgbaf);
         Encode();
         EncodeSlow();
-        foreach (Moving moving in (Moving[])[_state, _quick, _sluggish, _churn]) moving.Begin();
+        foreach (Moving moving in _moving) moving.Begin();
         _slow = ImageTexture.CreateFromImage(_slowImage);
-        _lightPicture = ImageTexture.CreateFromImage(_lightImage);
+        _near = ImageTexture.CreateFromImage(_nearImage);
         ImageTexture layers = LayerTexture(_grid.Layers);
 
         ShaderMaterial ground = Material("res://shaders/land.gdshader"), sides = Material("res://shaders/land_side.gdshader");
         _surface = Material("res://shaders/fluid.gdshader");
-        _materials = [ground, sides, _surface];
+        ShaderMaterial falls = Material("res://shaders/falls.gdshader"), drops = Material("res://shaders/rim_drop.gdshader"), droplets = Material("res://shaders/droplet.gdshader"), stream = Material("res://shaders/stream.gdshader");
+        _materials = [ground, sides, _surface, falls, drops, droplets, stream];
         foreach (ShaderMaterial material in _materials)
         {
             heavens.Dress(material);
             material.SetShaderParameter("layers", layers);
         }
-        AddChild(new MeshInstance3D { Mesh = SideMesh(), MaterialOverride = sides });
+        AddChild(_sides = new MeshInstance3D { Mesh = SideMesh(), MaterialOverride = sides, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         for (int t = 0; t < Tiles * Tiles; t++)
         {
-            AddChild(_ground[t] = new MeshInstance3D { MaterialOverride = ground });
+            // The land's shadow on itself comes from Shade, at a tenth of the price.
+            AddChild(_ground[t] = new MeshInstance3D { MaterialOverride = ground, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             AddChild(_fluid[t] = new MeshInstance3D { MaterialOverride = _surface, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
+        AddChild(_falls = new RimFalls(land, falls, drops));
+        AddChild(_spray = new SprayView(land, droplets));
+        AddChild(Stream = new Stream(land, stream));
         SetMeshSquares(2 * (_grid.Width - 1));
         Bind();
+    }
+
+    /// <summary>Leaves parts out, so that their price can be measured.</summary>
+    public (bool Ground, bool Fluid, bool Sides) Shown
+    {
+        get => _shown;
+        set
+        {
+            _shown = value;
+            _sides.Visible = value.Sides;
+            foreach (MeshInstance3D tile in _ground) tile.Visible = value.Ground;
+            Bind();
+        }
+    }
+    private (bool Ground, bool Fluid, bool Sides) _shown = (true, true, true);
+
+    /// <summary>For trying things out: sets a value in all shaders of the land.</summary>
+    public void Set(string name, Variant value)
+    {
+        foreach (ShaderMaterial material in _materials) material.SetShaderParameter(name, value);
     }
 
     /// <summary>
@@ -161,43 +200,19 @@ public sealed partial class LandView : Node3D
         return ImageTexture.CreateFromImage(image);
     }
 
-    /// <summary>A strip around the rim, from the ground's edge down to a broken underside. UV2.y is 0 at the top and 1 below.</summary>
     private ArrayMesh SideMesh()
     {
-        const int rows = 40;
-        // As many as the ground's mesh has along a side, or cracks would show between the two.
-        int around = 2 * (_grid.Width - 1);
-        var vertices = new Vector3[(around + 1) * 4 * (rows + 1)];
-        var uv = new Vector2[vertices.Length];
-        var down = new Vector2[vertices.Length];
-        var normals = new Vector3[vertices.Length];
-        var indices = new int[around * 4 * rows * 6];
-        int v = 0, t = 0;
-        Vector2[] corners = [new(0, 0), new(1, 0), new(1, 1), new(0, 1)];
-        for (int side = 0; side < 4; side++)
-        {
-            Vector2 from = corners[side], to = corners[(side + 1) % 4], along = to - from;
-            for (int k = 0; k <= around; k++)
-                for (int r = 0; r <= rows; r++, v++)
-                {
-                    Vector2 at = from + along * k / around;
-                    uv[v] = at;
-                    down[v] = new Vector2(k / (float)around, r / (float)rows);
-                    vertices[v] = new Vector3((at.X - 0.5f) * _land.Wide, 0, (at.Y - 0.5f) * _land.Deep);
-                    normals[v] = new Vector3(along.Y, 0, -along.X);
-                    if (k == around || r == rows) continue;
-                    int a = v, b = v + 1, c = v + rows + 1, d = v + rows + 2;
-                    foreach (int i in (ReadOnlySpan<int>)[a, b, c, c, b, d]) indices[t++] = i;
-                }
-        }
+        // As many corners as the ground's mesh has along a side, or cracks would show between the two.
+        var stone = new BrokenStone(_land.Wide, 2 * (_grid.Width - 1), 1);
+        static Vector3[] Three(System.Numerics.Vector3[] from) => MemoryMarshal.Cast<System.Numerics.Vector3, Vector3>(from).ToArray();
+        static Vector2[] Two(System.Numerics.Vector2[] from) => MemoryMarshal.Cast<System.Numerics.Vector2, Vector2>(from).ToArray();
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
-        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
-        arrays[(int)Mesh.ArrayType.Normal] = normals;
-        arrays[(int)Mesh.ArrayType.TexUV] = uv;
-        arrays[(int)Mesh.ArrayType.TexUV2] = down;
-        arrays[(int)Mesh.ArrayType.Index] = indices;
-        var mesh = new ArrayMesh { CustomAabb = new Aabb(-_land.Wide, -60, -_land.Deep, 2 * _land.Wide, 160, 2 * _land.Deep) };
+        arrays[(int)Mesh.ArrayType.Vertex] = Three(stone.Corners);
+        arrays[(int)Mesh.ArrayType.TexUV] = Two(stone.Rim);
+        arrays[(int)Mesh.ArrayType.TexUV2] = Two(stone.Follows);
+        arrays[(int)Mesh.ArrayType.Index] = stone.Triangles;
+        var mesh = new ArrayMesh { CustomAabb = new Aabb(-0.6f * _land.Wide, -80, -0.6f * _land.Deep, 1.2f * _land.Wide, 160, 1.2f * _land.Deep) };
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return mesh;
     }
@@ -213,20 +228,29 @@ public sealed partial class LandView : Node3D
             BeforeStep?.Invoke(_land);
             _land.Step();
             _drift.Step();
-            if (_grid.Steps % SlowEvery == 0) _nearLight.Follow(0.25f);
+            _falls.Step();
+            _spray.Step();
+            Stream.Step();
+            if (_grid.Steps % SlowEvery == 0) _surroundings.Follow(0.25f);
             // Captures skip drawing most frames. Preparing pictures nobody will see would be most of their cost.
             if (!RenderingServer.RenderLoopEnabled) continue;
             Encode();
             _now ^= 1;
-            foreach (Moving moving in (ReadOnlySpan<Moving>)[_state, _quick, _sluggish, _churn]) moving.Send(_now);
+            foreach (Moving moving in _moving) moving.Send(_now);
             Bind();
+            _falls.Send();
+            _spray.Send();
+            Stream.Send();
             if (_grid.Steps % SlowEvery != 0) continue;
             EncodeSlow();
             _slow.Update(_slowImage);
-            _lightPicture.Update(_lightImage);
+            _near.Update(_nearImage);
         }
         double blend = _clock / step;
         foreach (ShaderMaterial material in _materials) material.SetShaderParameter("blend", (float)blend);
+        _falls.Move(blend);
+        _spray.Move(blend);
+        Stream.Move(blend);
         var (a, b, c, d) = _drift.Shares(blend);
         _surface.SetShaderParameter("shares", new Vector4(a, b, c, d));
         _surface.SetShaderParameter("turns", new Vector4(_drift.Turn(0, blend), _drift.Turn(1, blend) + 0.37f, _drift.Turn(2, blend) + 0.71f, _drift.Turn(3, blend) + 0.13f));
@@ -237,20 +261,23 @@ public sealed partial class LandView : Node3D
         foreach (ShaderMaterial material in _materials)
         {
             _state.Bind(material, _now);
+            _shadow.Bind(material, _now);
             material.SetShaderParameter("slow", _slow);
-            material.SetShaderParameter("near_light", _lightPicture);
+            material.SetShaderParameter("near_by", _near);
         }
         _quick.Bind(_surface, _now);
         _sluggish.Bind(_surface, _now);
         _churn.Bind(_surface, _now);
         _surface.SetShaderParameter("heights", _state.Picture(_now));
         // What is drawn lies between the last two states, so a tile shows fluid if either did.
-        for (int t = 0; t < Tiles * Tiles; t++) _fluid[t].Visible = _wet[t] || _wasWet[t];
+        for (int t = 0; t < Tiles * Tiles; t++) _fluid[t].Visible = _shown.Fluid && (_wet[t] || _wasWet[t]);
     }
 
     private void Encode()
     {
         _picture.Write(_state.As<float>());
+        _shade.Update();
+        _shade.Write(_shadow.As<float>());
         _drift.Write(_quick.As<ulong>(), 0);
         _drift.Write(_sluggish.As<ulong>(), 1);
         _drift.WriteChurn(_churn.As<uint>());
@@ -274,10 +301,7 @@ public sealed partial class LandView : Node3D
             }
         }
         _slowImage.SetData(_grid.Width, _grid.Height, false, Image.Format.Rgbaf, _slowBytes);
-        Span<float> light = MemoryMarshal.Cast<byte, float>(_lightBytes.AsSpan());
-        p = 0;
-        for (int y = 0; y < _nearLight.Height; y++)
-            for (int x = 0; x < _nearLight.Width; x++) (light[p++], light[p++]) = _nearLight[x, y];
-        _lightImage.SetData(_nearLight.Width, _nearLight.Height, false, Image.Format.Rgf, _lightBytes);
+        _surroundings.Write(MemoryMarshal.Cast<byte, float>(_nearBytes.AsSpan()));
+        _nearImage.SetData(_surroundings.Width, _surroundings.Height, false, Image.Format.Rgbaf, _nearBytes);
     }
 }

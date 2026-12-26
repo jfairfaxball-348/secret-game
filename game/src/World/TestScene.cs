@@ -16,6 +16,8 @@ public sealed partial class TestScene : Node3D
     private MeshInstance3D? _figure;
     private Camera3D _camera = null!;
     private double _time;
+    /// <summary>The height from which the script pours. It stays the same while the ground below is cut away.</summary>
+    private float? _pourFrom;
 
     public Land Land { get; private set; } = null!;
     public LandView View { get; private set; } = null!;
@@ -48,7 +50,19 @@ public sealed partial class TestScene : Node3D
             : hill ? TestLand.Hill(cells, _options.Seed, settings) : TestLand.HillAndHollow(cells, _options.Seed, settings);
         var script = LandScript.Parse(_options.Text("do", hill && saved.Length == 0 ? "pour:-3,1,3.5,10@0-22" : ""));
         AddChild(Heavens = new Heavens(Palette.Half));
-        AddChild(View = new LandView(Land, Heavens) { BeforeStep = script.Act });
+        AddChild(View = new LandView(Land, Heavens)
+        {
+            BeforeStep = land =>
+            {
+                if (script.PouringNow(land) is (var x, var y, var flow))
+                {
+                    int i = land.Grid.At(Mathf.RoundToInt(land.CellX(x)), Mathf.RoundToInt(land.CellY(y)));
+                    View.Stream.Pour(new Vector3(x, _pourFrom ??= land.Grid.Ground[i] + 11f, y), new Vector3(0, -2.5f, 0), flow);
+                }
+                else _pourFrom = null;
+                script.Act(land);
+            },
+        });
         if (_near.Length > 0 && !_options.Has("nobody"))
             AddChild(_figure = new MeshInstance3D
             {

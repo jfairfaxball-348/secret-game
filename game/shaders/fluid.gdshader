@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_back;
 #include "state.gdshaderinc"
 #include "look.gdshaderinc"
+#include "shade.gdshaderinc"
 #include "sky.gdshaderinc"
 #include "rock.gdshaderinc"
 #include "mirror.gdshaderinc"
@@ -39,8 +40,8 @@ void vertex() {
 	// Where there is no fluid the surface is under the ground, so the shore is simply where the two surfaces cross.
 	VERTEX.y = here.r + here.g;
 	quick = back_from(smooth_map(quick_before, quick_now, uv));
-	sluggish = back_from(smooth_map(slow_before, slow_now, uv));
-	stir = smooth_map(churn_before, churn_now, uv).rg;
+	sluggish = back_from(mix(textureLod(slow_before, uv, 0.0), textureLod(slow_now, uv, 0.0), blend));
+	stir = mix(textureLod(churn_before, uv, 0.0).rg, textureLod(churn_now, uv, 0.0).rg, blend);
 	NORMAL = normalize(vec3(-along_x.r - along_x.g, 1.0, -along_z.r - along_z.g));
 	level = NORMAL;
 	world = VERTEX;
@@ -67,7 +68,12 @@ void fragment() {
 	float dim = shares.z * texture(matter, (world.xz + sluggish.xy) / 95.0 + turns.z * 0.37).g + shares.w * texture(matter, (world.xz + sluggish.zw) / 95.0 + turns.w * 0.37).g;
 	dim = smoothstep(0.50, 0.74, dim / max(shares.z + shares.w, 0.01)) * thick;
 	float folds = smoothstep(0.0, 0.92, 0.55 + pattern.r * 1.35 - dim * 0.40 * (1.0 - 0.7 * fast));
-	float froth = smoothstep(0.15, 0.9, stir.x) * smoothstep(0.15, 0.75, swift.a * 0.75 + stir.x * 0.35);
+	// Froth is small, so it is looked up closer. It gathers in rafts, and thins to threads before it goes.
+	float froth = smoothstep(0.05, 0.8, stir.x);
+	if (froth > 0.01) {
+		float bubbles = shares.x * texture(silk, (world.xz + quick.xy) / 5.0 + turns.x).a + shares.y * texture(silk, (world.xz + quick.zw) / 5.0 + turns.y).a;
+		froth = smoothstep(0.62, 1.05, froth * 0.75 + bubbles * 0.42 + swift.r * 0.55);
+	}
 
 	// A heavy fluid that does not wet the ground ends in a round edge.
 	float shore = here.g / max(length(to_deep), 0.03);
@@ -89,6 +95,7 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	body = vec4(flakes, 1.0 - max(froth, murk * 0.6));
 	lie = normalize((VIEW_MATRIX * vec4(flake, 0.0)).xyz);
-	EMISSION = silver_emission(flakes, max(folds * (1.0 - murk * 0.6), froth), normal, flake, view, mirror, thick, froth);
+	sun_here = sunlit(world);
+	EMISSION = mix(0.55, 1.0, open_sky(world)) * silver_emission(flakes, max(folds * (1.0 - murk * 0.6), froth), normal, flake, view, mirror, thick, froth);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);
 }

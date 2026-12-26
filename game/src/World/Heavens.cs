@@ -11,6 +11,8 @@ public sealed partial class Heavens : Node3D
     private double _clock;
 
     public DirectionalLight3D Sun { get; }
+    /// <summary>To where the light comes from.</summary>
+    public Vector3 Towards { get; }
     public Environment Environment { get; }
 
     /// <summary>The patterns that all surfaces share.</summary>
@@ -26,16 +28,18 @@ public sealed partial class Heavens : Node3D
         {
             RotationDegrees = new Vector3(-33, 142, 0),
             ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 230f,
-            LightAngularDistance = 1.2f,
+            // Only for things that stand on the land. What the land casts on itself comes from Shade.
+            DirectionalShadowMaxDistance = 90f,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits,
+            LightAngularDistance = 0.5f,
         };
-        Vector3 towards = Sun.Basis.Z.Normalized();
+        Towards = Sun.Basis.Z.Normalized();
         float most = Mathf.Max(palette.Sun.X, Mathf.Max(palette.Sun.Y, palette.Sun.Z));
         Sun.LightColor = new Color(palette.Sun.X / most, palette.Sun.Y / most, palette.Sun.Z / most).LinearToSrgb();
         Sun.LightEnergy = most;
-        RenderingServer.GlobalShaderParameterSet("sun_towards", towards);
+        RenderingServer.GlobalShaderParameterSet("sun_towards", Towards);
         palette.Apply();
-        _shapes.Draw(155f, 60f, towards, 0f);
+        _shapes.Draw(155f, 60f, Towards, 0f);
 
         var sky = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
         Dress(sky);
@@ -48,7 +52,6 @@ public sealed partial class Heavens : Node3D
             TonemapMode = Environment.ToneMapper.Agx,
             TonemapAgxContrast = 1.45f,
             TonemapAgxWhite = 9f,
-            SsaoEnabled = true,
             GlowEnabled = true,
             GlowHdrThreshold = 1.1f,
             GlowIntensity = 0.55f,

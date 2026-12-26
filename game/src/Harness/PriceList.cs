@@ -123,6 +123,22 @@ public sealed partial class PriceList : Node
             RenderingServer.DirectionalSoftShadowFilterSetQuality(quality);
         }
 
+        // What we made ourselves, by leaving it out. These come out below zero.
+        LandView land = _scene.View;
+        Add("our fluid, left out", () => land.Shown = (true, false, true), () => land.Shown = (true, true, true));
+        Add("our ground, left out", () => land.Shown = (false, true, true), () => land.Shown = (true, true, true));
+        Add("our broken side, left out", () => land.Shown = (true, true, false), () => land.Shown = (true, true, true));
+        Add("our land and fluid, all left out", () => land.Shown = (false, false, false), () => land.Shown = (true, true, true));
+        Add("our mirror, left out", () => land.Set("mirror_steps", 0), () => land.Set("mirror_steps", 10));
+        Add("our sun shadow as it is", () => sun.ShadowEnabled = true, () => sun.ShadowEnabled = false);
+        Add("our sun shadow, hard edges", () => { sun.ShadowEnabled = true; sun.LightAngularDistance = 0f; }, () => { sun.ShadowEnabled = false; sun.LightAngularDistance = 0.5f; });
+        Add("our sun shadow, hard edges, 2 splits", () => { sun.ShadowEnabled = true; sun.LightAngularDistance = 0f; sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits; },
+            () => { sun.ShadowEnabled = false; sun.LightAngularDistance = 1.2f; sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel4Splits; });
+        Add("our contact shading as it is", () => e.SsaoEnabled = true, () => e.SsaoEnabled = false);
+        Add("our glow as it is", () => e.GlowEnabled = true, () => e.GlowEnabled = false);
+        Add("our everything", () => { sun.ShadowEnabled = true; e.SsaoEnabled = true; e.GlowEnabled = true; }, () => { sun.ShadowEnabled = false; e.SsaoEnabled = false; e.GlowEnabled = false; });
+        Add("our mirror with 6 steps", () => land.Set("mirror_steps", 6), () => land.Set("mirror_steps", 10));
+
         Add("sun shadow, 2 splits, 2048, soft low", () => Shadows(DirectionalLight3D.ShadowMode.Parallel2Splits, 2048, RenderingServer.ShadowQuality.SoftLow), () => sun.ShadowEnabled = false);
         Add("sun shadow, 4 splits, 4096, soft medium", () => Shadows(DirectionalLight3D.ShadowMode.Parallel4Splits, 4096, RenderingServer.ShadowQuality.SoftMedium), () => sun.ShadowEnabled = false);
         Add("sun shadow, 4 splits, 8192, soft high", () => Shadows(DirectionalLight3D.ShadowMode.Parallel4Splits, 8192, RenderingServer.ShadowQuality.SoftHigh), () => sun.ShadowEnabled = false);

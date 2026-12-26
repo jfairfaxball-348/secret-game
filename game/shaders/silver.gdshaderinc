@@ -4,6 +4,7 @@
 // adds nothing of its own. Include look and sky first.
 varying vec3 lie;        // which way the flakes face, in view space. From fragment() to light()
 varying vec4 body;       // rgb: colour of the flakes, a: how smooth the surface is
+varying float sun_here;  // how much of the sun gets past the land
 
 const vec3 FLAKES_DARK = vec3(0.045, 0.075, 0.088);
 const vec3 FLAKES_BRIGHT = vec3(0.90, 0.92, 0.91);
@@ -34,6 +35,7 @@ vec3 silver_emission(vec3 flakes, float folds, vec3 normal, vec3 flake, vec3 vie
 
 void light() {
 	vec3 lit = LIGHT_COLOR * ATTENUATION / PI;
+	if (LIGHT_IS_DIRECTIONAL) lit *= sun_here;
 	vec3 between = normalize(LIGHT + VIEW);
 	float smooth_part = body.a;
 	// Flakes: a broad sheen where they face half way between eye and light.
@@ -43,5 +45,5 @@ void light() {
 	float rough = mix(0.34, 0.12, smooth_part), a2 = rough * rough * rough * rough;
 	float n_h = clamp(dot(NORMAL, between), 0.0, 1.0), d = n_h * n_h * (a2 - 1.0) + 1.0;
 	float glint = min(a2 / (4.0 * d * d), 10.0) * step(0.0, dot(NORMAL, LIGHT));
-	SPECULAR_LIGHT += lit * (body.rgb * (even * mix(0.70, 0.17, smooth_part) + sheen * 1.15 * smooth_part) + glint * 0.35);
+	SPECULAR_LIGHT += lit * (body.rgb * (even * mix(0.70, 0.17, smooth_part) + sheen * 0.55 * smooth_part) + glint * 0.30);
 }

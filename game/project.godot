@@ -37,6 +37,7 @@ project/solution_directory="../"
 
 renderer/rendering_method="forward_plus"
 rendering_device/driver.windows="vulkan"
+anti_aliasing/quality/screen_space_aa=2
 
 [shader_globals]
 

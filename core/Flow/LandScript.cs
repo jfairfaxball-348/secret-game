@@ -32,6 +32,14 @@ public sealed class LandScript
             list.Split(separator).Select(t => float.Parse(t, CultureInfo.InvariantCulture)).ToArray();
     }
 
+    /// <summary>The first pour that is due now, if there is one: where, and how much in m³ a second. For whoever draws it.</summary>
+    public (float X, float Y, float Flow)? PouringNow(Land land)
+    {
+        float now = land.Grid.Steps * land.Grid.Settings.StepSeconds;
+        foreach (Deed a in _acts) if (a.Verb == Verb.Pour && now >= a.From && now < a.To) return (a.X, a.Y, a.Amount);
+        return null;
+    }
+
     /// <summary>Does whatever is due before the land's next step.</summary>
     public void Act(Land land)
     {

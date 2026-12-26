@@ -3,7 +3,8 @@ namespace SecretGame.Core.Util;
 /// <summary>Seeded gradient noise built from an integer hash. No tables, no trigonometry, repeatable everywhere.</summary>
 public static class Noise
 {
-    private static uint Hash(int x, int y, uint seed)
+    /// <summary>Thirty-two well mixed bits for a pair of whole numbers.</summary>
+    public static uint Hash(int x, int y, uint seed)
     {
         uint h = seed ^ ((uint)x * 0x8DA6B343u) ^ ((uint)y * 0xD8163841u);
         h = (h ^ (h >> 16)) * 0x7FEB352Du;

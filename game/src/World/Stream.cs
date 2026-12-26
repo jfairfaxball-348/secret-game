@@ -1,0 +1,88 @@
+using System;
+using System.Runtime.InteropServices;
+using Godot;
+using SecretGame.Core.Flow;
+
+namespace SecretGame.Game.World;
+
+/// <summary>
+/// Draws fluid that is being poured from somewhere above the land: one heavy rope of it. What it needs to know is where it was
+/// poured from, how fast and how much, at every step of the last two seconds. The shader works out how far each bit has
+/// fallen since, so the rope swings and trails after whoever pours, and ends and begins cleanly.
+/// </summary>
+public sealed partial class Stream : MeshInstance3D
+{
+    /// <summary>How many steps are remembered.</summary>
+    private const int Rows = 64;
+    private const int Along = 72, Around = 20;
+
+    private readonly FlowGrid _grid;
+    private readonly ShaderMaterial _material;
+    private readonly byte[] _bytes = new byte[Rows * 2 * 16];
+    private readonly Image _image = Image.CreateEmpty(Rows, 2, false, Image.Format.Rgbaf);
+    private readonly ImageTexture _picture;
+    private long _lastFlow = long.MinValue / 2, _written = -1;
+    private (Vector3 From, Vector3 Speed, float Flow) _next;
+
+    public Stream(Land land, ShaderMaterial material)
+    {
+        _grid = land.Grid;
+        _material = material;
+        MaterialOverride = material;
+        _picture = ImageTexture.CreateFromImage(_image);
+        material.SetShaderParameter("poured", _picture);
+        material.SetShaderParameter("step_seconds", _grid.Settings.StepSeconds);
+        material.SetShaderParameter("gravity", _grid.Settings.Gravity);
+        // Corners carry nothing but where they are around the rope and along it.
+        Mesh = new PlaneMesh { Size = Vector2.One, SubdivideWidth = Around - 1, SubdivideDepth = Along - 1, CustomAabb = new Aabb(-0.7f * land.Wide, -40, -0.7f * land.Deep, 1.4f * land.Wide, 160, 1.4f * land.Deep) };
+        Visible = false;
+    }
+
+    /// <summary>Pours during the coming step: from where, how fast it leaves in m/s, and how much in m³ a second.</summary>
+    public void Pour(Vector3 from, Vector3 speed, float flow) => _next = (from, speed, flow);
+
+    /// <summary>Call after every step of the land.</summary>
+    public void Step()
+    {
+        Span<float> to = MemoryMarshal.Cast<byte, float>(_bytes.AsSpan());
+        int row = (int)(_grid.Steps % Rows);
+        if (_next.Flow > 0f)
+        {
+            // A rope that has just begun must not reach back to where the last one was.
+            if (_grid.Steps - _lastFlow > 1) for (int k = 0; k < Rows; k++) Put(to, k, _next.From, _next.Speed, 0f);
+            _lastFlow = _grid.Steps;
+        }
+        else if (_written >= 0)
+        {
+            // Goes on from where it ended, with nothing in it.
+            int last = (int)((_grid.Steps + Rows - 1) % Rows);
+            _next = (new Vector3(to[4 * last], to[4 * last + 1], to[4 * last + 2]), new Vector3(to[4 * (Rows + last)], to[4 * (Rows + last) + 1], to[4 * (Rows + last) + 2]), 0f);
+        }
+        Put(to, row, _next.From, _next.Speed, _next.Flow);
+        _written = _grid.Steps;
+        _next.Flow = 0f;
+    }
+
+    private static void Put(Span<float> to, int row, Vector3 from, Vector3 speed, float flow)
+    {
+        (to[4 * row], to[4 * row + 1], to[4 * row + 2], to[4 * row + 3]) = (from.X, from.Y, from.Z, flow);
+        int second = 4 * (Rows + row);
+        (to[second], to[second + 1], to[second + 2]) = (speed.X, speed.Y, speed.Z);
+    }
+
+    public void Send()
+    {
+        Visible = _grid.Steps - _lastFlow < Rows;
+        if (!Visible) return;
+        _image.SetData(Rows, 2, false, Image.Format.Rgbaf, _bytes);
+        _picture.Update(_image);
+        _material.SetShaderParameter("latest", (int)(_grid.Steps % Rows));
+    }
+
+    public void Move(double blend)
+    {
+        const double turn = 8.0;
+        double now = (_grid.Steps - 1 + blend) * _grid.Settings.StepSeconds;
+        _material.SetShaderParameter("turned", (float)(now / turn - Math.Floor(now / turn)));
+    }
+}

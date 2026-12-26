@@ -170,6 +170,7 @@ switch ($command) {
     'prices' {
         # Measures what each rendering feature costs on this machine at 1920x1080.
         Build-All
+        Resolve-Load
         New-Item -ItemType Directory -Force $Captures | Out-Null
         $driver = Take-Option 'driver' 'vulkan'
         $program = @($Godot, '--path', $GameDir, '--rendering-driver', $driver)

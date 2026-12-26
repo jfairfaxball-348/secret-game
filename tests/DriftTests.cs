@@ -68,6 +68,9 @@ public class DriftTests
         var drift = new Drift(g);
         var overflow = new Overflow(g);
         var spray = new Spray(watched);
+        var shade = new Shade(g, 0.6f, 0.8f, 0.65f);
+        var around = new Surroundings(g);
+        var near = new float[around.Width * around.Height * 4];
         for (int i = 0; i < 1500; i++)
         {
             if (i < 600)
@@ -80,10 +83,15 @@ public class DriftTests
             drift.Step();
             overflow.Record();
             spray.Step();
+            shade.Update();
+            around.Follow(0.25f);
             if (i % 50 != 0) continue;
+            around.Write(near);
+            foreach (float v in near) Assert.True(float.IsFinite(v));
             foreach (int c in Grounds.CellsOf(g))
             {
                 Assert.InRange(drift.Churn[c], 0f, 1f);
+                Assert.True(float.IsFinite(shade.Height[c]) && float.IsFinite(shade.Far[c]));
                 Assert.InRange(drift.Damp[c], g.Depth[c] > 0.02f && i % 6 == 5 ? 1f : 0f, 1f);
                 for (int layer = 0; layer < 4; layer++) Assert.True(float.IsFinite(drift.Back(layer, c).X) && float.IsFinite(drift.Back(layer, c).Y));
             }
