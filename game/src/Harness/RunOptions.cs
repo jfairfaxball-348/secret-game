@@ -18,7 +18,7 @@ public sealed class RunOptions
         // what to do: save pictures of these frames, play for so many seconds, time each rendering feature, or time how soon a press is answered
         "out", "frames", "columns", "size", "crop", "slit", "draw-all", "play", "prices", "only", "react", "rates",
         // the land
-        "land", "cells", "seed", "set", "load", "do",
+        "land", "cells", "seed", "set", "load", "do", "stay",
         // who is on it, and how they are played
         "at", "weight", "act", "by", "bot", "pad", "hints", "nobody", "foes",
         // the camera
@@ -68,7 +68,9 @@ public sealed class RunOptions
         return parts.Length == 2 && int.TryParse(parts[0], out int w) && int.TryParse(parts[1], out int h) ? new Vector2I(w, h) : fallback;
     }
 
-    public ulong Seed => ulong.TryParse(Text("seed", ""), out ulong v) ? v : 1UL;
+    /// <summary>Everything that is made by chance follows from this. Whoever simply plays gets another one every time, and a run that was asked for something the same as ever.</summary>
+    public ulong Seed => ulong.TryParse(Text("seed", ""), out ulong v) ? v : _values.Count > 0 ? 1UL : Now;
+    private static readonly ulong Now = (ulong)DateTime.UtcNow.Ticks;
 
     /// <summary>"10,20,30" or "start:step:count".</summary>
     public int[] Frames(string name, int[] fallback)

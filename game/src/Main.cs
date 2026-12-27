@@ -23,6 +23,8 @@ public sealed partial class Main : Node
             {
                 Laps = scene.Player is { } player ? [player.Laps, scene.View.Laps, scene.View.Aside] : [scene.View.Laps, scene.View.Aside],
                 Facts = scene.Facts,
+                Doings = scene.Crossing is { } crossing ? (() => crossing.Doing, Crossing.Doings) : null,
+                Apart = scene.Player is { } somebody ? () => somebody.Laps.Taken[2] : null,
                 Crop = options.Numbers("crop") is [var left, var top, var wide, var tall] ? new Rect2I((int)left, (int)top, (int)wide, (int)tall) : null,
                 Slit = options.Numbers("slit") is [var x0, var y0, var x1, var y1] ? [new Vector2I((int)x0, (int)y0), new Vector2I((int)x1, (int)y1)] : null,
             });

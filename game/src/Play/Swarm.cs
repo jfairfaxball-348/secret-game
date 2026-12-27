@@ -11,16 +11,16 @@ public abstract partial class Swarm : MultiMeshInstance3D
 {
     protected const int Stride = 12;
     private readonly float[] _numbers;
-    private readonly int _most;
+    private readonly int _most, _when;
     private int _next;
     private bool _new;
 
     /// <param name="when">Which of the twelve numbers is the time at which it began.</param>
     protected Swarm(int most, Mesh mesh, ShaderMaterial look, int when)
     {
-        _most = most;
+        (_most, _when) = (most, when);
         _numbers = new float[most * Stride];
-        for (int i = 0; i < most; i++) _numbers[i * Stride + when] = -1e6f;
+        Forget();
         MaterialOverride = look;
         CastShadow = ShadowCastingSetting.Off;
         Multimesh = new MultiMesh
@@ -37,6 +37,13 @@ public abstract partial class Swarm : MultiMeshInstance3D
     {
         twelve.CopyTo(_numbers.AsSpan(_next * Stride, Stride));
         _next = (_next + 1) % _most;
+        _new = true;
+    }
+
+    /// <summary>All of them are over, for they were on another land.</summary>
+    public void Forget()
+    {
+        for (int i = 0; i < _most; i++) _numbers[i * Stride + _when] = -1e6f;
         _new = true;
     }
 

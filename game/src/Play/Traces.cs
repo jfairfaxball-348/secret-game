@@ -37,7 +37,7 @@ public sealed partial class Traces : Node3D
     public Traces(LandView view, Heavens heavens, Controls controls, Fray fray, FoeView foes, Onlooker eye, Likeness likeness)
     {
         (_heavens, _controls, _fray, _foes, _who, _eye, _likeness) = (heavens, controls, fray, foes, fray.Who, eye, likeness);
-        _dragged = new Num3[fray.Foes.Count];
+        _dragged = new Num3[Fray.Most];
         ShaderMaterial Look(string name, int order)
         {
             var look = new ShaderMaterial { Shader = Shaders.Load($"res://shaders/{name}.gdshader"), RenderPriority = order };
@@ -53,6 +53,14 @@ public sealed partial class Traces : Node3D
         ShaderMaterial clod = Look("clod", 0);
         AddChild(_drops = new Drops(view.Seen, clod));
         AddChild(_clods = new Clods(view.Seen, _drops, clod));
+    }
+
+    /// <summary>They are on another land, and nobody has left anything on it yet.</summary>
+    public void Forget()
+    {
+        foreach (Swarm all in (System.ReadOnlySpan<Swarm>)[_prints, _breaks, _puffs, _clods, _drops]) all.Forget();
+        System.Array.Clear(_dragged);
+        (_trail, Stirs) = (0f, 0f);
     }
 
     /// <summary>Call after every step of theirs.</summary>

@@ -52,6 +52,11 @@ public sealed partial class Player : Node3D
     /// <summary>How thick the haze before the eye is.</summary>
     private float _haze;
 
+    /// <summary>Whether there is another land to fall to. Without one, whoever goes over an edge comes back to the same.</summary>
+    public bool Travels { get; set; }
+    /// <summary>They have left the land. Nobody sees anything or moves until <see cref="Arrive"/>.</summary>
+    public bool Away { get; private set; }
+
     public Body Body => _who.Body;
     /// <summary>Everybody who is there.</summary>
     public Fray Fray => _fray;
@@ -66,13 +71,13 @@ public sealed partial class Player : Node3D
     {
         (_view, _controls, _camera, _fray, _who) = (view, controls, camera, fray, fray.Who);
         AddChild(_hints = hints);
-        Eye = new Onlooker(heavens.Towards.In());
+        Eye = new Onlooker(Heavens.Towards.In());
         _meant = Eye.Meant;
         AddChild(_figure = new Figurine(Build.Default, heavens, view) { Inked = 1f });
         AddChild(_tether = new Tether(heavens, view));
         AddChild(_husk = new Figurine(_figure, heavens, view));
         AddChild(_foes = new FoeView(fray, view, heavens));
-        AddChild(_wakes = new Wakes(1 + fray.Foes.Count, heavens));
+        AddChild(_wakes = new Wakes(1 + Fray.Most, heavens));
         view.Know(_likeness.Picture);
         AddChild(_traces = new Traces(view, heavens, controls, fray, _foes, Eye, _likeness));
         AddChild(_veil = new Veil(heavens));
@@ -84,6 +89,25 @@ public sealed partial class Player : Node3D
         _safe = _safer = new Num3(x, _view.Seen.GroundAt(x, z) + _view.Seen.DepthAt(x, z), z);
         (_stood, _haze) = (0f, 0f);
         Appear(_safe + new Num3(0f, above, 0f), default, yaw, yaw);
+    }
+
+    /// <summary>Everybody here belongs to another land now. Call it while they are <see cref="Away"/>, once the others are on that one.</summary>
+    public void Enter()
+    {
+        _foes.Take();
+        _traces.Forget();
+        _wakes.Forget();
+        _shed = 9f;
+    }
+
+    /// <summary>They come out of the haze, high above the place where they are to land, and see all of the land below them.</summary>
+    public void Arrive(Num2 at, float facing)
+    {
+        const float high = 62f;
+        SeenLand land = _view.Seen;
+        (Away, _stood, _haze) = (false, 0f, 1f);
+        _safe = _safer = new Num3(at.X, land.GroundAt(at.X, at.Y) + land.DepthAt(at.X, at.Y), at.Y);
+        Appear(_safe + new Num3(0f, high, 0f), new Num3(0f, -Body.Tuning.Fastest.At(Body.Weight), 0f), facing, facing);
     }
 
     /// <summary>From one step to the next it is somewhere else.</summary>
@@ -152,12 +176,19 @@ public sealed partial class Player : Node3D
     }
 
     /// <summary>Where the time goes, for measuring.</summary>
-    public Laps Laps { get; } = new("whoever is played, moving", "whoever is played, drawing");
+    public Laps Laps { get; } = new("whoever is played, moving", "whoever is played, drawing", "a bot, thinking");
 
     public override void _Process(double delta)
     {
         Laps.Clear();
         Laps.Begin();
+        if (Away)
+        {
+            _clock = 0;
+            Draw(1f);
+            Laps.Lap(1);
+            return;
+        }
         foreach (Knock knock in _view.Knocks) _traces.Knocked(knock);
         _clock += Math.Min(delta, 0.1);
         int due = (int)(_clock / Body.StepSeconds);
@@ -167,9 +198,16 @@ public sealed partial class Player : Node3D
             Wish wish = _controls.Hands.Wish(_meant);
             Num2 nudge = _controls.Hands.Eye;
             Tidings tidings = Tidings.None;
-            for (int i = 0; i < due; i++, wish = wish.Again)
+            for (int i = 0; i < due && !Away; i++, wish = wish.Again)
             {
-                _fray.Step(Led?.Invoke(_fray) ?? wish);
+                Wish does = wish;
+                if (Led != null)
+                {
+                    Laps.Lap(0);
+                    does = Led(_fray);
+                    Laps.Lap(2);
+                }
+                _fray.Step(does);
                 _foes.Step();
                 tidings |= Body.Tidings;
                 _cord.Step(Body, _who.Bearing.Pose, _who.Ground, _who.Hoisted);
@@ -192,8 +230,8 @@ public sealed partial class Player : Node3D
     }
 
     /// <summary>
-    /// The land ends in broken rims, and going over one is no end of anything: it falls into the haze below, and out of the haze above, over the
-    /// place where it last stood well.
+    /// The land ends in broken rims, and going over one is no end of anything: it falls into the haze below, and out of the haze above another land. If there is no other, or if it was
+    /// cast off, it comes back over the place where it last stood well.
     /// </summary>
     private void Fall()
     {
@@ -208,6 +246,7 @@ public sealed partial class Player : Node3D
         bool cast = Body.Stance == Stance.Cast;
         _haze = cast ? MathF.Max(_haze, (Body.Since - 0.9f) / (up - 0.9f)) : Body.Lost > 0f ? MathF.Max(_haze, Body.Lost / gone) : MathF.Max(0f, _haze - Body.StepSeconds / back);
         if (cast ? Body.Since < up : Body.Lost < gone) return;
+        if (Away = Travels && !cast) return;
         // High enough to see where it comes down, and to choose.
         float fast = Body.Tuning.Fastest.At(Body.Weight), high = Math.Clamp(1.5f * fast, 22f, 60f);
         Num3 over = _safe with { Y = land.GroundAt(_safe.X, _safe.Z) + high };

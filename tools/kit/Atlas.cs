@@ -39,6 +39,8 @@ internal static class Atlas
         byte[] picture = file.Length > 0 ? new byte[wide * rows * panel * 3] : [];
         var lines = new string[many];
         var of = new (Form Form, int Tries, string? Wrong, double Took)[many];
+        var stand = new int[many];
+        var lie = new int[many];
         long start = Stopwatch.GetTimestamp();
         Parallel.For(0, many, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount * 3 / 4) }, k =>
         {
@@ -47,6 +49,7 @@ internal static class Atlas
             double took = Stopwatch.GetElapsedTime(began).TotalMilliseconds;
             Verdict v = shard.Verdict;
             of[k] = (shard.Form, shard.Tries, v.Wrong, took);
+            (stand[k], lie[k]) = (shard.Land.Sinkers.All.Count, shard.Haunts.Sum(h => h.Who.Count()));
             lines[k] = $"{from + (ulong)k,6} {shard.Form,-9} tries {shard.Tries,2}  reach {100f * v.Reached.Light,3:F0} {100f * v.Reached.Middle,3:F0} {100f * v.Reached.Heavy,3:F0}  wet {100f * v.Wet,4:F1}%  deepest {v.Deepest,4:F1}  runs {v.Runs,4:F0}  relief {v.Relief,4:F1}  {took,5:F0} ms  {string.Join(" ", shard.Works.Select(w => w.Work).Distinct())}  {string.Join(" ", shard.Haunts.Select(h => string.Concat(h.Who.Select(w => w.Kind.ToString()[0]))))}  {v.Wrong}";
             if (picture.Length > 0)
             {
@@ -66,6 +69,7 @@ internal static class Atlas
             Console.WriteLine($"{form.Key,-9} {form.Count(),6} {form.Count(l => l.Wrong == null),6} {form.Count(l => l.Tries == 1 && l.Wrong == null),18} {form.Average(l => l.Tries),13:F1} {form.Max(l => l.Tries),6}     {string.Join(", ", form.Where(l => l.Wrong != null).GroupBy(l => l.Wrong).Select(g => $"{g.Key} {g.Count()}"))}");
         double[] took = of.Select(l => l.Took).Order().ToArray();
         Console.WriteLine($"{many} lands in {all:F1} s, {of.Count(l => l.Wrong == null)} good. Each took {took[many / 2]:F0} ms in the middle, {took[many * 19 / 20]:F0} ms or more for one in twenty, {took[^1]:F0} at most, with many at once.");
+        Console.WriteLine($"Of what can be moved there are {stand.Min()} to {stand.Max()} on a land, {stand.Average():F0} on the average, and room for {Sinkers.Most}. Of the others there are {lie.Min()} to {lie.Max()}, {lie.Average():F0} on the average, and room for {Fray.Most}.");
         bool good = of.All(l => l.Wrong == null);
         if (deep) good &= Trial.Sum(after, Enumerable.Range(0, many).Select(k => $"{from + (ulong)k} {of[k].Form}").ToArray());
         if (file.Length > 0)

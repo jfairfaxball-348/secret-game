@@ -48,9 +48,11 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
 
     /// <summary>Who knows the ways on this land, if anybody does.</summary>
     public Scout? Scout { get; init; }
+    /// <summary>It has seen enough of this land and goes over the nearest edge, whoever is still there. For that it needs a <see cref="Scout"/>.</summary>
+    public bool Leaves { get; set; }
 
     private readonly Crosser _legs = new(seed);
-    private Vector2? _bound, _well;
+    private Vector2? _bound, _well, _brim;
     private Rng _rng = Rng.For(seed, "fighter");
     private int _steps, _target = -1, _slipFor, _jumpFor;
     private float _time, _presses, _airborne, _dry, _gaveUp = -99f, _looked = -99f;
@@ -63,7 +65,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
     private enum Plan { Wait, Strike, Heavy, Slam, Drain, Drench, Fetch, Shed }
 
     /// <summary>What it is about, for whoever wants to know why it does what it does.</summary>
-    public string Now => _target < 0 ? "nobody" : _bound is { } to ? $"goes to {(_plan == Plan.Fetch ? "drink" : _target)} at {to.X:F0}, {to.Y:F0}" : $"{_plan} at {_target}";
+    public string Now => Leaves ? $"leaves by {_brim}" : _target < 0 ? "nobody" : _bound is { } to ? $"goes to {(_plan == Plan.Fetch ? "drink" : _target)} at {to.X:F0}, {to.Y:F0}" : $"{_plan} at {_target}";
 
     public Wish Decide(Fray fray)
     {
@@ -72,6 +74,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         Somebody who = fray.Who;
         Body body = who.Body;
         if (fray.Lost) return default;
+        if (Leaves && Scout != null) return Departs(fray);
         Watch(fray);
         if (Dodge(fray) is { } dodge) return Safe(dodge, who);
         if (_steps++ % 12 == 0) Choose(fray);
@@ -91,6 +94,17 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         if (near || !fray.Who.Ground.Has(to.X, to.Y)) { _bound = null; return null; }
         // Somebody who moves is followed, but not with every step they take.
         return Goes(fray, to, 2f + 0.15f * far);
+    }
+
+    /// <summary>To the nearest edge, and over it.</summary>
+    private Wish Departs(Fray fray)
+    {
+        Body body = fray.Who.Body;
+        Vector2 at = new(body.At.X, body.At.Z);
+        bool jumps = body.OnGround && _steps++ % 40 < 2;
+        if (Scout!.Inside(at) < 3.5f) return new Wish(-fray.Who.Ground.Inwards(at.X, at.Y), jumps ? Deeds.Jump : Deeds.None, jumps ? Deeds.Jump : Deeds.None);
+        if (_brim == null || _time - _looked > 4f) (_brim, _looked) = (Scout.Brim(at, body.Weight), _time);
+        return _brim is { } brim ? Goes(fray, brim, 0.5f) : new Wish(-fray.Who.Ground.Inwards(at.X, at.Y), jumps ? Deeds.Jump : Deeds.None, jumps ? Deeds.Jump : Deeds.None);
     }
 
     private Wish Goes(Fray fray, Vector2 to, float leeway)

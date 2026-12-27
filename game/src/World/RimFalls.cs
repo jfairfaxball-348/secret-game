@@ -63,11 +63,12 @@ public sealed partial class RimFalls : Node3D
         foreach (ShaderMaterial material in _materials) material.SetShaderParameter(name, value);
     }
 
-    /// <summary>Goes on with another land. Its rows are sent with the next <see cref="Send"/>.</summary>
+    /// <summary>Goes on with another land. Its rows are sent by the next calls of <see cref="Send"/>.</summary>
     internal void Take(Staged land)
     {
         (_grid, _overflow, _sent) = (land.Land.Grid, land.Overflow, -1);
         _verges.Update(land.Verges);
+        GC.KeepAlive(land);
         Bound();
     }
 
@@ -84,22 +85,26 @@ public sealed partial class RimFalls : Node3D
     public void Step() => _overflow.Record();
 
     /// <summary>Sends what is new to the graphics chip. Call when a picture is about to be drawn.</summary>
-    public void Send()
+    /// <param name="most">No more rows than that, so that it does not take long. What falls is drawn as far as it has been sent.</param>
+    /// <returns>Whether all of it has been sent.</returns>
+    public bool Send(int most = Overflow.Rows)
     {
         for (int p = 0; p < _sheets.Length; p++) _sheets[p].Visible = _drops[p].Visible = _overflow.Falling(p);
         if (_rehearsing) _sheets[0].ExtraCullMargin = _drops[0].ExtraCullMargin = 0f;
         _rehearsing = false;
-        if (!_overflow.Any) return;
+        if (!_overflow.Any) return true;
         // Rows that were missed while nothing fell, or nothing was drawn, are caught up with now.
-        for (long step = Math.Max(_sent + 1, _grid.Steps - Overflow.Rows + 1); step <= _grid.Steps; step++)
+        long first = Math.Max(_sent + 1, _grid.Steps - Overflow.Rows + 1), last = Math.Min(_grid.Steps, first + most - 1);
+        for (long step = first; step <= last; step++)
         {
             if (step < 0) continue;
             MemoryMarshal.AsBytes(_overflow.Row(step)).CopyTo(_row);
             _rowImage.SetData(_overflow.Around, 1, false, Image.Format.Rgbaf, _row);
             _trail.UpdateLayer(_rowImage, (int)(step % Overflow.Rows));
         }
-        _sent = _grid.Steps;
-        Tell(Latest, (int)(_grid.Steps % Overflow.Rows));
+        _sent = last;
+        Tell(Latest, (int)(last % Overflow.Rows));
+        return last == _grid.Steps;
     }
 
     /// <summary>Where the pattern of the sheets has got to by now, in seconds of the land's clock. It repeats after a whole number of turns.</summary>

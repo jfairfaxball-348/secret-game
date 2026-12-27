@@ -11,13 +11,14 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 | `.\sg setup` | Fetches the pinned engine, SDK and export templates into `.local\tools`, checked by SHA-512. Once per clone. | 2 to 3 min |
 | `.\sg build` | Compiles everything, and prepares assets if any changed | 2 to 8 s |
 | `.\sg test` | Runs every test. `.\sg test Deep` runs those whose full name contains the word | 19 s |
-| `.\sg run` | Plays in real time on a private desktop and prints how smooth it was, where the time went, its slowest frames, how long each part of loading took, and what was drawn for the first time too late. `--seconds=15`. `--exported` plays the program that `sg export` has made: see "Traps", on code that runs for the first time | that + 5 s |
+| `.\sg run` | Plays in real time on a private desktop and prints how smooth it was, also while the next land is made and while one gives way to another, where the time went, its slowest frames, how long each part of loading took, and what was drawn for the first time too late. `--seconds=15`. `--exported` plays the program that `sg export` has made: see "Traps", on code that runs for the first time. To compare with earlier sessions add `--land=toys`. To go through many lands add `--bot=average --stay=5` | that + 5 s |
 | `.\sg capture NAME` | Saves chosen frames, one contact sheet and a report in `captures\NAME` | 5 to 15 s |
 | `.\sg export` | Builds the Windows program into `build\secret-game`, then proves four starts with no developer tools on the path: one as on a machine that has never seen the program, a second one, one in which every act is done while rubbish is cleared all the time (see "Handing things to the engine"), and one without any option, in full screen, that is walked about in, paused and left by real key messages. Afterwards its settings must remember what was done | 60 s |
 | `.\sg starts` | Starts the exported program again and again, three side by side, and says how many went wrong. For what shows once in a hundred starts. `--count=45`, and any option of the program. Run `sg export` first | 80 s |
+| `.\sg lands NAME` | Makes many lands, looks each of them over, says how many are good and what is wrong with the others, and with a name draws maps of all of them to `captures\NAME.png`. `--seeds=24 --from=1 --form=all` (each form in turn) or `--form=bowl`, `--list` for a line for each, `--tries=1` to see how often the first try is good, `--reach=0.5` marks what somebody of that weight cannot get to. **`--deep=60` is the real proof:** each runs for another minute with somebody and all others on it, bots cross it at three weights before and after, and every land is compared with every other. `.\sg lands --seeds=500 --deep=60` is what Session 07 promised. **Run at least `--form=all --seeds=52 --deep=60` after every change to `core/Lands`, to the fluid or to the body** | 30 s for 500, 4 to 10 min with `--deep=60` |
 | `.\sg walk` | Prints how moving feels as a table of numbers, then lets bots cross worn lands at five weights. Fails if one never arrives. `--feel` for the table only, `--worst` lists the slowest trips and the longest times the body was hidden, `--trips=100 --seed=4,5,6 --worn=900` is the hard version (1 min). The worn lands are kept in `captures\worn`: delete them after any change to the fluid | 3 s, 19 s when it has to make them |
-| `.\sg tinker` | Lets a bot change the toy land in eight ways, with the hands and feet of whoever plays, and sets each next to the same land left alone. Then saves and loads all of it. Fails if a change does not show, or if the loaded land is not the same to the last bit. Below the table is what the bot did and when. `--each` gives every change a land of its own, to see what goes wrong, `--seed=2` takes another land. **Run it after every change to moving, pouring or the land** | 10 s |
-| `.\sg spar` | Lets bots fight: three of different skill, and seven that do one thing over and over, against five sets of foes, 12 times each. Fails unless the better one is clearly better, and unless everything done over and over loses somewhere. `--seed=101`, `--only=skilled` for one bot, `--each` says how every fight ended that was not won, `--tell=3` tells one fight blow by blow. `--toys` has them visit the seven places of the toy land where somebody lies instead (1 min). **Run it after every change to `FightTuning`, to a foe, or to how anybody moves** | 35 s |
+| `.\sg tinker` | Lets a bot change the toy land in eight ways, with the hands and feet of whoever plays, and sets each next to the same land left alone. Then saves and loads all of it. Fails if a change does not show, or if the loaded land is not the same to the last bit. Below the table is what the bot did and when. `--each` gives every change a land of its own, to see what goes wrong, `--seed=2` takes another land. `--made=39 --from=1` has it work every machine on lands that were made instead, each on a fresh copy, `--only=Needle` those of one kind. **Run it after every change to moving, pouring or the land** | 10 s, 1 min for 39 |
+| `.\sg spar` | Lets bots fight: three of different skill, and seven that do one thing over and over, against five sets of foes, 12 times each. Fails unless the better one is clearly better, and unless everything done over and over loses somewhere. `--seed=101`, `--only=skilled` for one bot, `--each` says how every fight ended that was not won, `--tell=3` tells one fight blow by blow. `--toys` has them visit the seven places of the toy land where somebody lies instead (1 min). `--made=26 --from=1` has a bot go through whole lands that were made, from place to place until nobody is left, `--form=twins` those of one form, `--tell` says second by second what it does. **Run it after every change to `FightTuning`, to a foe, or to how anybody moves** | 35 s |
 | `.\sg react` | Presses real keys at random moments and times them to the finished picture | 45 s |
 | `.\sg hands` | Plays one script with keys alone and with a controller alone. Fails unless every act was done and all pictures are the same to the last bit. Three foes stand about for it. **Add new acts to `$EveryAct` in `sg.ps1`, which `sg export` uses as well, and to the list of what must have been done** | 30 s |
 | `.\sg bench` | Times the simulation. `--cells=192,256` for some sizes only | 15 s |
@@ -59,13 +60,16 @@ More options, for `capture` and `run`:
 | `--by=keys` or `pad`, `--pad="Xbox Series"` | With which device, and what the controller calls itself |
 | `--side=turn,distance,rise` | Films whoever is played from one side, for looking at movement. `--side=90,5.2,6 --fov=32` fills the picture |
 | `--film=0` | Together with `--side`: films the foe with this number, and not whoever is played |
-| `--foes="ewer:x,z,full,awake,turn;toller:..."` | Who else is there: `ewer`, `toller` or `moult`, where, how full from 0 to 1 (-1 for the usual), whether awake (1), and turned which way in degrees. `none` for nobody. Without it the toy land has the 14 of `Haunts`, and all other lands have nobody |
-| `--bot=average`, `careless` or `skilled` | A bot fights in place of the player, with everything drawn. It goes past the hands |
+| `--foes="ewer:x,z,full,awake,turn;toller:..."` | Who else is there: `ewer`, `toller` or `moult`, where, how full from 0 to 1 (-1 for the usual), whether awake (1), and turned which way in degrees. `none` for nobody. Without it the toy land has the 14 of `Haunts`, a land that was made has its own, and the older lands have nobody |
+| `--bot=average`, `careless` or `skilled` | A bot plays in place of the player, with everything drawn. It goes past the hands. How long it thinks is left out of the length of a frame, and told by itself |
+| `--stay=5` | So many seconds on each land, and then on to the next. With a bot it goes to the edge and jumps. With `--nobody` the land simply changes, which is how to get many into one contact sheet |
 | `--hints` | Shows the hints in pictures too. They are off there, and on in `sg run` |
 | `--near=x,z,turn,distance,rise/...` | The distance the game is played at: looks at that place on the ground from that direction (degrees), with the figure standing there. Several places take turns of half a second. `--nobody` leaves the figure out |
 | `--do="pour:x,z,radius,m³/s@from-to; draw:x,z,reach,m³/s@from-to; press:x,z,radius,metres@from-to"` | Timed actions, in seconds of the land's own clock |
 | `--load=NAME` | Starts from a stored land: a path, or a name in `captures` without `.land` |
-| `--land=toys` (the usual one), `hollow`, `hill` or `dam`, `--cells=192`, `--seed=4`, `--set="Name=value;Name=value"` | Another test land, grid, seed, or settings from `FlowSettings` |
+| `--land=voyage` (the usual one) | One land after another, as in play. `--seed=4` is another voyage. Without any option at all the number comes from the clock |
+| `--land=stair` or any other `Form`, `--land=made`, `--seed=4` | One land only, of this form or of whichever the number makes. What a voyage came to is in `report.json` under `lands`, with form and number, so each of them can be looked at alone |
+| `--land=toys`, `hollow`, `hill`, `dam` or `ragged`, `--cells=192`, `--set="Name=value;Name=value"` | The lands for trying things out, another grid, or settings from `FlowSettings`. `ragged` is the smallest one with an edge that runs anywhere |
 | `--quality=high`, `middle` or `low` | How much is drawn (`Quality.cs`) |
 | `--near-from=4.5` | When several places take turns, the first stays until half a second after this |
 | `--unseen` | Makes every shader of ours new to the graphics driver, as on a machine that starts the program for the first time. The first picture then comes after 7 to 9 s |
@@ -222,6 +226,7 @@ All in `core/Flow`. Everything outside `core` should talk to `Land`, which count
 | `LandFile.cs` | A whole land as bytes, and back, exactly |
 | `LandPicture.cs` | What a renderer needs, and the height of the ground as it is drawn |
 | `Sinkers.cs`, `Flights.cs` | Things that hold weight, and fluid that is in the air. See below |
+| `Brink.cs`, `FlowGrid.Brink.cs` | Where a land ends, and what is different for the grid there. See below |
 | `LandScript.cs`, `TestLand.cs`, `ToyLand.cs` | Timed actions as text, stand-in lands, and the toy land: a dozen small machines that run into one another |
 
 ### What can be done to a land
@@ -284,6 +289,17 @@ Most of these were faults first. Tests guard all but the jagged comb in number 4
 8. **Rows that sleep.** Rows where nothing can move are skipped. `NothingSleeps` turns that off, and a test proves that both give the same bits. A new pass must keep to `_from` and `_to`, or work on everything.
 9. **Sliding along edges and corners in turn.** Along edges only, every heap is a pyramid with four sides.
 
+### Where a land ends
+
+A land without a `Brink` fills its whole grid and is square. One with it ends wherever that says, may have holes, and may be in several pieces.
+
+- `Brink` holds for every cell how far inside the edge it is, in metres, below zero beyond it. **The edge is where the smooth surface through these distances crosses zero,** the same surface as in `LandPicture.Smooth`. Shaders draw it there, feet end there (`Land.Inside`, `Land.Has`), and fluid falls there.
+- Cells without land take part in every pass like all others. The first row of them, the **lips**, lies one cell lower than the land beside it while fluid moves, and is emptied after every part of a step: what was in it goes into `RimUnits`. At all other times it is level with the land, and so is the row behind it, so that whoever looks between two cells at the edge sees no cliff there. A pass over the grid need not know of the edge. Something that lays down ground there has to call `FlowGrid.Settled` afterwards.
+- **The edge is always known in 1024 places** (`Verge`), evenly far apart on closed lines, one after the other. `RimNow`, `Overflow`, the falls and the broken stone all count in these. `Verge.Along` goes along a line and round to its beginning.
+- **What is not land is not drawn because its corners are no number.** `end_at_edge` in `state.gdshaderinc` pulls corners that lie a little beyond the edge back onto it, and makes NaN of those further out, which takes every triangle with it that touches one. How far inside a place is stands in the fourth channel of the slow picture.
+- A picture that would show what is not there beyond the edge, such as height for the shadows, has to go on past it: `FlowGrid.CarryOn` does it.
+- The broken stone below (`BrokenStone`) is one sheet, a column for each of the 1024 places. It is a picture of where its corners are, so another land is another picture and not another mesh. From far below one sees a lighter patch where many columns meet.
+
 ### Time
 
 Milliseconds a step on one thread, 30 steps a second:
@@ -302,7 +318,7 @@ Milliseconds a step on one thread, 30 steps a second:
 
 `LandFile.Write` and `Read`. A land that was saved and loaded goes on to the last bit like one that was not. 215 to 265 KB for a busy 256 x 256 land, 320 KB for the toy land after two minutes of play, 18 ms to write and 12 ms to read (measured in Session 02). That is longer than a frame: copy the arrays on the main thread, and pack them on another.
 
-The file has a version and a checksum. Version 2 holds sinkers and fluid in the air as well, after everything else. When its body changes: raise `Version`, keep a reader for the old one, and add a file written by the old one to `tests/data` with a test like `Version_1_still_opens`. Tuning is not saved, so old lands follow new settings.
+The file has a version and a checksum. Version 2 holds sinkers and fluid in the air as well, after everything else, and version 3 where the land ends. When its body changes: raise `Version`, keep a reader for the old one, and add a file written by the old one to `tests/data` with a test like `Version_1_still_opens`. Tuning is not saved, so old lands follow new settings.
 
 ### Drawing
 
@@ -315,6 +331,31 @@ The file has a version and a checksum. Version 2 holds sinkers and fluid in the 
 The surfaces are cut into 8 x 8 tiles, so that what is out of sight costs nothing, and dry tiles have no fluid drawn. Two squares to a cell put a corner wherever the smooth surface bends.
 
 **The edge of fluid** (`LandPicture.cs`) is what the eye judges most. Two rules pull against each other. A still lake must end in a smooth line, so where the ground rises, the level surface is carried on under it. A front must glide and not hop from cell to cell, so there the *root* of the depth is carried on, which runs straight through a front because fluid tapers off like the square of the way. How much the ground rises from the last wet cell to the first dry one decides between them. `LandPictureTests.A_front_glides` guards the second: the worst jump is 1.3 times the usual way, and was 23 times before.
+
+## Lands that are made
+
+All in `core/Lands`. `LandMaker.Make(seed, form)` gives a `Shard`: the land, where one begins and which way one looks, its machines, and who lies where. The same number always gives the same one. It takes 0.5 to 0.8 s if nothing else is going on.
+
+| File | Holds |
+|---|---|
+| `Forms.cs`, `Plan.cs` | The thirteen forms (`Form`). Each is a function that decides what a land of this form is like, before any of it is made: where there is land, how high, which rock, which rivers, lakes and wells, which machines fit, and the one thing that one sees from anywhere |
+| `Shapes.cs`, `Rock.cs` | Small sums to put forms together from, and beds of rock. Beds show in the shape of the ground: hard ones stand out as steps |
+| `Canvas.cs` | A land while it is made, as plain numbers for each cell. Carves river beds, fills hollows |
+| `Works.cs` | The small machines (`Work`), each of which looks for room, presses its shape into the ground and says what stands there |
+| `Reach.cs` | Where somebody of some weight gets to, and from where they get back: slope, step, jump and depth from the body's own numbers, for every second cell |
+| `Judge.cs` | Whether it is any good |
+| `Lairs.cs` | Who lies where. The rules stand at the top of it |
+| `Voyage.cs` | In which order lands come |
+
+**How one is made** (`LandMaker.Try`): the form decides, along p and across q, and `Frame` turns and mirrors that. Then ground, rivers, machines and hard edges, 14 s of running, a place to begin (dry, level, away from edges, in the open), and the check. If that is passed: the first sinker 4.6 m in front of whoever comes, in the direction of the thing that is there to be noticed, and those who lie in the ground. If anything is wrong, all of it once more with other chances, eight times at most.
+
+**What it has to pass:** 97% of all ground that one can stand on is within reach there and back for weight 0 and 0.5, and 92% for 1, not counting tops of pillars. Between 3% and `Plan.Wet` (0.3 usually) is under fluid, and at least 30 m² of that runs. Nothing is deeper than 5 m. What is there to be noticed is at least 3.5 m high. There are two kinds of machines or more, no more than 40 things that can be moved (`Sinkers.Most`) and 16 others (`Fray.Most`), and nothing is wrong with who lies where (`Lairs.Wrong`).
+
+- **To add a form:** an entry in `Form`, a function in `Forms`, and a line in `Forms.Of`. Look at it with `.\sg lands try --form=mine --seeds=24`, and then from where one plays: `.\sg capture mine --land=mine --seed=5 --frames=50,260 --columns=2`. Then `--deep=60`. Everything else, such as tests and the voyage, finds it by itself.
+- **To add a machine:** an entry in `Work`, a line in `Works.Put` and its method, `Plan.Fits` for the forms that suit it, and a way to work it in `Handiwork`. Then `.\sg tinker --made=39 --only=Mine`.
+- **Fluid is what goes wrong first.** A river needs a bed as deep as `River.Stands` says, or it runs over after a minute and drowns everything. Whatever runs out of a machine needs a bed to a river or an edge (`Works.Drain`). Loose matter beside running fluid ends up in the next bed and stops it. A land that looks right after 14 s may be drowned after 60, so only `--deep` counts.
+- **Variety is measured** in `--deep`: every land in small, 25 squares each way, against every other, however turned and mirrored. 0 is the same and about 1 nothing in common. Under 0.12 two are too much alike.
+- `Fighter` and `Handiwork` find their way with a `Scout`, which asks `Reach` anew every few seconds, because the land changes under them.
 
 ## The thread of the land
 
@@ -336,6 +377,17 @@ A step with everything around it takes 4 to 7 ms, and now and then 20 or more. S
 - `Ahead.Practice` runs 40 steps on a tiny land while loading. Otherwise the first steps are compiled as they run, and hold up the land for 40 ms.
 - **What appears for the first time in play holds up a frame** on a machine that has never seen it: 1.8 s for a plain engine material in a test. So make everything while loading, and have `Rehearse` draw it in the first picture, even if it shows nothing yet. The last line of `sg run` names each frame that had to prepare something new, and is missing if none did. It goes by the engine's own count, so it is right even where the driver knows the material and the frame was quick.
 - `sg run` prints where the time goes: "waiting" and "handing over" are the main thread's, "aside" is the land's.
+
+## From one land to the next
+
+`game/src/Play/Crossing.cs`. As soon as one has arrived on a land, a thread of the lowest priority makes the next one, with everything that has to be worked out for the eye (`Staged`). That takes about a second. When whoever is played has gone over the edge and the haze before the eye has closed (`Player.Away`), everybody goes over to it, one part in each of eight frames or so (`LandView.Change`), and they come out of the haze 62 m above the new one (`Player.Arrive`). Whoever leaves before it is ready falls through haze until it is.
+
+- **Nothing is built and nothing is taken apart.** All lands are drawn by the same shapes and materials. So there is no need for `Rubbish.Wait` here, and nothing new for the graphics driver.
+- **There is room from the start for the most there can be:** 40 sinkers, 16 others and all three kinds of their shapes. What is not needed is not shown. `LandMaker` makes no land with more.
+- **Whatever is new and belongs to a land** needs the same: room for the most of it made while loading, and a `Take()` that shows those of the land that is seen now. Call it in the function that `PlayScene` gives to `Crossing`. That runs while nobody works on any land, with `LandView.Seen` already the new one. What only remembers something of the old land needs a `Forget()`.
+- What somebody carries goes with them, to the unit (`Exchange.Enter`). `Playing.Enter` does the same for bots and tests.
+- `report.json` has the lands that a run went through, how long each took to make, at which try it was good, and how long going over to it took.
+- Pictures (`Exact`) wait for the next land, so that the same frame is always the same picture. Play never waits.
 
 ## How it looks
 
@@ -517,7 +569,7 @@ It should teach one idea about weight, have one thing about it that is wrong, an
 
 The engine's C# layer passes on where a thing is, and then forgets the thing. It keeps hold only of the object whose method is called. If the runtime clears rubbish away at that moment, on another thread, the engine reads what is no longer there. Of 90 starts of the exported program one crashed that way (`0xC0000005` in `ArrayMesh.AddSurfaceFromArrays`), and one ended with "Handle is not initialized". `sg run` and `sg capture` have never shown it: a development build keeps every local to the end of its method.
 
-- **Nothing is cleared while a scene is built or taken apart.** `Rubbish.Wait()` before, `Rubbish.Clear()` after. `Main` does so for the one scene there is, and for the end of the program. Whoever builds or frees nodes, meshes or materials later on, such as another land or another depth, has to do the same: taking a node apart while the runtime lets go of its mesh is a fault of its own, and the message is "Disconnecting nonexistent signal ''".
+- **Nothing is cleared while a scene is built or taken apart.** `Rubbish.Wait()` before, `Rubbish.Clear()` after. `Main` does so for the one scene there is, and for the end of the program. Another land builds nothing (see "From one land to the next"). Whoever does build or free nodes, meshes or materials later on, such as for another depth, has to do the same: taking a node apart while the runtime lets go of its mesh is a fault of its own, and the message is "Disconnecting nonexistent signal ''".
 - `Wait` sets aside 160 MB for large things and 96 MB for small ones. The usual land needs 80 to 96 and less than 32. If that is not enough, rubbish is cleared after all. `sg run` says so then, and `sg export` fails. Raise the numbers in `Rubbish.cs`.
 - **Shapes and pictures go through `Handing`** (`Take`, `Picture`), which holds on to them. That is what counts for anything made in play, and if there is too little memory for `Wait`.
 - For any other call with a list, a dictionary, an image or an input event that nobody else refers to: `GC.KeepAlive(it)` on the next line.

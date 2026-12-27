@@ -108,7 +108,8 @@ public static class LandMaker
         if (shard.Verdict.Wrong != null) return shard;
         Welcome(shard, Rng.For(seed, $"welcome {attempt}"));
         shard.Haunts = Lairs.Of(shard, Rng.For(seed, $"lairs {attempt}"));
-        if (Lairs.Wrong(shard) is { } wrong) shard.Verdict = shard.Verdict with { Wrong = wrong };
+        string? wrong = land.Sinkers.All.Count > Sinkers.Most ? "too much stands about" : Lairs.Wrong(shard);
+        if (wrong != null) shard.Verdict = shard.Verdict with { Wrong = wrong };
         return shard;
     }
 
@@ -136,7 +137,22 @@ public static class LandMaker
         }
     }
 
-    /// <summary>Where one comes down: on dry, level ground a good way from any edge, clear of all machines, and as near as may be to where the form would like it.</summary>
+    /// <summary>How much of the view is walled in at a place: how far the ground round about rises above whoever stands there, beyond what one sees over, on the average. The eye is up to 16 m away.</summary>
+    private static float Walls(Land land, Vector2 at)
+    {
+        const int ways = 12;
+        float here = land.GroundAt(at.X, at.Y), sum = 0f;
+        for (int n = 0; n < 2 * ways; n++)
+        {
+            float turn = n * MathF.Tau / ways, far = n < ways ? 8f : 14f;
+            sum += MathF.Max(land.GroundAt(at.X + far * MathF.Cos(turn), at.Y + far * MathF.Sin(turn)) - here - 2.5f, 0f);
+        }
+        return sum / (2 * ways);
+    }
+
+    /// <summary>
+    /// Where one comes down: on dry, level ground a good way from any edge, clear of all machines, rather in the open than behind a wall, and as near as may be to where the form would like it.
+    /// </summary>
     private static Vector2 Begin(Shard shard, Canvas canvas, Vector2 wished)
     {
         Land land = shard.Land;
@@ -158,7 +174,9 @@ public static class LandMaker
                     uneven = MathF.Max(uneven, MathF.Abs(land.GroundAt(off.X, off.Y) - here) * (n < 8 ? 1.6f : 1f));
                     dry = land.DepthAt(off.X, off.Y) < 0.02f;
                 }
-                if (dry && uneven < 1.3f) (least, best) = (cost, at);
+                if (!dry || uneven >= 1.3f) continue;
+                cost += 4f * Walls(land, at);
+                if (cost < least) (least, best) = (cost, at);
             }
         return best;
     }

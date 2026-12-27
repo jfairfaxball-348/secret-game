@@ -73,6 +73,8 @@ public sealed class Sinkers(Land land)
     private const float Lost = -70f;
 
     public readonly List<Sinker> All = [];
+    /// <summary>There is room for so many on a land. Whoever draws them has made that many beforehand.</summary>
+    public const int Most = 40;
     /// <summary>What happened in the last step.</summary>
     public readonly List<Knock> News = [];
     /// <summary>What was in those that fell off the land, in units.</summary>

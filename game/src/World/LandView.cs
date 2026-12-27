@@ -105,9 +105,13 @@ public sealed partial class LandView : Node3D, IShows
     private bool _draws, _slowNew;
     private long _steps, _slowSent = -1;
     private double _clock;
+    /// <summary>The land that comes next, what is to be done as soon as nobody works on the last one any more, and how far it has got with that.</summary>
+    private Staged? _coming;
+    private Action? _then;
+    private int _part;
 
     /// <summary>What the last frame spent on the land, before any drawing.</summary>
-    public Laps Laps { get; } = new("waiting for the land", "handing pictures over");
+    public Laps Laps { get; } = new("waiting for the land", "handing pictures over", "going over to another land");
     /// <summary>What the thread of the land spent on the step that the last frame took over from it, if it did.</summary>
     public Laps Aside { get; } = new("aside, the land's own step", "aside, what follows it for the eye", "aside, writing pictures");
     private readonly Laps _work = new("", "", "");
@@ -132,6 +136,9 @@ public sealed partial class LandView : Node3D, IShows
     /// time has come. In play the last picture stays for another frame instead, which nobody sees.
     /// </summary>
     public bool Exact { get; set; }
+
+    /// <summary>The land that is shown, or the last one while it goes over to another. It may only be touched when <see cref="BeforeWork"/> says so.</summary>
+    public Land Land => _land;
 
     public LandView(Staged staged, Heavens heavens)
     {
@@ -351,12 +358,87 @@ public sealed partial class LandView : Node3D, IShows
     // Names made once: every text handed to the engine is a new object for it.
     private static readonly StringName BlendName = "blend", SharesName = "shares", TurnsName = "turns", LandingName = "landing", HeightsName = "heights";
 
+    /// <summary>Whether it is on its way from one land to another. Until it is there neither of them is fit to be seen, and nobody may be on it.</summary>
+    public bool Enters => _coming != null;
+
+    /// <summary>
+    /// Shows another land from now on. Everything in it that takes long has been made elsewhere, and what is left is done a little in each of the next frames, so that none of them takes longer than usual.
+    /// Nothing is built or taken apart: all lands are drawn by the same shapes and materials, and only the pictures change.
+    /// </summary>
+    /// <param name="then">Called once, as soon as nobody works on the last land any more. Everybody else who knows it has to change over to this one in there. <see cref="Seen"/> is this one by then.</param>
+    public void Enter(Staged staged, Action then)
+    {
+        FlowGrid grid = staged.Land.Grid;
+        if (grid.Width != _grid.Width || grid.Height != _grid.Height || grid.Settings.CellSize != _grid.Settings.CellSize) throw new ArgumentException("A land that is to be shown after another has to be of the same size.");
+        if (_coming != null) throw new InvalidOperationException("It is still on its way to another land.");
+        (_coming, _then, _part) = (staged, then, 0);
+    }
+
+    /// <summary>One part of that, in each frame. No step of the land begins until it is over, and nobody waits for the last one of the old land.</summary>
+    private void Change(Staged staged)
+    {
+        if (_helper.Busy && !Exact && !_helper.Ready) return;
+        switch (_part++)
+        {
+            case 0:
+                _helper.Finish();
+                _land = staged.Land;
+                _grid = _land.Grid;
+                (_picture, _drift, _surroundings, _shade, _solid) = (staged.Picture, staged.Drift, staged.Surroundings, staged.Shade, staged.Solid);
+                Seen.Become(staged.Seen);
+                _spray.Take(staged);
+                foreach (Stream rope in _ropes) rope.Take(_land);
+                for (int t = 0; t < Tiles * Tiles; t++) _ground[t].Visible = _shown.Ground && _solid[t];
+                (_landing, _pouring, _slowSent) = (default, false, -1);
+                _knocks.Clear();
+                _knocksNext.Clear();
+                _then?.Invoke();
+                Again();
+                break;
+            case 1:
+                _falls.Take(staged);
+                TakeOver();
+                // The other one of the two pictures that show.
+                Again();
+                break;
+            case 2:
+                TakeOver();
+                _layers.Update(staged.Layers);
+                break;
+            case 3:
+                _stone.Update(staged.Stone);
+                break;
+            default:
+                if (!_falls.Send(Most)) break;
+                (_coming, _then, _clock) = (null, null, 0);
+                break;
+        }
+        GC.KeepAlive(staged);
+    }
+
+    /// <summary>Rows of what falls that are sent in one frame.</summary>
+    private const int Most = 40;
+
+    /// <summary>Has the thread of the land write its pictures without taking a step.</summary>
+    private void Again()
+    {
+        (_toDo, _draws) = (0, true);
+        _helper.Start();
+    }
+
     public override void _Process(double delta)
     {
         double step = _grid.Settings.StepSeconds;
         Laps.Clear();
         Aside.Clear();
         _knocks.Clear();
+        if (_coming is { } staged)
+        {
+            Laps.Begin();
+            Change(staged);
+            Laps.Lap(2);
+            return;
+        }
         _clock += delta;
         // Never wait for a step that takes longer than usual: for a moment the land stands still, and everything else goes on.
         if (_helper.Busy && _clock >= Behind && (Exact || _helper.Ready)) TakeOver();
@@ -439,7 +521,7 @@ public sealed partial class LandView : Node3D, IShows
         _wetNext.CopyTo(_wet, 0);
         Bind();
         _surface.SetShaderParameter(LandingName, _landing);
-        _falls.Send();
+        if (_coming == null) _falls.Send();
         _spray.Send();
         foreach (Stream rope in _ropes) rope.Send();
         if (_slowNew)

@@ -60,6 +60,20 @@ public sealed class Scout(Land land)
         return best < 0 ? null : reach.Middle(best);
     }
 
+    /// <summary>The nearest place on foot from which it is only a step over the edge, if there is any.</summary>
+    public Vector2? Brim(Vector2 from, float weight)
+    {
+        Reach reach = For(weight);
+        float[] ways = reach.Ways(reach.Near(from, 6f), false, out _);
+        int best = -1;
+        for (int i = 0; i < ways.Length; i++)
+            if (ways[i] < (best < 0 ? 1e6f : ways[best]) && reach.Stands(i) && reach.Middle(i) is var at && land.Inside(at.X, at.Y) is > 0.8f and < 2.6f) best = i;
+        return best < 0 ? null : reach.Middle(best);
+    }
+
+    /// <summary>How far it is to the nearest edge from there, in metres.</summary>
+    public float Inside(Vector2 at) => land.Inside(at.X, at.Y);
+
     /// <summary>How far it is from one place to another on foot. More than any way is if there is none.</summary>
     public float Far(Vector2 from, Vector2 to, float weight) => MathF.Min(To(to, weight).Far(from), 999f);
 }

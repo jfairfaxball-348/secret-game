@@ -53,7 +53,8 @@ void fragment() {
 	vec3 powder = dust * mix(vec3(0.70, 0.80, 0.80), vec3(1.10, 1.07, 1.03), smoothstep(0.30, 0.70, broad)) * (0.86 + 0.26 * mottle) * (0.92 + 0.18 * grit);
 	vec3 silt = dust * vec3(1.10, 1.08, 1.05) * (0.74 + 0.36 * mottle) * (0.80 + 0.40 * grit);
 	vec3 colour = mix(rock * (0.92 + 0.16 * grit), powder, flat_enough * 0.90);
-	float covered = smoothstep(0.02, 0.15, lying.r + (grit - 0.5) * 0.05);
+	// What is loose never stays on a steep face. A cell there may hold some that is on its way down, and it would be drawn as a smear over all of its height.
+	float covered = smoothstep(0.02, 0.15, lying.r + (grit - 0.5) * 0.05) * smoothstep(0.50, 0.57, normal.y + (torn - 0.5) * 0.24 + (grit - 0.5) * 0.10);
 	colour = mix(colour, silt, covered);
 
 	// It is fired clay, and crazed all over with fine cracks. Fluid that has gone leaves silver in them for a while.

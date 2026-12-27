@@ -16,7 +16,14 @@ public sealed class FrameLog
     private readonly Laps[] _laps;
     private readonly Rid _viewport;
     private long _last, _bytes;
-    private int _collections;
+    private int _collections, _large;
+    private TimeSpan _paused;
+
+    /// <summary>What goes on besides, as a number for each frame, and the names of these numbers. The report then says for each of them how long the frames were.</summary>
+    public (Func<int> Now, string[] Names)? Doings { get; init; }
+    private readonly List<int> _doing = [];
+    /// <summary>What of this frame was spent on something that is not there when somebody plays, in milliseconds, such as a bot that looks for its way. It is left out of the length of the frame.</summary>
+    public Func<double>? Apart { get; init; }
 
     /// <summary>
     /// What makes the graphics driver prepare something new. It does so when a material is first drawn in some way, and on a machine that has
@@ -49,6 +56,7 @@ public sealed class FrameLog
         _gpu.Clear();
         _parts.Clear();
         _late.Clear();
+        _doing.Clear();
         _last = 0;
     }
 
@@ -67,15 +75,16 @@ public sealed class FrameLog
         }
         if (_last != 0)
         {
-            _frame.Add(Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds);
+            _frame.Add(Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds - (Apart?.Invoke() ?? 0));
             _cpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(_viewport) + RenderingServer.GetFrameSetupTimeCpu());
             _gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(_viewport));
             foreach (Laps laps in _laps) foreach (double taken in laps.Taken) _parts.Add(taken);
+            _doing.Add(Doings?.Now() ?? 0);
         }
         else
         {
             _bytes = GC.GetAllocatedBytesForCurrentThread();
-            _collections = GC.CollectionCount(0);
+            (_collections, _large, _paused) = (GC.CollectionCount(0), GC.CollectionCount(2), GC.GetTotalPauseDuration());
         }
         _last = now;
     }
@@ -90,10 +99,25 @@ public sealed class FrameLog
         ["over_50_ms"] = _frame.FindAll(t => t > 50).Count,
         ["managed_kb_per_frame"] = Math.Round(KilobytesPerFrame, 2),
         ["collections"] = GC.CollectionCount(0) - _collections,
+        ["large_collections"] = GC.CollectionCount(2) - _large,
+        ["paused_ms"] = Math.Round((GC.GetTotalPauseDuration() - _paused).TotalMilliseconds, 1),
+        ["doings"] = Told(),
         ["prepared_late"] = _late,
         ["parts"] = Parts(),
         ["slowest"] = Slowest(),
     };
+
+    /// <summary>For each thing that went on besides: a line of text.</summary>
+    private Godot.Collections.Array<string> Told()
+    {
+        var lines = new Godot.Collections.Array<string>();
+        for (int k = 0; k < (Doings?.Names.Length ?? 0); k++)
+        {
+            List<double> some = Enumerable.Range(0, _frame.Count).Where(i => _doing[i] == k).Select(i => _frame[i]).ToList();
+            if (some.Count > 0) lines.Add(FormattableString.Invariant($"while {Doings!.Value.Names[k]}: {some.Count} frames, median {Percentile(some, 0.5):F2} ms, 99% under {Percentile(some, 0.99):F2} ms, worst {some.Max():F1} ms"));
+        }
+        return lines;
+    }
 
     /// <summary>For each part, over the frames that had any of it: a line of text.</summary>
     private Godot.Collections.Array<string> Parts()

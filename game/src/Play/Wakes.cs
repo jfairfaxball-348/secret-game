@@ -44,6 +44,9 @@ public sealed partial class Wakes : Node3D
         if (wide > 0f) _on[which] = true;
     }
 
+    /// <summary>Nobody has swung anything yet.</summary>
+    public void Forget() => Array.Clear(_points);
+
     /// <summary>Call once a frame.</summary>
     /// <param name="share">How far it is from the step before the last to the last, 0 to 1. What is swung is drawn there too.</param>
     public void Send(float share)

@@ -37,6 +37,32 @@ public sealed record Palette(string Name)
         Glow = new(0.74f, 0.86f, 0.88f),
     };
 
+    /// <summary>The rock and what lies on it, in several shades that go together. Every land has one of them, so that no two that are seen one after the other look quite alike.</summary>
+    private (Vector3 Bone, Vector3 Slate, Vector3 Dust)[] Shades { get; init; } =
+    [
+        // As it is above.
+        (new(0.335f, 0.32f, 0.28f), new(0.048f, 0.070f, 0.075f), new(0.365f, 0.355f, 0.315f)),
+        // Chalk over ink.
+        (new(0.42f, 0.42f, 0.39f), new(0.036f, 0.048f, 0.062f), new(0.44f, 0.44f, 0.41f)),
+        // Ochre.
+        (new(0.36f, 0.275f, 0.175f), new(0.060f, 0.062f, 0.058f), new(0.40f, 0.34f, 0.25f)),
+        // Green slate.
+        (new(0.235f, 0.27f, 0.235f), new(0.034f, 0.074f, 0.070f), new(0.30f, 0.33f, 0.285f)),
+        // Dark throughout.
+        (new(0.155f, 0.165f, 0.170f), new(0.030f, 0.042f, 0.050f), new(0.25f, 0.255f, 0.25f)),
+        // Rose clay.
+        (new(0.34f, 0.255f, 0.225f), new(0.058f, 0.056f, 0.066f), new(0.37f, 0.32f, 0.29f)),
+    ];
+
+    /// <summary>Gives the rock the shade that belongs to a land with this number, or the usual one.</summary>
+    public void Tint(ulong? land)
+    {
+        var (bone, slate, dust) = Shades[land is { } seed ? Core.Util.Rng.For(seed, "shade").Next(Shades.Length) : 0];
+        RenderingServer.GlobalShaderParameterSet("bone", bone);
+        RenderingServer.GlobalShaderParameterSet("slate", slate);
+        RenderingServer.GlobalShaderParameterSet("dust", dust);
+    }
+
     public void Apply()
     {
         void Set(string name, Vector3 v) => RenderingServer.GlobalShaderParameterSet(name, v);

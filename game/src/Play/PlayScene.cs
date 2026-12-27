@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using SecretGame.Core.Bots;
 using SecretGame.Core.Flow;
@@ -14,7 +15,7 @@ using Environment = Godot.Environment;
 namespace SecretGame.Game.Play;
 
 /// <summary>
-/// One land, and somebody on it. Without options it is simply played. For pictures the land can also be seen from anywhere, with or without anybody.
+/// One land after another, and somebody on them. Without options it is simply played. For pictures there can be one land only, seen from anywhere, with or without anybody.
 /// </summary>
 public sealed partial class PlayScene : Node3D
 {
@@ -29,8 +30,14 @@ public sealed partial class PlayScene : Node3D
     private bool _placed;
     /// <summary>The height from which the script pours. It stays the same while the ground below is cut away.</summary>
     private float? _pourFrom;
+    /// <summary>The first land, which is made while the engine loads what it needs.</summary>
+    private readonly Task<(Shard? Shard, Staged Staged)> _first;
+    /// <summary>The land they are on, if it was made from a number.</summary>
+    private Shard? _shard;
+    private Fighter? _bot;
 
-    public Land Land { get; private set; } = null!;
+    /// <summary>Goes from land to land, if there is more than one.</summary>
+    public Crossing? Crossing { get; private set; }
     public LandView View { get; private set; } = null!;
     public Heavens Heavens { get; private set; } = null!;
     public Controls Controls { get; private set; } = null!;
@@ -40,14 +47,15 @@ public sealed partial class PlayScene : Node3D
     public Environment Environment => Heavens.Environment;
 
     /// <summary>
-    /// The land: --land=toys|hill|hollow|dam|ragged, or "made" for whatever a seed makes, or a <see cref="Form"/> for one of that, --cells=256, --seed=1, --do="pour:x,y,radius,rate@from-to; ..." (see <see cref="LandScript"/>),
+    /// The land: --land=voyage for one after another, as in play, --stay=seconds for how long on each if a bot plays or nobody does. Or only one: "made" for whatever a seed makes, a <see cref="Form"/>
+    /// for one of that, or toys|hill|hollow|dam|ragged. --cells=256, --seed=1, --do="pour:x,y,radius,rate@from-to; ..." (see <see cref="LandScript"/>),
     /// --set="Name=value;..." for any <see cref="FlowSettings"/>, --load=file to start from a saved land instead.
     ///
     /// Who is on it: --at=x,z,above,turn for where they begin, how many metres above the ground, and looking which way in degrees, --weight=0.5,
     /// --act="move:0,1@0.5-3; jump@1.2-1.6" with --by=keys|pad to have it played (see <see cref="Fingers"/>), --bot=careless|average|skilled to have it fight by itself
     /// (see <see cref="Fighter"/>), --pad=name for a controller that is called that,
     /// --hints to have the hints in pictures too. --foes="ewer:x,z,full,awake,turn; ..." for others, all but the first two numbers as usual if left out, and --foes=none for nobody else.
-    /// Without it there are those who belong on the toy land (see <see cref="Haunts"/>), and nobody on any other.
+    /// Without it there are those who belong there (see <see cref="Haunts"/>), and nobody on the lands that are only for trying things out.
     ///
     /// From where it is seen, if not as in play: --view=eye x,y,z,target x,y,z for a fixed place, --turn=speed for a circling one,
     /// --side=turn,distance,rise to stay on one side of whoever is played, --near=x,z,turn,distance,rise/... for somebody who stands at that place, seen from
@@ -57,23 +65,34 @@ public sealed partial class PlayScene : Node3D
     public PlayScene(RunOptions options)
     {
         _options = options;
+        Voyage? voyage = Travels ? new Voyage(options.Seed) : null;
+        _first = Task.Run(() => First(voyage));
+        if (voyage != null) _voyage = voyage;
         _view = options.Numbers("view");
         _side = options.Numbers("side");
         _near = options.Text("near", "").Split('/', StringSplitOptions.RemoveEmptyEntries)
             .Select(v => v.Split(',').Select(n => float.Parse(n, CultureInfo.InvariantCulture)).ToArray()).ToArray();
     }
 
+    private readonly Voyage? _voyage;
+    private string Named => _options.Text("land", "voyage");
+    private bool Travels => Named == "voyage" && !_options.Has("load");
+    private bool Toys => Named == "toys" && !_options.Has("load");
+
+    /// <summary>Makes the first land. This runs beside everything else that is done while loading.</summary>
+    private (Shard?, Staged) First(Voyage? voyage)
+    {
+        if (voyage != null) return Crossing.Make(voyage[0], Heavens.Towards, false);
+        FlowSettings settings = new FlowSettings().Changed(_options.Text("set", ""));
+        if (_options.Has("load")) return (null, new Staged(LandFile.Read(System.IO.File.ReadAllBytes(_options.Text("load", "")), settings), Heavens.Towards));
+        return LandMaker.Named(Named, _options.Seed) is { } shard ? (shard, new Staged(shard.Land, Heavens.Towards, Staged.Falls))
+            : (null, new Staged(TestLand.Named(Named, _options.Whole("cells", 256), _options.Seed, settings), Heavens.Towards));
+    }
+
     public override void _Ready()
     {
         Shaders.Unseen = _options.Has("unseen") ? _options.Text("unseen", "") : null;
-        int cells = _options.Whole("cells", 256);
-        FlowSettings settings = new FlowSettings().Changed(_options.Text("set", ""));
-        string name = _options.Text("land", "toys");
-        string saved = _options.Text("load", "");
-        Land = saved.Length > 0 ? LandFile.Read(System.IO.File.ReadAllBytes(saved), settings)
-            : LandMaker.Named(name, _options.Seed)?.Land ?? TestLand.Named(name, cells, _options.Seed, settings);
-        var script = LandScript.Parse(_options.Text("do", saved.Length > 0 ? "" : name switch { "hill" => "pour:-3,1,3.5,10@0-22", "dam" => "pour:0,-28,3,30@0-30", _ => "" }));
-        Loading.Done("the land");
+        var script = LandScript.Parse(_options.Text("do", _options.Has("load") ? "" : Named switch { "hill" => "pour:-3,1,3.5,10@0-22", "dam" => "pour:0,-28,3,30@0-30", _ => "" }));
         // Nobody plays when pictures are taken or time is measured.
         bool alone = _options.Has("out") || _options.Has("prices") || _options.Has("react"), timed = _options.Number("play", 0f) > 0f;
         AddChild(Controls = new Controls(!alone));
@@ -82,7 +101,9 @@ public sealed partial class PlayScene : Node3D
         AddChild(Heavens = new Heavens(Palette.Half));
         Fray? fray = null;
         Loading.Done("the sky");
-        AddChild(View = new LandView(new Staged(Land, Heavens.Towards), Heavens)
+        (_shard, Staged staged) = _first.Result;
+        Loading.Done("waiting for the land");
+        AddChild(View = new LandView(staged, Heavens)
         {
             Exact = _options.Has("out") && !timed,
             BeforeWork = _ => fray?.HandOver(),
@@ -99,16 +120,18 @@ public sealed partial class PlayScene : Node3D
             },
         });
         Loading.Done("its look");
-        View.AddChild(new SinkerView(View, Heavens));
+        var sinkers = new SinkerView(View, Heavens);
+        View.AddChild(sinkers);
+        Tint();
         Loading.Done("what stands on it");
         AddChild(_camera = new Camera3D { Fov = _options.Number("fov", 42f), Far = 1200f });
         bool empty = _options.Has("nobody") || (_view != null || _options.Has("turn")) && !_options.Has("at");
         if (!empty)
         {
-            var exchange = new Exchange(Land, View);
+            var exchange = new Exchange(View.Land, View);
             exchange.Carry(_options.Number("weight", 0.5f));
-            fray = new Fray(Land, View.Seen, new Somebody(View.Seen, exchange), null, _options.Seed);
-            Others(fray, name == "toys" && saved.Length == 0);
+            fray = new Fray(View.Land, View.Seen, new Somebody(View.Seen, exchange), null, _options.Seed);
+            Others(fray);
             var sketch = new Sketch();
             Loading.Done("the little scenes");
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
@@ -133,26 +156,58 @@ public sealed partial class PlayScene : Node3D
             else if (_view != null || _options.Has("turn")) Player.Filmed = _ => Fixed();
             float[] at = _options.Numbers("at") ?? [];
             float Of(int index, float usual) => index < at.Length ? at[index] : usual;
-            bool toys = name == "toys" && saved.Length == 0;
-            if (_options.Has("bot"))
-            {
-                string skill = _options.Text("bot", "average");
-                Player.Led = new Fighter(skill == "careless" ? Skill.Careless : skill == "skilled" ? Skill.Skilled : Skill.Average, Habit.None, _options.Seed).Decide;
-            }
-            Player.Begin(Of(0, toys ? ToyLand.Start.X : 0f), Of(1, toys ? ToyLand.Start.Y : 0f), Of(2, 45f), Mathf.DegToRad(Of(3, 0f)));
+            Player.Travels = Travels;
+            Bot();
+            System.Numerics.Vector2 start = _shard?.Start ?? (Toys ? ToyLand.Start : default);
+            Player.Begin(Of(0, start.X), Of(1, start.Y), Of(2, 45f), at.Length > 3 ? Mathf.DegToRad(at[3]) : _shard?.Facing ?? 0f);
         }
+        if (_voyage != null)
+            AddChild(Crossing = new Crossing(_voyage, View, Heavens.Towards, shard =>
+            {
+                _shard = shard;
+                Tint();
+                sinkers.Take();
+                if (fray == null) return;
+                fray.Enter(shard.Land, shard.Seed);
+                Others(fray);
+                Player!.Enter();
+                Bot();
+            }) { Player = Player, Stays = Player == null ? _options.Number("stay", 0f) : 0f, Exact = View.Exact });
         _camera.MakeCurrent();
         PlaceCamera();
         if (_options.Has("quality")) Controls.Preferences.Quality = _options.Text("quality", "high");
         Follow();
     }
 
-    /// <summary>Puts the others where they belong, or where the options say.</summary>
-    private void Others(Fray fray, bool toys)
+    /// <summary>Gives the land they are on its own shade of rock.</summary>
+    private void Tint() => Palette.Half.Tint(_shard?.Seed);
+
+    /// <summary>Somebody to play in the player's stead, if asked for: one who knows this land.</summary>
+    private void Bot()
     {
-        string asked = _options.Text("foes", toys ? "" : "none");
+        if (!_options.Has("bot")) return;
+        string skill = _options.Text("bot", "average");
+        _bot = new Fighter(skill == "careless" ? Skill.Careless : skill == "skilled" ? Skill.Skilled : Skill.Average, Habit.None, _options.Seed + (ulong)(Crossing?.Which ?? 0)) { Scout = _shard != null ? new Scout(_shard.Land) : null };
+        float stays = _options.Number("stay", 0f);
+        int left = (int)(stays / Core.Figure.Body.StepSeconds);
+        Fighter bot = _bot;
+        Player!.Led = fray =>
+        {
+            if (stays > 0f && left-- <= 0) bot.Leaves = true;
+            return bot.Decide(fray);
+        };
+    }
+
+    /// <summary>Puts the others where they belong, or where the options say.</summary>
+    private void Others(Fray fray)
+    {
+        string asked = _options.Text("foes", "");
         if (asked == "none") return;
-        if (asked == "") Haunts.Fill(fray);
+        if (asked == "")
+        {
+            if (Toys) Haunts.Fill(fray);
+            else if (_shard != null) foreach (Haunts.Haunt haunt in _shard.Haunts) Haunts.Fill(fray, haunt, _shard.Start);
+        }
         foreach (string one in asked.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string[] parts = one.Split(':');
@@ -165,6 +220,8 @@ public sealed partial class PlayScene : Node3D
     public Godot.Collections.Dictionary Facts()
     {
         var facts = new Godot.Collections.Dictionary { ["done"] = string.Join(" ", Controls.Preferences.Known.Order()), ["paused"] = GetTree().Paused };
+        if (_shard != null) facts["land"] = $"{_shard.Form} {_shard.Seed}";
+        if (Crossing != null) facts["lands"] = new Godot.Collections.Array<string>(Crossing.Told);
         if (Player == null) return facts;
         facts["at"] = Player.Body.At.Out();
         facts["weight"] = Math.Round(Player.Body.Weight, 3);

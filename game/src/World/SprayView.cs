@@ -10,15 +10,13 @@ namespace SecretGame.Game.World;
 /// </summary>
 public sealed partial class SprayView : MultiMeshInstance3D
 {
-    private readonly FlowGrid _grid;
-    private readonly Spray _spray;
+    private Spray _spray;
     private readonly ShaderMaterial _material;
     private long _sent = -1;
 
     internal SprayView(Staged staged, ShaderMaterial material)
     {
         Land land = staged.Land;
-        _grid = land.Grid;
         _spray = staged.Spray;
         _material = material;
         MaterialOverride = material;
@@ -30,8 +28,11 @@ public sealed partial class SprayView : MultiMeshInstance3D
             InstanceCount = Spray.Most,
             CustomAabb = new Aabb(-0.7f * land.Wide, -60, -0.7f * land.Deep, 1.4f * land.Wide, 180, 1.4f * land.Deep),
         };
-        material.SetShaderParameter("gravity", _grid.Settings.Gravity);
+        material.SetShaderParameter("gravity", land.Grid.Settings.Gravity);
     }
+
+    /// <summary>Goes on with another land.</summary>
+    internal void Take(Staged staged) => (_spray, _sent) = (staged.Spray, -1);
 
     /// <summary>Call after every step of the land.</summary>
     public void Step() => _spray.Step();

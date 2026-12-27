@@ -170,6 +170,12 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Sound of air, and the endless falling tone in its first form.
 - *From Session 04:* past the rim a body falls for 1.3 s into haze and comes back from above (`Player.Fall`, `Veil`, `Onlooker.LookAfter`). That is where the dive begins, and the haze can hide the loading. In play one already begins 45 m up, falling. The heaviest fall at 60 m/s and the lightest at 12, or 2.3 while they hang.
 - *From Session 05:* whoever lets go of weight in the air is hoisted by the cord (`Somebody.Hang`), in a long fall too. What that does to a dive has not been looked at. It could be its brake.
+- *From Session 07:* going from land to land works already, without a dive: over the edge, 1.3 s of falling, haze, 62 m above the next one (`TECH.md`, "From one land to the next"). **The dive belongs between `Player.Away` and `Player.Arrive`.** Neither the old land nor the new one is needed in there, and `Crossing` has the next one ready about a second after one has arrived on the last.
+  - **To choose by where one falls,** several lands have to be known before any is made. Form, number and shade cost nothing (`Voyage`, `Palette.Tint`), and `BrokenStone` with a coarse top would do for something seen from afar. Only the one that is chosen needs to be made, which takes a second at the lowest priority. A dive of 20 s leaves plenty of time for that.
+  - `BrokenStone` was made to be seen from above and from the side. The dive will show undersides for the first time: from far below there is a lighter patch where many columns meet.
+  - `Voyage` is a plain order now. With a choice it becomes several at a time, and none of them should be like the one that was left.
+  - Whoever is cast off still comes back to the same land. Session 09 settles that.
+  - `Player.Arrive` begins at the fastest speed of falling, which is 60 m/s for the heaviest. So a dive can hand over at that speed without a jolt.
 
 **Done when**
 
@@ -185,6 +191,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - *From Session 02:* `LandFile` saves a land exactly, with a version and a checksum. It takes 18 ms, so copy the arrays on the main thread and pack them on another. `Version_1_still_opens` in the tests is the pattern for every later format.
 - *From Session 04:* the settings are a small file of their own (`Preferences`), written when the pause closes and when the program ends. They must stay readable when saves change.
 - *From Session 05:* a land's file is version 2 and holds sinkers and fluid in the air, 320 KB for the toy land. Whoever is played is in no file yet: what they carry (`Exchange.Carried`), body, posture, eye.
+- *From Session 07:* a land that one leaves is forgotten. Its number and form are enough to make it again as it was at first (0.5 to 0.8 s), and `LandFile` (version 3, 320 KB with everything) to have it as it was left. A land in the file does not know its `Shard`: where one begins, its machines and who lies where. A death site many lands later needs one or the other.
 - *From Session 06:* whoever is struck with nothing left is **cast off**: they fall *upwards* into haze, and come back out of it above the last place where they stood well, 2.3 s later and empty. The brief says that the body stays where it fell, heavy as stone. Both can be true if what rises is whoever was in it, and what stays is the clay: `Player._husk` already stands there for a moment after every slip, in the pose of that moment, and `Traces` already lets pieces of clay fly when somebody breaks. Settle this first, for everything else about dying hangs on it.
   - At that moment all is spilled already, blow by blow, so there is little left that could carve the land. Perhaps the clay goes on giving.
   - Foes are in no file yet either: kind, home, where, mood, what they carry, and that they are gone. What they carry belongs to the books of the land (`Fray.Carried`).

@@ -29,23 +29,29 @@ public sealed class Staged
     /// <summary>For each tile in which it is drawn, whether there is any land in it.</summary>
     internal bool[] Solid { get; } = new bool[LandView.Tiles * LandView.Tiles];
 
+    /// <summary>So many steps are enough for whatever falls from it to have got to where one sees it no more.</summary>
+    public const int Falls = 160;
+
     /// <param name="sun">Towards the sun.</param>
     /// <param name="before">How many steps it takes before anybody sees it, so that whatever falls from it already does.</param>
-    public Staged(Land land, Vector3 sun, int before = 0)
+    /// <param name="alone">Whether it is made while something else is being played. Then all of it is done by this thread, and nobody else is held up.</param>
+    public Staged(Land land, Vector3 sun, int before = 0, bool alone = false)
     {
         Land = land;
         FlowGrid g = land.Grid;
         Overflow = new Overflow(g);
+        Drift = new Drift(g);
+        Spray = new Spray(land);
         for (int i = 0; i < before; i++)
         {
             land.Step();
+            Drift.Step();
+            Spray.Step();
             Overflow.Record();
         }
         Picture = new LandPicture(g);
         Seen = new SeenLand(g);
-        Drift = new Drift(g);
         Surroundings = new Surroundings(g);
-        Spray = new Spray(land);
         float level = new Vector2(sun.X, sun.Z).Length();
         Shade = new Shade(g, sun.X / level, sun.Z / level, sun.Y / level);
         // Both pictures that show, or the land would grow out of the plain at its first step.
@@ -63,7 +69,7 @@ public sealed class Staged
             verges[g.Verges.Length + k] = new Vector4(v.Metres, v.First, v.Count, v.Apart);
         }
         Verges = Of(g.Verges.Length, 2, MemoryMarshal.AsBytes(verges.AsSpan()));
-        var stone = new BrokenStone(g.Brink != null ? g.Brink.Smooth : land.Inside, g.Verges, 1);
+        var stone = new BrokenStone(g.Brink != null ? g.Brink.Smooth : land.Inside, g.Verges, 1, alone);
         Stone = Of(stone.Columns, BrokenStone.Rows * BrokenStone.Blocks, MemoryMarshal.AsBytes(stone.Picture.AsSpan()));
         int wide = g.Width / LandView.Tiles, high = g.Height / LandView.Tiles;
         for (int t = 0; t < Solid.Length; t++)

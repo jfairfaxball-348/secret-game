@@ -16,7 +16,7 @@ public sealed partial class Stream : MeshInstance3D
     private const int Rows = 64;
     private const int Along = 180, Around = 24;
 
-    private readonly FlowGrid _grid;
+    private FlowGrid _grid;
     private readonly ShaderMaterial _material;
     private readonly byte[] _bytes = new byte[Rows * 2 * 16];
     private readonly Image _image = Image.CreateEmpty(Rows, 2, false, Image.Format.Rgbaf);
@@ -38,6 +38,13 @@ public sealed partial class Stream : MeshInstance3D
         Visible = false;
         // It is as bright as what it falls into. A shadow there would be a dark bar out of nowhere.
         CastShadow = ShadowCastingSetting.Off;
+    }
+
+    /// <summary>Goes on with another land, on which nothing has been poured yet.</summary>
+    public void Take(Land land)
+    {
+        (_grid, _lastFlow, _written, _next) = (land.Grid, long.MinValue / 2, -1, default);
+        Visible = false;
     }
 
     /// <summary>Pours during the coming step: from where, how fast it leaves in m/s, how much in m³ a second, and how long it flies until it is caught.</summary>

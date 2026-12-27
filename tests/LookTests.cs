@@ -91,7 +91,8 @@ public class LookTests
     {
         var (inside, verges) = End(shape, 3);
         var stone = new BrokenStone(inside, verges, 3);
-        Assert.Equal(new BrokenStone(inside, verges, 3).Picture, stone.Picture);
+        // Many threads make the same of it as one alone.
+        Assert.Equal(new BrokenStone(inside, verges, 3, alone: true).Picture, stone.Picture);
         const int rows = BrokenStone.Rows;
         Vector4 At(int c, int r, int block = 0) => stone.Picture[(block * rows + r) * stone.Columns + c];
         int left = 0;

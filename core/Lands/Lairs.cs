@@ -170,6 +170,7 @@ public static class Lairs
     {
         IReadOnlyList<Haunts.Haunt> all = shard.Haunts;
         if (all.Count < 3) return "hardly anybody there";
+        if (all.Sum(h => h.Who.Count()) > Fray.Most) return "too many of them";
         if (all[0].Who is not [(Kind.Ewer, _, _)]) return "the first is not alone";
         var reach = new Reach(shard.Land.Grid, 0.5f);
         float[] ways = reach.Ways(reach.Near(shard.Start), false, out _);

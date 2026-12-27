@@ -41,8 +41,15 @@ public sealed class BrokenStone
     /// <param name="inside">How far inside the edge a place is, in metres, as a smooth surface.</param>
     /// <param name="verges">The edge.</param>
     /// <param name="seed">Lands with different seeds are broken differently.</param>
-    public BrokenStone(Func<float, float, float> inside, Verge[] verges, uint seed)
+    /// <param name="alone">On this thread only, for when something else is going on that must not be held up. Otherwise on as many as there are.</param>
+    public BrokenStone(Func<float, float, float> inside, Verge[] verges, uint seed, bool alone = false)
     {
+        void Each(int many, Action<int> what)
+        {
+            if (!alone) { Parallel.For(0, many, what); return; }
+            for (int i = 0; i < many; i++) what(i);
+        }
+
         Columns = verges.Length + 2 * MostLines;
         Picture = new Vector4[Columns * Rows * Blocks];
         Places = new int[Columns];
@@ -56,12 +63,12 @@ public sealed class BrokenStone
         }
 
         var ways = new Way[verges.Length];
-        Parallel.For(0, verges.Length, k => ways[k] = new Way(inside, verges[k]));
+        Each(verges.Length, k => ways[k] = new Way(inside, verges[k]));
         // How wide the land is there changes by leaps where the way inwards forks. What is seen from it must not.
         float[] wide = Even(Array.ConvertAll(ways, w => w.Deepest), verges, 6), room = Even(Array.ConvertAll(ways, w => w.Meets), verges, 3);
 
         var corners = new Vector3[verges.Length * Rows];
-        Parallel.For(0, verges.Length, k =>
+        Each(verges.Length, k =>
         {
             Verge v = verges[k];
             Way way = ways[k];
@@ -85,7 +92,7 @@ public sealed class BrokenStone
             }
         });
 
-        Parallel.For(0, Columns, c =>
+        Each(Columns, c =>
         {
             int k = Places[c];
             for (int r = 0; r < Rows; r++)

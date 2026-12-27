@@ -71,7 +71,8 @@ function Show-Timing([string]$file) {
         $t.frames, $r.pixels, $t.frame_ms.median, $t.frame_ms.p99, $t.frame_ms.max, $t.over_16_7_ms, $t.render_gpu_ms.median, $r.process_mb, ($r.first_picture_ms / 1000), $t.managed_kb_per_frame)
     if ($r.loading) { Write-Host "  loading, in seconds: $($r.loading)" }
     if ($r.cleared_too_early) { Write-Host "  Rubbish was cleared $($r.cleared_too_early) time(s) while the scene was being built. Raise the numbers in Rubbish.cs." }
-    foreach ($line in @($t.parts) + @($t.slowest)) { if ($line) { Write-Host "  $line" } }
+    Write-Host "  Rubbish was cleared $($t.collections) time(s), $($t.large_collections) of them large, and held everything up for $($t.paused_ms) ms altogether."
+    foreach ($line in @($t.doings) + @($t.parts) + @($t.slowest) + @($r.facts.lands)) { if ($line) { Write-Host "  $line" } }
     if ($t.prepared_late.Count) { Write-Host "  New to the graphics driver after the first picture, so slow on another machine: $($t.prepared_late -join '; ')" }
 }
 
@@ -110,6 +111,7 @@ switch ($command) {
 
     'run'    {
         # Plays in real time. On the private stage unless --visible, which would show the game on the player's screen.
+        # As in play it goes from one land to the next: with --bot=average --stay=5 somebody leaves each of them after five seconds. What stays the same from session to session is --land=toys.
         # --exported takes the program that .\sg export has made, which is compiled ahead: what holds up a frame only there is what a player would notice.
         $visible = Take-Option 'visible' ''
         $exported = Take-Option 'exported' ''
@@ -216,7 +218,7 @@ switch ($command) {
         Build-All
         New-Item -ItemType Directory -Force $Captures | Out-Null
         if (-not ($rest -like '--react=*')) { $rest += '--react=20' }
-        exit (Start-Staged @($Godot, '--path', $GameDir) (@('--', '--at=0,0,0.1,0') + $rest) 180 "$Captures\react.txt")
+        exit (Start-Staged @($Godot, '--path', $GameDir) (@('--', '--land=toys', '--at=0,0,0.1,0') + $rest) 180 "$Captures\react.txt")
     }
 
     'hands'  {
@@ -334,7 +336,7 @@ switch ($command) {
   .\sg setup      fetch the pinned tools into .local (once per clone)
   .\sg build      compile everything and prepare assets
   .\sg test       run the tests                       .\sg test WORD    only matching ones
-  .\sg run        play on a private desktop           --seconds=15 --exported
+  .\sg run        play on a private desktop           --seconds=15 --exported --land=toys --bot=average --stay=5
   .\sg capture    save pictures without showing them  NAME --frames=60,120 --columns=3 --size=1920x1080
   .\sg export     build and prove the Windows program  .\sg starts     start it many times  --count=45
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature

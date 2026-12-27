@@ -94,6 +94,55 @@ public class ShardTests
         Assert.All(journeys, j => Assert.True(j.Beaten == j.Of && j.Of >= 4 && j.First > 1.5f, j.ToString()));
     }
 
+    [Fact]
+    public void Lands_come_in_an_order_in_which_none_is_like_the_last_few()
+    {
+        for (ulong seed = 1; seed <= 60; seed++)
+        {
+            Voyage voyage = new(seed), again = new(seed);
+            (ulong Seed, Form Form)[] lands = [.. Enumerable.Range(0, 4 * All.Length).Select(k => voyage[k])];
+            // Whoever asks for a later one first gets the same.
+            Assert.Equal(lands[30], again[30]);
+            Assert.Equal(lands[2], again[2]);
+            Assert.Equal(lands.Length, lands.Select(l => l.Seed).Distinct().Count());
+            for (int k = 0; k < lands.Length; k += All.Length) Assert.Equal(All.Length, lands.Skip(k).Take(All.Length).Select(l => l.Form).Distinct().Count());
+            for (int k = 0; k < lands.Length; k++) Assert.DoesNotContain(lands[k].Form, lands.Skip(k + 1).Take(4).Select(l => l.Form));
+        }
+        Assert.True(Enumerable.Range(1, 40).Select(k => new Voyage((ulong)k)[0].Form).Distinct().Count() > 2);
+    }
+
+    /// <summary>Over the edge of each land and down onto the next, with nothing lost on the way and nobody there who belongs to the last one.</summary>
+    [Fact]
+    public void Somebody_goes_from_land_to_land_with_all_that_they_carry()
+    {
+        var voyage = new Voyage(3);
+        (ulong Seed, Form Form)[] which = [voyage[0], voyage[1], voyage[2], voyage[3]];
+        var shards = new Shard[which.Length];
+        Parallel.For(0, shards.Length, k => shards[k] = LandMaker.Make(which[k].Seed, which[k].Form));
+        var play = new Playing(shards[0].Land, shards[0].Start.X, shards[0].Start.Y, above: 9f, weight: 0.6f, facing: shards[0].Facing);
+        for (int k = 0; k < shards.Length; k++)
+        {
+            Shard here = shards[k];
+            if (k > 0)
+            {
+                long carried = play.Exchange.Carried;
+                play.Enter(here.Land, here.Start.X, here.Start.Y, above: 9f, facing: here.Facing, seed: here.Seed);
+                Assert.Equal(carried, play.Exchange.Carried);
+                Assert.Empty(play.Fray.Foes);
+            }
+            foreach (Haunts.Haunt haunt in here.Haunts) Haunts.Fill(play.Fray, haunt, here.Start);
+            long all = play.Everything;
+            play.For(3f);
+            Vector3 at = play.Who.Body.At;
+            Assert.True(play.Who.Body.OnGround && Vector2.Distance(new Vector2(at.X, at.Z), here.Start) < 3f, $"{Name(here)}: at {at} instead of {here.Start}");
+            var bot = new Fighter(Skill.Average, Habit.None, 1) { Scout = new Scout(here.Land), Leaves = true };
+            float t = 0f;
+            for (; t < 60f && play.Who.Body.Lost < 1f; t += here.Land.Grid.Settings.StepSeconds) play.Let(() => bot.Decide(play.Fray));
+            Assert.True(t < 60f, $"{Name(here)}: never got over the edge, and is at {play.Who.Body.At}, {bot.Now}");
+            Assert.Equal(all, play.Everything);
+        }
+    }
+
     /// <summary>What it says can be reached, legs reach: up a step of every height, over a gap of every width, and up slopes, for the light and the heavy.</summary>
     [Fact]
     public void What_is_said_to_be_within_reach_is_reached()

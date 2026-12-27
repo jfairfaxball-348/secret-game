@@ -14,10 +14,11 @@ public sealed class Helper : IDisposable
     private volatile bool _leaving;
 
     /// <param name="work">What to do each time. Always the same, so that nothing is allocated for it.</param>
-    public Helper(string name, Action work)
+    /// <param name="priority">Whoever holds up a picture if it is late comes before others. What has time for minutes gives way to everybody.</param>
+    public Helper(string name, Action work, ThreadPriority priority = ThreadPriority.AboveNormal)
     {
         _work = work;
-        _thread = new Thread(Live) { IsBackground = true, Name = name, Priority = ThreadPriority.AboveNormal };
+        _thread = new Thread(Live) { IsBackground = true, Name = name, Priority = priority };
         _thread.Start();
     }
 
