@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Godot;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Hands;
+using SecretGame.Core.Play;
+using Num2 = System.Numerics.Vector2;
 using Num4 = System.Numerics.Vector4;
 
 namespace SecretGame.Game.Play;
@@ -32,6 +34,9 @@ public sealed class Sketch
         Act.Slip => 0.64f,
         Act.Heavy => Struck(act) + 0.10f,
         Act.Pour or Act.Draw => 1.3f,
+        // Just before it gets there.
+        Act.Strike => 0.50f,
+        Act.Focus => 1.45f,
         _ => 0f,
     };
 
@@ -74,6 +79,13 @@ public sealed class Sketch
             for (float x = -wide + every - Mathf.PosMod(now.Along, every); x < wide; x += every)
                 pen.Line(foot + new Vector2(x * metre, 0.12f * metre), foot + new Vector2((x + 0.22f) * metre, 0.12f * metre), line);
         }
+        ReadOnlySpan<Num4> other = showing.Other(picture);
+        if (!other.IsEmpty)
+        {
+            DrawLimbs(pen, other, foot, metre, line);
+            if (now.Size > 0f) DrawBob(pen, showing, picture, foot, metre, line);
+            if (now.Sees > 0.02f) DrawFrame(pen, showing, picture, foot, metre, line);
+        }
         // What lies there is flat and thick in the middle.
         if (now.Pool > 0.02f)
         {
@@ -107,7 +119,44 @@ public sealed class Sketch
                 pen.Line(c, d, line);
             }
         }
-        DrawLimbs(pen, showing.Limbs(picture), foot + new Vector2(0f, -up), metre, line);
+        DrawLimbs(pen, showing.Limbs(picture), foot + new Vector2(now.Off * metre, -up), metre, line);
+    }
+
+    private static Vector2 On(Num2 at, Vector2 foot, float metre) => foot + new Vector2(at.X, -at.Y) * metre;
+
+    /// <summary>What is swung on a line, and the way it has just come.</summary>
+    private static void DrawBob(in Pen pen, Showing showing, int picture, Vector2 foot, float metre, float line)
+    {
+        const int trail = 4;
+        Showing.Picture now = showing[picture];
+        Vector2 bob = On(now.Bob, foot, metre), next = bob;
+        for (int i = 1; i <= trail && picture - i >= 0 && showing[picture - i].Size > 0f; i++)
+        {
+            Vector2 last = On(showing[picture - i].Bob, foot, metre);
+            // Only what is quick leaves one.
+            if ((last - next).Length() < 0.10f * metre) break;
+            pen.Line(last, next, MathF.Max(0.8f * now.Size * metre * (1f - i / (trail + 1f)), 1.2f));
+            next = last;
+        }
+        pen.Line(On(now.Hand, foot + new Vector2(now.Off, -now.Above) * metre, metre), bob, line);
+        pen.Dot(bob, MathF.Max(now.Size * metre, 1.5f * line));
+    }
+
+    /// <summary>A frame that closes in on both of them.</summary>
+    private static void DrawFrame(in Pen pen, Showing showing, int picture, Vector2 foot, float metre, float line)
+    {
+        Showing.Picture now = showing[picture];
+        float other = 0f, open = 1f - now.Sees;
+        foreach (Num4 end in showing.Other(picture)) other = MathF.Max(other, end.X);
+        float left = now.Off - 0.42f - 0.7f * open, right = other + 0.20f + 0.7f * open, top = 2.20f + 0.4f * open;
+        const float corner = 0.34f;
+        foreach (float x in (ReadOnlySpan<float>)[-1f, 1f])
+            foreach (float y in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                Vector2 at = foot + new Vector2(x < 0f ? left : right, y < 0f ? -top : -0.20f) * metre;
+                pen.Line(at, at - new Vector2(x * corner * metre, 0f), line * 1.4f * MathF.Min(now.Sees * 3f, 1f));
+                pen.Line(at, at - new Vector2(0f, y * corner * metre), line * 1.4f * MathF.Min(now.Sees * 3f, 1f));
+            }
     }
 
     private static void DrawLimbs(in Pen pen, ReadOnlySpan<Num4> limbs, Vector2 foot, float metre, float line)

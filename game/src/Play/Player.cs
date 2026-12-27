@@ -184,7 +184,7 @@ public sealed partial class Player : Node3D
             }
             Num3 at = Body.At;
             bool wet = _who.Ground.Has(at.X, at.Z) && _who.Ground.DepthAt(at.X, at.Z) > 0.08f;
-            _hints.Watch(due * Body.StepSeconds, Body, tidings, wish.Move.LengthSquared() > 0.1f, wet, _who.Pouring, _who.Exchange.Came > 0f ? _who.Drawing : 0f);
+            _hints.Watch(due * Body.StepSeconds, _who, tidings, wish.Move.LengthSquared() > 0.1f, wet, _fray.Nearest);
             Laps.Lap(0);
         }
         Draw((float)(_clock / Body.StepSeconds));

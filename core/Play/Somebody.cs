@@ -181,7 +181,8 @@ public sealed class Somebody
     /// <summary>Turns to somebody on purpose, or away from them again.</summary>
     private void Turn(bool pressed, Vector2 move)
     {
-        if (pressed) Heeds = Heeds >= 0 ? -1 : Facing(move, _fight.Heeds, 2.4f, 0.09f);
+        // Also to whoever is behind them, if there is nobody else. Pressing it for nothing is worse than turning round.
+        if (pressed) Heeds = Heeds >= 0 ? -1 : Facing(move, _fight.Heeds, 3.2f, 0.09f);
         Body.Faces = null;
         if (Heeds < 0) return;
         if (Known(Heeds, out Other one) && one.From(Body.At).Length() < _fight.Forgets)
@@ -364,6 +365,7 @@ public sealed class Somebody
     {
         var at = new Vector2(Swing.Bob.X, Swing.Bob.Z);
         float w = Swing.Weight;
+        Bearing.Give(2.2f + 1.4f * w);
         if (!Ground.Land.Has(at.X, at.Y) || Swing.Bob.Y - Ground.Land.GroundAt(at.X, at.Y) > 1.2f) return;
         Exchange.Press(at, 0.9f + 1.2f * w, 0.6f + 3.4f * w, 3);
         if (Ground.On(at.X, at.Y) is var on && on >= 0) Exchange.Push(on, new Vector3(0f, -4f - 9f * w, 0f) * Mass * 0.4f);

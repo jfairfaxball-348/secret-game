@@ -46,6 +46,7 @@ public sealed partial class PlayScene : Node3D
     /// --act="move:0,1@0.5-3; jump@1.2-1.6" with --by=keys|pad to have it played (see <see cref="Fingers"/>), --bot=careless|average|skilled to have it fight by itself
     /// (see <see cref="Fighter"/>), --pad=name for a controller that is called that,
     /// --hints to have the hints in pictures too. --foes="ewer:x,z,full,awake,turn; ..." for others, all but the first two numbers as usual if left out, and --foes=none for nobody else.
+    /// Without it there are those who belong on the toy land (see <see cref="Haunts"/>), and nobody on any other.
     ///
     /// From where it is seen, if not as in play: --view=eye x,y,z,target x,y,z for a fixed place, --turn=speed for a circling one,
     /// --side=turn,distance,rise to stay on one side of whoever is played, --near=x,z,turn,distance,rise/... for somebody who stands at that place, seen from
@@ -106,7 +107,7 @@ public sealed partial class PlayScene : Node3D
             var exchange = new Exchange(Land, View);
             exchange.Carry(_options.Number("weight", 0.5f));
             fray = new Fray(Land, View.Seen, new Somebody(View.Seen, exchange), null, _options.Seed);
-            Others(fray);
+            Others(fray, name == "toys" && saved.Length == 0);
             var sketch = new Sketch();
             Loading.Done("the little scenes");
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
@@ -146,10 +147,11 @@ public sealed partial class PlayScene : Node3D
     }
 
     /// <summary>Puts the others where they belong, or where the options say.</summary>
-    private void Others(Fray fray)
+    private void Others(Fray fray, bool toys)
     {
-        string asked = _options.Text("foes", "none");
+        string asked = _options.Text("foes", toys ? "" : "none");
         if (asked == "none") return;
+        if (asked == "") Haunts.Fill(fray);
         foreach (string one in asked.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string[] parts = one.Split(':');

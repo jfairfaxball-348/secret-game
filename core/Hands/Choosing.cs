@@ -13,7 +13,7 @@ public sealed class Choosing(Preferences preferences, IReadOnlyDictionary<Source
     /// <summary>The acts that somebody can do. Those that belong together are changed one after the other. Whoever makes a new act work adds it here.</summary>
     public static readonly Act[][] Deeds =
     [
-        [Act.Up, Act.Left, Act.Down, Act.Right], [Act.Jump], [Act.Slip], [Act.Heavy], [Act.Draw], [Act.Pour],
+        [Act.Up, Act.Left, Act.Down, Act.Right], [Act.Jump], [Act.Slip], [Act.Strike], [Act.Heavy], [Act.Focus], [Act.Draw], [Act.Pour],
         [Act.EyeUp, Act.EyeLeft, Act.EyeDown, Act.EyeRight], [Act.Pause],
     ];
 

@@ -109,6 +109,9 @@ public sealed class Bearing
     /// <summary>It takes no step, and no foot of it comes down.</summary>
     public void Quiet() => Stepped = -1;
 
+    /// <summary>Something heavy that it swings has come down, and its knees give way.</summary>
+    public void Give(float hard) => _squashSpeed += hard;
+
     /// <summary>Something has struck it and throws it that way. The trunk goes first, and the limbs come after.</summary>
     public void Flinch(Vector3 thrown)
     {
@@ -149,7 +152,6 @@ public sealed class Bearing
 
         // Knees give way when it lands, the more the harder it was.
         if (Landed(body) && body.Stance != Stance.Slam) _squashSpeed += MathF.Min(body.Impact * 0.20f, 4.6f);
-        if ((body.Tidings & Tidings.Stamped) != 0) _squashSpeed += 2.6f + 1.4f * weight;
         float stiff = MathF.Tau * new ByWeight(3.6f, 3.0f, 2.3f).At(weight);
         _squashSpeed += (-stiff * stiff * _squash - 2f * 0.8f * stiff * _squashSpeed) * Dt;
         _squash = Math.Clamp(_squash + _squashSpeed * Dt, -0.05f, 0.52f);
@@ -244,14 +246,19 @@ public sealed class Bearing
         float breath = MathF.Sin(_time * new ByWeight(1.5f, 1.9f, 1.3f).At(w)), sway = MathF.Sin(_time * 0.83f + 1f);
 
         this[Of.High] = new ByWeight(0.995f, 0.968f, 0.915f).At(w) - 0.03f * fast + 0.004f * breath * still - 0.24f * body.Crouching * w - (body.Scrambling ? 0.16f : 0f) - 0.10f * MathF.Min(MathF.Abs(onward) / 60f, 1f) - 0.20f * Stooping;
-        float lean = new ByWeight(-0.03f, 0.03f, 0.13f).At(w) + run * new ByWeight(0.20f, 0.23f, 0.17f).At(w) + Math.Clamp(onward / 62f, -0.42f, 0.38f);
+        // Whoever faces somebody goes sideways and backwards too, and leans that way.
+        Vector2 own = new(body.Own.X, body.Own.Z);
+        float quick = own.Length();
+        bool faces = body.Faces != null && quick > 0.5f;
+        float on = faces ? Vector2.Dot(own, Ahead) / quick : 1f, off = faces ? Vector2.Dot(own, new Vector2(Ahead.Y, -Ahead.X)) / quick : 0f;
+        float lean = new ByWeight(-0.03f, 0.03f, 0.13f).At(w) + run * on * new ByWeight(0.20f, 0.23f, 0.17f).At(w) + Math.Clamp(onward / 62f, -0.42f, 0.38f);
         if (body.Scrambling) lean += 0.34f;
         // Uphill it leans into the slope, and downhill back from it.
         lean += Math.Clamp(Vector2.Dot(body.Slope, Ahead), -0.8f, 1.2f) * 0.20f;
         lean += 0.50f * Stooping;
         this[Of.Pitch] = lean;
         this[Of.Bend] = new ByWeight(-0.06f, 0.03f, 0.17f).At(w) + 0.06f * fast + 0.02f * breath * still + 0.45f * Stooping;
-        this[Of.Roll] = Math.Clamp(aside / 90f, -0.35f, 0.35f) + 0.03f * sway * still * (1f - w);
+        this[Of.Roll] = Math.Clamp(aside / 90f, -0.35f, 0.35f) + 0.14f * MathF.Min(run, 1f) * off + 0.03f * sway * still * (1f - w);
         this[Of.Turn] = -swing * 0.16f * new ByWeight(0.8f, 1f, 1.2f).At(w);
         this[Of.Twist] = swing * new ByWeight(0.30f, 0.42f, 0.34f).At(w);
         this[Of.Nod] = -0.62f * (lean + 0.05f) + new ByWeight(-0.10f, -0.02f, 0.10f).At(w) * (1f - 0.5f * fast);

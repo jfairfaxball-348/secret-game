@@ -8,10 +8,12 @@ namespace SecretGame.Kit;
 /// Lets bots fight, and says how it went: three that fight more or less well, and some that do one thing over and over. Fails if the better one is not clearly better, or if one habit wins
 /// everywhere.
 ///
-///   spar [--fights=12] [--seed=1] [--only=skilled|Strikes|...] [--tell=ENCOUNTER]
+///   spar [--fights=12] [--seed=1] [--only=skilled|Strikes|...] [--tell=ENCOUNTER] [--each] [--toys]
 ///
 /// --only    only the bot of that name
-/// --tell    a number of an encounter, 0 to 4: everything that happens in its first fight
+/// --tell    a number of an encounter, 0 to 4: everything that happens in its first fight. With --toys the number of a place
+/// --each    says of each fight that was not won how it ended
+/// --toys    not on small lands, but in every place of the toy land where somebody lies. Fails if there is one where the average bot does not win more often than not
 /// </summary>
 internal static class Sparring
 {
@@ -32,7 +34,8 @@ internal static class Sparring
         ulong seed = o.TryGetValue("seed", out string? s) ? ulong.Parse(s) : 1;
         Bot[] bots = o.TryGetValue("only", out string? only) ? Bots.Where(b => b.Name.EndsWith(only, StringComparison.OrdinalIgnoreCase)).ToArray() : Bots;
         if (bots.Length == 0) { Console.Error.WriteLine($"Nobody is called {only}."); return 2; }
-        if (o.TryGetValue("tell", out string? tell)) return Tell(bots[0], int.Parse(tell), seed);
+        if (o.TryGetValue("tell", out string? tell)) return Tell(bots[0], int.Parse(tell), seed, o.ContainsKey("toys"));
+        if (o.ContainsKey("toys")) return Toys(o.ContainsKey("fights") ? fights : 4, seed, o.ContainsKey("each"));
 
         int n = Bout.Encounters.Length;
         var all = new Outcome[bots.Length * n * fights];
@@ -71,8 +74,8 @@ internal static class Sparring
         for (int b = 0; b < 3; b++) Console.WriteLine($"{bots[b].Name}: won {three[b].Won:P0}, lost {three[b].Lost:F1} m³ and took {three[b].Seconds:F0} s for each fight.");
         for (int b = 1; b < 3; b++)
         {
-            bool more = three[b].Won - three[b - 1].Won > 0.10f, less = three[b].Lost < 0.7f * three[b - 1].Lost && three[b].Seconds < 0.85f * three[b - 1].Seconds;
-            if (!(more && less) && !(three[b].Won >= three[b - 1].Won && less)) { good = false; Console.WriteLine($"{bots[b].Name} is not clearly better than {bots[b - 1].Name}."); }
+            bool less = three[b].Lost < 0.7f * three[b - 1].Lost && three[b].Seconds < 0.85f * three[b - 1].Seconds;
+            if (three[b].Won < three[b - 1].Won || !less) { good = false; Console.WriteLine($"{bots[b].Name} is not clearly better than {bots[b - 1].Name}."); }
         }
         for (int b = 3; b < bots.Length; b++)
         {
@@ -85,9 +88,41 @@ internal static class Sparring
         return good ? 0 : 1;
     }
 
-    private static int Tell(Bot bot, int which, ulong seed)
+    /// <summary>In every place of the toy land where somebody lies.</summary>
+    private static int Toys(int fights, ulong seed, bool each)
     {
-        Outcome end = Bout.Fight(Bout.Encounters[which].Who, bot.Skill, bot.Habit, seed, null, (time, tale, fray) =>
+        Bot[] bots = Bots[..3];
+        int n = Haunts.All.Length;
+        var all = new Outcome[bots.Length * n * fights];
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 2) }, i => all[i] = Bout.Visit(Haunts.All[i / fights % n], bots[i / (n * fights)].Skill, seed + (ulong)(i % fights)));
+        Console.WriteLine($"{all.Length} fights on the toy land in {watch.Elapsed.TotalSeconds:F0} s, {fights} for each number. Won: of all. Cast, fell: the bot had nothing left, or fell off the land. s and m³: how long each took, and what was knocked out of the bot.");
+        Console.WriteLine();
+        Console.WriteLine($"{"",-28}" + string.Concat(bots.Select(b => $"{b.Name,-32}")));
+        Console.WriteLine($"{"",-28}" + string.Concat(Enumerable.Repeat($"{"won",5}{"cast",6}{"fell",6}{"s",5}{"m³",6}    ", bots.Length)));
+        bool good = true;
+        for (int e = 0; e < n; e++)
+        {
+            Console.Write($"{Haunts.All[e].Name,-28}");
+            for (int b = 0; b < bots.Length; b++)
+            {
+                Outcome[] of = all.AsSpan((b * n + e) * fights, fights).ToArray();
+                float won = of.Average(x => x.Won ? 1f : 0f);
+                Console.Write($"{100f * won,4:F0}%{100f * of.Average(x => x.Cast ? 1f : 0f),5:F0}%{100f * of.Average(x => x.Dropped ? 1f : 0f),5:F0}%{of.Average(x => x.Seconds),5:F0}{of.Average(x => x.Lost),6:F1}    ");
+                if (b == 1 && won <= 0.5f) good = false;
+            }
+            Console.WriteLine();
+        }
+        if (each)
+            for (int i = 0; i < all.Length; i++) if (!all[i].Won) Console.WriteLine($"  {bots[i / (n * fights)].Name}, {i / fights % n}, seed {seed + (ulong)(i % fights)}: {all[i]}");
+        Console.WriteLine();
+        Console.WriteLine(good ? "The average one wins more often than not in every place." : "There is a place in which the average one does not win.");
+        return good ? 0 : 1;
+    }
+
+    private static int Tell(Bot bot, int which, ulong seed, bool toys)
+    {
+        void Say(float time, Tale? tale, Fray fray)
         {
             if (tale is not { } t)
             {
@@ -97,8 +132,8 @@ internal static class Sparring
             }
             string Name(int k) => k == Fray.Player ? "bot" : k < 0 ? "the sky" : $"{fray.Foes[k].Kind} {k}";
             Console.WriteLine($"{time,6:F2} s  {Name(t.Who),-10}{t.What,-9} by {Name(t.By),-10}{t.Much,6:F1} m³   bot {fray.Who.Exchange.Weight:F2} full {fray.Who.Body.Stance}, " + string.Join(", ", fray.Foes.Select(f => $"{f.Kind} {f.Exchange.Weight:F2} {f.Mood}")));
-        });
-        Console.WriteLine(end);
+        }
+        Console.WriteLine(toys ? Bout.Visit(Haunts.All[which], bot.Skill, seed, Say) : Bout.Fight(Bout.Encounters[which].Who, bot.Skill, bot.Habit, seed, null, Say));
         return 0;
     }
 }

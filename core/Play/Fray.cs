@@ -51,6 +51,16 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
     public List<Tale> News { get; } = [];
     /// <summary>Whoever is played has been cast off.</summary>
     public bool Lost => who.Body.Stance == Stance.Cast;
+    /// <summary>How far away the nearest of the others is who is awake, in metres. Very far if there is nobody.</summary>
+    public float Nearest
+    {
+        get
+        {
+            float least = 999f;
+            foreach (Foe foe in Foes) if (foe.Awake) least = MathF.Min(least, (foe.At - who.Body.At).Length());
+            return least;
+        }
+    }
 
     /// <summary>Puts one of them on the land. Only between two steps of it.</summary>
     /// <param name="full">How full it is, 0 to 1, if not as usual.</param>

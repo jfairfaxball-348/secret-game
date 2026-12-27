@@ -2,6 +2,7 @@ using System;
 using Godot;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Hands;
+using SecretGame.Core.Play;
 
 namespace SecretGame.Game.Play;
 
@@ -34,8 +35,13 @@ public sealed partial class Hints : CanvasLayer
     }
 
     /// <summary>Tells it what whoever is played has done since the last picture.</summary>
-    public void Watch(float seconds, Body body, Tidings tidings, bool moves, bool wet, float pours, float draws)
+    /// <param name="near">How far away the nearest of the others is who is up to something.</param>
+    public void Watch(float seconds, Somebody who, Tidings tidings, bool moves, bool wet, float near)
     {
+        Body body = who.Body;
+        float pours = who.Pouring, draws = who.Exchange.Came > 0f ? who.Drawing : 0f;
+        if (who.Swing.Busy && who.Swing.Now != Sweep.Over) _hinting.Learn(Act.Strike);
+        if (who.Heeds >= 0) _hinting.Learn(Act.Focus);
         _moved = moves && body.OnGround ? _moved + seconds : 0f;
         _poured = pours > 0f ? _poured + seconds : 0f;
         _drawn = draws > 0f ? _drawn + seconds : 0f;
@@ -45,7 +51,7 @@ public sealed partial class Hints : CanvasLayer
         if ((tidings & (Tidings.Slammed | Tidings.Stamped)) != 0) _hinting.Learn(Act.Heavy);
         if (_poured > 0.5f) _hinting.Learn(Act.Pour);
         if (_drawn > 0.5f) _hinting.Learn(Act.Draw);
-        _hinting.Step(seconds, new Doings(body.OnGround && body.Down <= 0f && body.Lost <= 0f, moves, wet, body.Weight));
+        _hinting.Step(seconds, new Doings(body.OnGround && body.Down <= 0f && body.Lost <= 0f, moves, wet, body.Weight, near));
 
         if (!Shows) return;
         if (_hinting.Now is { } now)
@@ -79,23 +85,19 @@ public sealed partial class Hints : CanvasLayer
         Bindings bindings = _controls.Preferences.Bindings;
         bool four = _act == Act.Up;
         float wide = four ? High * 0.72f * 1.12f * 3f : bindings.Shown(_act, device) is { } its ? Signs.Wide(its, make, High) : High;
-        const float gap = 118f;
+        // Two of them need more room than one.
+        bool two = _act is Act.Strike or Act.Focus;
+        float gap = two ? 212f : 118f, half = two ? 2.5f : 1.6f;
         var foot = new Vector2(room.X * 0.5f + (wide + gap) * 0.5f, room.Y * 0.925f);
         var middle = new Vector2(foot.X - gap - wide * 0.5f, foot.Y - High * 0.62f);
         int picture = _sketch.Picture(_act, _time);
         // The button goes down when the figure does it, or when the player has.
-        float seconds = (float)picture / Showing.PerSecond, down = _did > 0f || _act switch
-        {
-            Act.Jump => seconds is > 0.3f and < 0.9f,
-            Act.Slip => seconds is > 0.45f and < 0.7f,
-            Act.Heavy => seconds is > 0.68f and < 0.95f,
-            Act.Pour or Act.Draw => seconds is > 0.35f and < 2f,
-            _ => false,
-        } ? 1f : 0f;
+        float seconds = (float)picture / Showing.PerSecond, down = _did > 0f ? 1f : 0f;
+        foreach (var (at, lasts) in Showing.Presses(_act)) if (seconds > at && seconds < at + lasts) down = 1f;
         foreach (bool edge in (ReadOnlySpan<bool>)[true, false])
         {
             var pen = new Pen(sheet.Ink, edge, _share);
-            pen.Line(foot + new Vector2(-1.6f * Metre, 0f), foot + new Vector2(1.6f * Metre, 0f), 1.6f);
+            pen.Line(foot + new Vector2(-half * Metre, 0f), foot + new Vector2(half * Metre, 0f), 1.6f);
             _sketch.Draw(pen, _act, picture, foot, Metre);
             if (four) Signs.DrawFour(pen, bindings, device, [Act.Up, Act.Left, Act.Down, Act.Right], make, middle, High * 0.72f, Mathf.PosMod(_time * 2.2f, Mathf.Tau));
             else if (bindings.Shown(_act, device) is { } source) Signs.Draw(pen, source, make, middle, High, down);

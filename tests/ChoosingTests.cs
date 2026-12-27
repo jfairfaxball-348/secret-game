@@ -19,6 +19,8 @@ public sealed class ChoosingTests
         [Act.Jump] = [Key(5), Button(0)],
         [Act.Slip] = [Key(6), Button(1)],
         [Act.Heavy] = [Key(7), Button(3)],
+        [Act.Strike] = [Key(14), Button(2)],
+        [Act.Focus] = [Key(15), Button(5)],
         [Act.Pour] = [Key(8), Push(5)],
         [Act.Draw] = [Key(9), Push(4)],
         [Act.EyeUp] = [Key(10), Push(3, true)],

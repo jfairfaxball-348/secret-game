@@ -2,6 +2,7 @@ using System.Numerics;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Hands;
 using SecretGame.Core.Look;
+using SecretGame.Core.Play;
 
 namespace SecretGame.Tests;
 
@@ -43,8 +44,25 @@ public sealed class ShowingTests
         Assert.True(draw[0].Weight < 0.15f && draw[draw.Pictures - 1].Weight > 0.8f && draw[draw.Pictures - 1].Pool < 0.1f);
         var run = new Showing(Act.Up);
         Assert.True(run[run.Pictures - 1].Along - run[0].Along > 8f);
-        foreach (Showing one in new[] { jump, slam, pour, draw, run, new Showing(Act.Slip) })
+        foreach (Showing one in new[] { jump, slam, pour, draw, run, new Showing(Act.Slip), new Showing(Act.Strike), new Showing(Act.Focus) })
             for (int i = 0; i < one.Pictures; i++)
                 foreach (Vector4 end in one.Limbs(i)) Assert.True(MathF.Abs(end.X) < 3.2f && end.Y is > -0.5f and < 4.2f, $"a limb at {end}");
+    }
+
+    [Fact]
+    public void What_is_done_to_somebody_is_shown_with_somebody()
+    {
+        static float High(Showing of, int picture) => of.Other(picture).ToArray().Max(end => end.Y);
+        var strike = new Showing(Act.Strike);
+        int last = strike.Pictures - 1;
+        Assert.InRange(High(strike, 0), 1.5f, 4.5f);
+        // The plumb goes out, and whoever is found by it three times falls upwards.
+        Assert.True(Enumerable.Range(0, strike.Pictures).Max(i => strike[i].Bob.X * (strike[i].Size > 0f ? 1f : 0f)) > 1f);
+        Assert.True(High(strike, last) > High(strike, 0) + 4f, $"{High(strike, last)}");
+        Assert.True(MathF.Abs(strike[last].Off) < 1.6f, $"{strike[last].Off}");
+        var focus = new Showing(Act.Focus);
+        Assert.True(focus[0].Sees < 0.01f && focus[focus.Pictures - 1].Sees > 0.95f);
+        Assert.InRange(High(focus, focus.Pictures - 1), 1.5f, 4.5f);
+        foreach (Act act in new[] { Act.Jump, Act.Slip, Act.Pour, Act.Draw, Act.Up }) Assert.True(new Showing(act).Other(0).IsEmpty);
     }
 }

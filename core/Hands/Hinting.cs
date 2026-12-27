@@ -4,7 +4,8 @@ namespace SecretGame.Core.Hands;
 /// <param name="Stands">It is on the ground, and nothing keeps it from doing things.</param>
 /// <param name="Moves">It goes where the player wants.</param>
 /// <param name="Wet">There is something at its feet to draw from.</param>
-public readonly record struct Doings(bool Stands, bool Moves, bool Wet, float Weight);
+/// <param name="Near">How far away the nearest is who is up to something, in metres. Very far if nobody is.</param>
+public readonly record struct Doings(bool Stands, bool Moves, bool Wet, float Weight, float Near = 999f);
 
 /// <summary>
 /// Decides when to show the player what a button is for. Whoever finds out by themselves is never told: a hint comes only after something could have been done
@@ -13,7 +14,10 @@ public readonly record struct Doings(bool Stands, bool Moves, bool Wet, float We
 public sealed class Hinting(Preferences preferences)
 {
     /// <summary>The acts that need a hint, in the order in which they are of use. Moving is <see cref="Act.Up"/> for all four.</summary>
-    public static readonly Act[] Told = [Act.Up, Act.Jump, Act.Draw, Act.Pour, Act.Slip, Act.Heavy];
+    public static readonly Act[] Told = [Act.Up, Act.Strike, Act.Jump, Act.Slip, Act.Focus, Act.Draw, Act.Pour, Act.Heavy];
+
+    /// <summary>With somebody this near there is no time for anything that does not help against them.</summary>
+    private const float Close = 9f;
 
     /// <summary>For how long a hint is shown to somebody who does not do it, and how long nothing is said between two.</summary>
     public const float Stays = 9f, Quiet = 2.5f;
@@ -46,7 +50,14 @@ public sealed class Hinting(Preferences preferences)
         if (_now >= 0)
         {
             // It is of no use where it cannot be done, but it does not flicker either.
-            _time += Could(Told[_now], who) ? seconds : seconds * 3f;
+            bool could = Could(Told[_now], who);
+            if (!could && who.Near < Close && who.Stands)
+            {
+                End(false);
+                _quiet = 0.5f;
+                return;
+            }
+            _time += could ? seconds : seconds * 3f;
             if (_time < Stays) return;
             _could[_now] = 0f;
             _shown[_now]++;
@@ -69,11 +80,13 @@ public sealed class Hinting(Preferences preferences)
     /// <summary>Whether somebody could do it here, and has got far enough to have a use for it.</summary>
     private bool Could(Act act, in Doings who) => who.Stands && act switch
     {
-        Act.Up => true,
-        Act.Jump => Knows(Act.Up),
-        Act.Draw => Knows(Act.Up) && who.Wet && who.Weight < 0.85f,
-        Act.Pour => Knows(Act.Jump) && !who.Wet && who.Weight > 0.3f,
-        Act.Slip => Knows(Act.Jump) && who.Moves,
+        Act.Up => who.Near > Close,
+        Act.Strike => who.Near < Close,
+        Act.Focus => Knows(Act.Strike) && Knows(Act.Slip) && who.Near < Close + 3f,
+        Act.Slip => who.Near < Close ? Knows(Act.Strike) : Knows(Act.Jump) && who.Moves,
+        Act.Jump => Knows(Act.Up) && who.Near > Close,
+        Act.Draw => Knows(Act.Up) && who.Wet && who.Weight < 0.85f && who.Near > Close,
+        Act.Pour => Knows(Act.Jump) && !who.Wet && who.Weight > 0.3f && who.Near > Close,
         Act.Heavy => Knows(Act.Jump) && who.Weight > 0.3f,
         _ => false,
     };
@@ -82,6 +95,8 @@ public sealed class Hinting(Preferences preferences)
     private static float Patience(Act act) => act switch
     {
         Act.Up => 2f,
+        Act.Strike => 0.8f,
+        Act.Focus => 7f,
         Act.Jump => 6f,
         Act.Draw => 1.5f,
         Act.Pour => 8f,

@@ -66,14 +66,28 @@ public static class Bout
     }
 
     /// <param name="each">Called for everything that happens, with the time, and once in a second without anything.</param>
-    public static Outcome Fight(Kind[] who, Skill skill, Habit habit, ulong seed, FightTuning? tuning = null, Action<float, Tale?, Fray>? each = null)
+    public static Outcome Fight(Kind[] who, Skill skill, Habit habit, ulong seed, FightTuning? tuning = null, Action<float, Tale?, Fray>? each = null) => Fight(Set(who, seed, tuning), skill, habit, seed, each);
+
+    /// <summary>The same on the toy land: somebody comes to one of the <see cref="Haunts"/> there, out of the air and from the side of the middle, as whoever plays would.</summary>
+    public static Outcome Visit(Haunts.Haunt haunt, Skill skill, ulong seed, Action<float, Tale?, Fray>? each = null)
     {
-        Playing play = Set(who, seed, tuning);
+        Rng rng = Rng.For(seed, "visit");
+        Vector2 middle = haunt.Middle, way = Vector2.Normalize(-middle);
+        var (sin, cos) = MathF.SinCos(rng.Range(-0.5f, 0.5f));
+        Vector2 at = middle + new Vector2(way.X * cos - way.Y * sin, way.X * sin + way.Y * cos) * rng.Range(9f, 11f);
+        var play = new Playing(ToyLand.Make(256, 1), at.X, at.Y, above: 4f, weight: 0.5f, facing: MathF.Atan2(-way.X, -way.Y), seed: seed);
+        Haunts.Fill(play.Fray, haunt);
+        return Fight(play, skill, Habit.None, seed, each);
+    }
+
+    private static Outcome Fight(Playing play, Skill skill, Habit habit, ulong seed, Action<float, Tale?, Fray>? each)
+    {
         var bot = new Fighter(skill, habit, seed);
+        int many = play.Fray.Foes.Count;
         Fray fray = play.Fray;
         float lost = 0f, time = 0f;
         int taken = 0, cheated = 0, cast = 0, broke = 0, blows = 0;
-        var strikes = new bool[who.Length];
+        var strikes = new bool[many];
         while (time < Longest && !fray.Lost && play.Who.Body.Lost < 0.5f && fray.Foes.Any(f => f.There))
         {
             play.Let(() =>
@@ -99,6 +113,6 @@ public static class Bout
         }
         int gone = fray.Foes.Count(f => !f.There);
         string fallen = string.Concat(fray.Foes.Where(f => f.Mood == Mood.Gone && f.FellOff).Select(f => f.Kind.ToString()[0]));
-        return new Outcome(!fray.Lost && gone == who.Length, fray.Lost, play.Who.Body.Lost >= 0.5f, time, lost, taken, cheated, cast, broke, Math.Max(gone - cast - broke, 0), play.Exchange.Weight, blows, fallen);
+        return new Outcome(!fray.Lost && gone == many, fray.Lost, play.Who.Body.Lost >= 0.5f, time, lost, taken, cheated, cast, broke, Math.Max(gone - cast - broke, 0), play.Exchange.Weight, blows, fallen);
     }
 }
