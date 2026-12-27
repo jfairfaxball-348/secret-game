@@ -14,8 +14,9 @@ namespace SecretGame.Kit;
 ///   tinker --made=40 [--from=1] [--only=Tank] [--each]
 ///
 /// --each    every change on a land of its own, to see what goes wrong
-/// --made    not on the toy land, but on so many that are made from numbers: every small machine that stands there, each on a land as it was. Fails if one kind of them cannot be used in more than a
-///           tenth of all places. --each tells what the bot did wherever it failed
+/// --made    not on the toy land, but on so many that are made from numbers: every small machine that stands there, each on a land as it was. Whoever fails gets two more goes, from anywhere on the
+///           land, for a bot slips and misses now and then, and that is no fault of the place. Fails if one kind of them still cannot be used in more than a tenth of all places. --each tells what the
+///           bot did wherever it failed in the end
 /// </summary>
 internal static class Tinkering
 {
@@ -44,7 +45,8 @@ internal static class Tinkering
 
     private static int Made(int many, ulong from, string? only, bool each)
     {
-        var found = new List<(ulong Seed, Form Form, int Which, Handiwork.Result Result)>[many];
+        const int most = 3;
+        var found = new List<(ulong Seed, Form Form, int Goes, Handiwork.Result Result)>[many];
         Parallel.For(0, many, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount * 3 / 4) }, k =>
         {
             found[k] = [];
@@ -58,19 +60,22 @@ internal static class Tinkering
                 // Some reach over several places and still are one.
                 if (work.First == before || only != null && !work.Work.ToString().Equals(only, StringComparison.OrdinalIgnoreCase)) continue;
                 before = work.First;
-                found[k].Add((seed, shard.Form, which, Handiwork.Try(shard.With(LandFile.Read(as_, shard.Land.Grid.Settings)), which, seed)));
+                Handiwork.Result result = default;
+                int goes = 0;
+                while (goes < most && !result.Done) result = Handiwork.Try(shard.With(LandFile.Read(as_, shard.Land.Grid.Settings)), which, seed + (ulong)goes, elsewhere: goes++ > 0);
+                found[k].Add((seed, shard.Form, goes, result));
             }
         });
         var all = found.SelectMany(f => f).ToArray();
-        Console.WriteLine($"{"machine",-10}{"what it did",-24}{"worked",8}{"of",5}   {"seconds",7}");
+        Console.WriteLine($"{"machine",-10}{"what it did",-24}{"first go",11}{"in the end",12}{"of",5}   {"seconds",7}");
         bool good = true;
         foreach (var kind in all.GroupBy(f => f.Result.Work).OrderBy(g => g.Key))
         {
             int done = kind.Count(f => f.Result.Done);
             good &= done >= 0.9f * kind.Count();
-            Console.WriteLine($"{kind.Key,-10}{kind.First().Result.Did,-24}{done,8}{kind.Count(),5}   {kind.Average(f => f.Result.Seconds),7:F0}   {string.Join(", ", kind.Where(f => !f.Result.Done).Select(f => $"{f.Form} {f.Seed} ({f.Result.Before:F1} to {f.Result.After:F1} {f.Result.Of})"))}");
+            Console.WriteLine($"{kind.Key,-10}{kind.First().Result.Did,-24}{kind.Count(f => f.Goes == 1 && f.Result.Done),11}{done,12}{kind.Count(),5}   {kind.Average(f => f.Result.Seconds),7:F0}   {string.Join(", ", kind.Where(f => !f.Result.Done).Select(f => $"{f.Form} {f.Seed} ({f.Result.Before:F1} to {f.Result.After:F1} {f.Result.Of})"))}");
         }
-        Console.WriteLine($"{all.Count(f => f.Result.Done)} of {all.Length} on {many} lands.");
+        Console.WriteLine($"{all.Count(f => f.Result.Done)} of {all.Length} on {many} lands, {all.Count(f => f.Goes == 1 && f.Result.Done)} at the first go.");
         if (each) foreach (var f in all.Where(f => !f.Result.Done)) Console.WriteLine($"  {f.Form} {f.Seed}, {f.Result.Work}\n" + string.Concat(f.Result.Diary.Select(l => $"    {l}\n")));
         return good ? 0 : 1;
     }

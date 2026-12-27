@@ -23,11 +23,13 @@ internal sealed unsafe class Typist
 
     private readonly nint _desktop;
     private readonly int _process;
+    private readonly ManualResetEventSlim _begins;
     private readonly List<(double At, string Key, bool Down)> _all = [];
 
-    public Typist(nint desktop, int process, string text)
+    /// <param name="begins">Nothing is pressed before that, and all times count from it.</param>
+    public Typist(nint desktop, int process, string text, ManualResetEventSlim begins)
     {
-        (_desktop, _process) = (desktop, process);
+        (_desktop, _process, _begins) = (desktop, process, begins);
         foreach (string part in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             string[] of = part.Split('@', '-');
@@ -65,6 +67,7 @@ internal sealed unsafe class Typist
         }
         nint window;
         while ((window = Window()) == 0) Thread.Sleep(50);
+        _begins.Wait();
         var since = Stopwatch.StartNew();
         foreach (var (at, name, down) in _all)
         {

@@ -74,7 +74,9 @@ public sealed partial class Crossing : Node
         bool alone = Which >= 0;
         Thread.CurrentThread.Priority = alone ? ThreadPriority.Lowest : ThreadPriority.AboveNormal;
         var (seed, form) = _voyage[Which + 1];
-        Shard shard = LandMaker.Make(seed, form);
+        Shard shard = LandMaker.Make(seed, form, again: Rubbish.Quiet);
+        // The first is made while the scene is built, and only so much memory was set aside for that. The rest of it can wait until all stands, for the first pictures take longer.
+        Rubbish.Quiet();
         _stages = true;
         _made = (shard, new Staged(shard.Land, _sun, Staged.Falls, alone));
         _stages = false;

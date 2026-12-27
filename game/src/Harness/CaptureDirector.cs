@@ -213,6 +213,7 @@ public sealed partial class CaptureDirector : Node
         report["first_picture_ms"] = Math.Round(_firstPicture);
         report["loading"] = Loading.Told;
         report["cleared_too_early"] = Rubbish.ClearedTooEarly;
+        report["building_asked_for_mb"] = Rubbish.Asked;
         report["frames_simulated"] = _frame;
         if (_play > 0) report["timing"] = _log.Summary();
         else report["pictures"] = _frames;

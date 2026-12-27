@@ -13,16 +13,21 @@ namespace SecretGame.Game.World;
 internal static class Rubbish
 {
     /// <summary>
-    /// How much building may ask for in things of more than 85 KB, and altogether, before it is cleared all the same. The usual land takes 80 to 96 MB in large things and less than 32 MB in small ones.
+    /// How much building may ask for in things of more than 85 KB, and altogether, before it is cleared all the same. In Session 07 it asked for 172 to 178 MB in all, one try at the first land with it, and for 130 to 160 of that in
+    /// large things. The report of every run says how much it was.
     /// What was set aside and not needed is given back afterwards.
     /// </summary>
-    private const long Large = 160L << 20, All = 256L << 20;
+    private const long Large = 208L << 20, All = 304L << 20;
     private static readonly Lock Round = new();
     private static volatile bool _waits;
     private static int _before;
+    private static long _asked;
 
     /// <summary>How often it was cleared while a scene was being built. If this is not 0, the two numbers above are too small. "sg run" and "sg export" tell.</summary>
     public static int ClearedTooEarly { get; private set; }
+
+    /// <summary>How much building asked for, in MB, everything that other threads did meanwhile with it.</summary>
+    public static int Asked { get; private set; }
 
     /// <summary>From here on nothing is cleared away. Call before anything is built or taken apart.</summary>
     public static void Wait()
@@ -34,13 +39,21 @@ internal static class Rubbish
             // To set so much aside it may have cleared something just now.
             GC.WaitForPendingFinalizers();
             _before = GC.CollectionCount(0);
+            _asked = GC.GetTotalAllocatedBytes();
         }
+    }
+
+    /// <summary>Returns once nothing is being built. For another thread, before it asks for a great deal that was not reckoned with.</summary>
+    public static void Quiet()
+    {
+        while (_waits) Thread.Sleep(1);
     }
 
     /// <summary>Clears everything now and waits for it. From here on that happens whenever it has to.</summary>
     public static void Clear()
     {
         ClearedTooEarly += GC.CollectionCount(0) - _before;
+        Asked = (int)(GC.GetTotalAllocatedBytes() - _asked >> 20);
         if (GCSettings.LatencyMode == GCLatencyMode.NoGCRegion) GC.EndNoGCRegion();
         // 10 ms more than an ordinary one, and the program is 50 MB smaller from then on.
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);

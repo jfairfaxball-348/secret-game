@@ -190,9 +190,9 @@ switch ($command) {
         # And once as it is really used: without any option, on the whole screen, walked about with, paused and left by its own keys.
         # The program ends well only if it heard every one of them, and it has to remember what the player learned.
         $kept = Join-Path $StageHome 'Roaming\secret-game\settings.json'
-        # A start with everything new takes up to 7 s, and then one falls for 2. Going somewhere counts after half a second on the ground.
-        $keys = 'W@10-11.5 SPACE@10.8-11 ESCAPE@12-12.1 LEFT@12.5-12.6 ENTER@13-13.1'
-        $code = Start-Staged @($ExportExe) @() 40 "$BuildDir\smoke.log" @('--bare', '--quiet', '--fresh', '--press', $keys) @()
+        # Whoever is played has to stand somewhere first. Going somewhere counts after half a second.
+        $keys = 'W@0.2-1.7 SPACE@1-1.2 ESCAPE@2.2-2.3 LEFT@2.7-2.8 ENTER@3.2-3.3'
+        $code = Start-Staged @($ExportExe) @() 60 "$BuildDir\smoke.log" @('--bare', '--quiet', '--fresh', '--press', $keys, '--after', 'ready') @()
         if ($code -ne 0) { Fail 'the exported program did not do what its keys say' $code }
         $known = if (Test-Path $kept) { (Get-Content $kept -Raw | ConvertFrom-Json).known } else { @() }
         if (@($known) -notcontains 'Up' -or @($known) -notcontains 'Jump') { Fail "the exported program did not remember what was done in it (it knows: $known)" }
@@ -201,7 +201,8 @@ switch ($command) {
 
     'starts' {
         # .\sg starts [--count=45] [--collect]
-        # Starts the exported program again and again, three side by side, each with a settings folder of its own, and says how many went wrong. For what shows once in a hundred starts.
+        # Starts the exported program again and again, three side by side, each with a settings folder of its own, and says how many went wrong. For what shows once in a hundred starts. Each begins with
+        # another number, as for whoever plays, because what is made first takes one more try now and then.
         Build-Kit
         if (-not (Test-Path $ExportExe)) { Fail 'there is no exported program yet. Run .\sg export first' 2 }
         $count = [int](Take-Option 'count' '45')
@@ -211,9 +212,13 @@ switch ($command) {
         $workers = foreach ($worker in 1..3) {
             Start-Job -ArgumentList $KitExe, $ExportExe, "$folder\$worker", ([math]::Floor(($count + 3 - $worker) / 3)), $rest {
                 param($kit, $program, $out, $many, $options)
+                $worker = [int](Split-Path $out -Leaf)
                 for ($i = 1; $i -le $many; $i++) {
-                    & $kit stage --seconds 60 --strict --quiet --bare --log "$out-$i.txt" --home "$out-home" -- $program --audio-driver Dummy --disable-vsync --windowed -- "--out=$out" --play=0.1 @options 2>&1 | Out-Null
-                    if ($LASTEXITCODE) { "ended with ${LASTEXITCODE}: $out-$i.txt" } else { Remove-Item "$out-$i.txt" }
+                    $seed = @(if (-not ($options -like '--seed=*')) { "--seed=$(100 * $worker + $i)" })
+                    & $kit stage --seconds 60 --strict --quiet --bare --log "$out-$i.txt" --home "$out-home" -- $program --audio-driver Dummy --disable-vsync --windowed -- "--out=$out" --play=0.1 @seed @options 2>&1 | Out-Null
+                    if ($LASTEXITCODE) { "ended with ${LASTEXITCODE}: $out-$i.txt"; continue }
+                    Remove-Item "$out-$i.txt"
+                    if ((Get-Content "$out\report.json" -Raw | ConvertFrom-Json).cleared_too_early) { "cleared rubbish while it was building the scene, with $seed" }
                 }
                 "$many done"
             }

@@ -12,7 +12,7 @@ namespace SecretGame.Kit;
 /// never on the player's screen, taskbar or alt-tab list, and never take the keyboard. The program and
 /// everything it starts are killed when time runs out, or if the caller itself is killed.
 ///
-///   stage [--seconds N] [--cwd DIR] [--log FILE] [--home DIR] [--fresh] [--bare] [--strict] [--quiet] [--times] [--press KEYS] -- PROGRAM ARGS...
+///   stage [--seconds N] [--cwd DIR] [--log FILE] [--home DIR] [--fresh] [--bare] [--strict] [--quiet] [--times] [--press KEYS] [--after WORD] -- PROGRAM ARGS...
 ///
 /// --home    keeps the program's settings and saves in DIR instead of the player's own profile
 /// --fresh   empties that folder first, so this is the first launch ever
@@ -21,6 +21,7 @@ namespace SecretGame.Kit;
 /// --quiet   shows only the program's errors and the closing summary
 /// --times   for a run that measures time: says so in the end if something else was already at work
 /// --press   presses keys on the private desktop, as if somebody sat there: "W@5-6.5 ESCAPE@7-7.1", in seconds since the program's window came up
+/// --after   counts those seconds only from when the program says this word on a line of its own, for loading takes longer on a machine that is busy
 /// Exit codes: the program's own, 124 for a timeout, 125 for errors in the output under --strict.
 /// </summary>
 internal static unsafe partial class Stage
@@ -35,7 +36,7 @@ internal static unsafe partial class Stage
     {
         int seconds = 120;
         string? directory = null, log = null;
-        string? home = null, press = null;
+        string? home = null, press = null, after = null;
         bool strict = false, quiet = false, fresh = false, bare = false, times = false;
         int i = 0;
         for (; i < args.Length && args[i] != "--"; i++)
@@ -51,6 +52,7 @@ internal static unsafe partial class Stage
                 case "--quiet": quiet = true; break;
                 case "--times": times = true; break;
                 case "--press": press = args[++i]; break;
+                case "--after": after = args[++i]; break;
                 default: throw new ArgumentException($"Unknown option {args[i]}");
             }
         string[] command = args[Math.Min(i + 1, args.Length)..];
@@ -92,6 +94,8 @@ internal static unsafe partial class Stage
         Native.ResumeThread(process.Thread);
 
         var trouble = new List<string>();
+        // Never disposed of, for whoever types may still be waiting for it when the program has ended.
+        var said = new ManualResetEventSlim(after is null);
         using var logWriter = log is null ? null : new StreamWriter(log, false, new UTF8Encoding(false));
         var pump = new Thread(() =>
         {
@@ -100,13 +104,14 @@ internal static unsafe partial class Stage
             {
                 string text = Colour().Replace(raw, "");
                 logWriter?.WriteLine(text);
+                if (text.Trim() == after) said.Set();
                 bool bad = Trouble().IsMatch(text);
                 if (!quiet || bad) Console.WriteLine(text);
                 if (bad) lock (trouble) trouble.Add(text);
             }
         }) { IsBackground = true };
         pump.Start();
-        if (press is not null) new Typist(desktop, process.ProcessId, press).Start();
+        if (press is not null) new Typist(desktop, process.ProcessId, press, said).Start();
 
         // After an error the engine often carries on with an empty scene. A strict run has failed by then, so it gets a moment to
         // say the rest and is stopped, instead of sitting there until its time is up.

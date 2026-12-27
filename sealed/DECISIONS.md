@@ -114,6 +114,8 @@ Tried in S06 and dropped: having foes practise while loading, so that the first 
 98. **S07. The runtime compiles loops well the first time** and does not try them in a hurry first (`TieredCompilationQuickJitForLoops`). It saves 0.6 s while loading and costs nothing later.
 99. **S07. What measures time says so if the machine was busy with something else.** The player may use it while we work. We wait, and never touch what is not ours.
 100. **S07. One comes down where one stays.** On a slope a fall turns into speed. That is a good rule in play, but whoever came heavy onto a new land slid more than 6 m on 42 of 200 lands, into a river on 18, and once off the land again. So `LandMaker` lets a body of every weight come down on the place it has in mind, and takes the next one if any of them slides more than 1.5 m (or the best of 90, up to 3.5 m).
+101. **S07. Checks wait for the program, and not for the clock.** The keys in `sg export` are pressed once somebody stands on the ground. They came at fixed times before, and on a busy machine nobody was there yet.
+102. **S07. `sg starts` begins with another number every time.** 45 starts with the same number had proven 45 times the same thing. The first land takes more than one try in about one start of sixteen. Then memory could be cleared while the scene was being built, which is what used to crash one start in ninety.
 
 Tried in S07 and dropped: basins on the `Stair`, which ran over into loose matter and drowned the land after a minute; and having the bot push itself to the foot of the pillar before it slams, for it slid off as it jumped.
 

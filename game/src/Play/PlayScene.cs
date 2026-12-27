@@ -27,7 +27,7 @@ public sealed partial class PlayScene : Node3D
     private string _quality = "";
     private double _time;
     private int _place;
-    private bool _placed;
+    private bool _placed, _told;
     /// <summary>The height from which the script pours. It stays the same while the ground below is cut away.</summary>
     private float? _pourFrom;
     /// <summary>The first land, which is made while the engine loads what it needs.</summary>
@@ -269,6 +269,10 @@ public sealed partial class PlayScene : Node3D
     {
         _time += delta;
         PlaceCamera();
+        if (_told || Player is not { Stands: true }) return;
+        // The one word it says by itself, and nobody who plays ever sees it. Whoever tries out the exported program waits for it before pressing anything.
+        _told = true;
+        Console.Error.WriteLine("ready");
     }
 
     /// <summary>From somebody to whoever films them, with angles in degrees.</summary>

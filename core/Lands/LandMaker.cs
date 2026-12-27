@@ -23,12 +23,14 @@ public static class LandMaker
     /// <summary>So many are made at most until one is good. The best of them is taken then.</summary>
     public const int Tries = 8;
 
-    public static Shard Make(ulong seed, Form? form = null, float history = History, int tries = Tries)
+    /// <param name="again">Called before every try but the first, by the same thread. Each asks for 28 MB anew, and there are moments when that is too much.</param>
+    public static Shard Make(ulong seed, Form? form = null, float history = History, int tries = Tries, Action? again = null)
     {
         Form own = form ?? FormOf(seed);
         Shard? best = null;
         for (int attempt = 0; attempt < tries; attempt++)
         {
+            if (attempt > 0) again?.Invoke();
             Shard one = Try(seed, own, attempt, history);
             if (one.Verdict.Wrong == null) return one;
             if (best == null || one.Verdict.Reached.Middle > best.Verdict.Reached.Middle) best = one;

@@ -3,6 +3,7 @@ using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Lands;
 using SecretGame.Core.Play;
+using SecretGame.Core.Util;
 
 namespace SecretGame.Core.Bots;
 
@@ -18,11 +19,13 @@ public static class Handiwork
 
     /// <summary>Tries out one of the machines. The land is not the same afterwards.</summary>
     /// <param name="which">Its number among <see cref="Shard.Works"/>.</param>
-    public static Result Try(Shard shard, int which, ulong seed = 1)
+    /// <param name="elsewhere">Whether it sets out from anywhere on the land, by the seed, and not from where one begins.</param>
+    public static Result Try(Shard shard, int which, ulong seed = 1, bool elsewhere = false)
     {
         Land land = shard.Land;
         Placed work = shard.Works[which];
-        var play = new Playing(land, shard.Start.X, shard.Start.Y, weight: 0.5f, facing: shard.Facing, seed: seed);
+        Vector2 from = elsewhere ? Somewhere(shard, seed) : shard.Start;
+        var play = new Playing(land, from.X, from.Y, weight: 0.5f, facing: shard.Facing, seed: seed);
         var hand = new Hand(new Tinker(play, seed) { Scout = new Scout(land) }, land, work);
         return work.Work switch
         {
@@ -38,6 +41,17 @@ public static class Handiwork
             // Something that floats in a narrow place.
             _ => hand.SinksIt(),
         };
+    }
+
+    /// <summary>A dry place, away from the edges, that one gets to on foot from where one begins, and back from.</summary>
+    private static Vector2 Somewhere(Shard shard, ulong seed)
+    {
+        var reach = new Reach(shard.Land.Grid, 0.5f);
+        int start = reach.Near(shard.Start);
+        int[] there = reach.From(start), back = reach.From(start, backwards: true);
+        bool Dry(Vector2 at) => shard.Land.Inside(at.X, at.Y) > 3f && shard.Land.DepthAt(at.X, at.Y) < 0.03f;
+        int[] places = [.. Enumerable.Range(0, there.Length).Where(i => there[i] >= 0 && back[i] >= 0 && reach.Stands(i) && Dry(reach.Middle(i)))];
+        return places.Length > 0 ? reach.Middle(places[Rng.For(seed, "somewhere").Next(places.Length)]) : shard.Start;
     }
 
     private sealed class Hand(Tinker bot, Land land, Placed work)

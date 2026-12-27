@@ -50,6 +50,8 @@ public sealed partial class Player : Node3D
     /// <summary>The last places where it stood well, the older one first, and for how long it has been standing well.</summary>
     private Num3 _safe, _safer;
     private float _stood;
+    /// <summary>Whether they have stood well for a moment since the program began.</summary>
+    public bool Stands { get; private set; }
     /// <summary>How thick the haze before the eye is.</summary>
     private float _haze;
 
@@ -243,7 +245,7 @@ public sealed partial class Player : Node3D
         Num3 at = Body.At;
         if (Body.OnGround && !Body.Losing && !Body.Scrambling && Body.Submerged < 1f && land.Has(at.X - 3f, at.Z - 3f) && land.Has(at.X + 3f, at.Z + 3f))
         {
-            if ((_stood += Body.StepSeconds) > 0.6f) (_safe, _safer, _stood) = (_safer, at, 0f);
+            if ((_stood += Body.StepSeconds) > 0.6f) (_safe, _safer, _stood, Stands) = (_safer, at, 0f, true);
         }
         // Whoever is cast off falls the other way, into the same haze.
         bool cast = Body.Stance == Stance.Cast;
