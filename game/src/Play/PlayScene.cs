@@ -5,6 +5,7 @@ using Godot;
 using SecretGame.Core.Bots;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Hands;
+using SecretGame.Core.Lands;
 using SecretGame.Core.Play;
 using SecretGame.Game.Harness;
 using SecretGame.Game.World;
@@ -39,7 +40,7 @@ public sealed partial class PlayScene : Node3D
     public Environment Environment => Heavens.Environment;
 
     /// <summary>
-    /// The land: --land=toys|hill|hollow|dam, --cells=256, --seed=1, --do="pour:x,y,radius,rate@from-to; ..." (see <see cref="LandScript"/>),
+    /// The land: --land=toys|hill|hollow|dam|ragged, or "made" for whatever a seed makes, or a <see cref="Form"/> for one of that, --cells=256, --seed=1, --do="pour:x,y,radius,rate@from-to; ..." (see <see cref="LandScript"/>),
     /// --set="Name=value;..." for any <see cref="FlowSettings"/>, --load=file to start from a saved land instead.
     ///
     /// Who is on it: --at=x,z,above,turn for where they begin, how many metres above the ground, and looking which way in degrees, --weight=0.5,
@@ -70,7 +71,7 @@ public sealed partial class PlayScene : Node3D
         string name = _options.Text("land", "toys");
         string saved = _options.Text("load", "");
         Land = saved.Length > 0 ? LandFile.Read(System.IO.File.ReadAllBytes(saved), settings)
-            : TestLand.Named(name, cells, _options.Seed, settings);
+            : LandMaker.Named(name, _options.Seed)?.Land ?? TestLand.Named(name, cells, _options.Seed, settings);
         var script = LandScript.Parse(_options.Text("do", saved.Length > 0 ? "" : name switch { "hill" => "pour:-3,1,3.5,10@0-22", "dam" => "pour:0,-28,3,30@0-30", _ => "" }));
         Loading.Done("the land");
         // Nobody plays when pictures are taken or time is measured.

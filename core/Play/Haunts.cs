@@ -6,7 +6,7 @@ namespace SecretGame.Core.Play;
 /// <summary>
 /// Who lies where in the ground of the <see cref="ToyLand"/>. The nearest is alone, and of the kind that is easiest to understand. After that each place has one idea, and one that comes
 /// later has all of them. Between two places there is enough room that nobody has to do with both at once, and nobody lies where one comes down at the beginning.
-/// Replaced together with that land in Session 07.
+/// On a land that was made from a number the same rules decide it. See <see cref="Lands.Lairs"/>.
 /// </summary>
 public static class Haunts
 {
@@ -32,11 +32,12 @@ public static class Haunts
     /// <summary>Puts all of them into the ground, asleep. Each looks to where it is most likely that somebody comes from.</summary>
     public static void Fill(Fray fray)
     {
-        foreach (Haunt haunt in All) Fill(fray, haunt);
+        foreach (Haunt haunt in All) Fill(fray, haunt, ToyLand.Start);
     }
 
-    public static void Fill(Fray fray, Haunt haunt)
+    /// <param name="from">Where somebody most likely comes from.</param>
+    public static void Fill(Fray fray, Haunt haunt, Vector2 from)
     {
-        foreach (var (kind, x, z) in haunt.Who) fray.Add(kind, x, z, facing: MathF.Atan2(ToyLand.Start.X - x, ToyLand.Start.Y - z));
+        foreach (var (kind, x, z) in haunt.Who) fray.Add(kind, x, z, facing: MathF.Atan2(from.X - x, from.Y - z));
     }
 }

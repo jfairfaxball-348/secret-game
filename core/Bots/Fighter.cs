@@ -39,11 +39,18 @@ public enum Habit
 /// <summary>
 /// Fights with the hands of whoever plays, and sees no more than they could: who is there, how full they look, and when one of them winds up for a blow. That it learns only after a while,
 /// and sometimes not at all.
+///
+/// On a level yard it needs nothing else. On a land with walls and holes in it, it is given a <see cref="Scout"/>, and goes from one place to the next by whatever way there is.
 /// </summary>
 public sealed class Fighter(Skill skill, Habit habit, ulong seed)
 {
     private const float Dt = Body.StepSeconds;
 
+    /// <summary>Who knows the ways on this land, if anybody does.</summary>
+    public Scout? Scout { get; init; }
+
+    private readonly Crosser _legs = new(seed);
+    private Vector2? _bound;
     private Rng _rng = Rng.For(seed, "fighter");
     private int _steps, _target = -1, _slipFor, _jumpFor;
     private float _time, _presses, _airborne, _dry, _gaveUp = -99f;
@@ -65,7 +72,23 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         Watch(fray);
         if (Dodge(fray) is { } dodge) return Safe(dodge, who);
         if (_steps++ % 12 == 0) Choose(fray);
-        return Safe(_target < 0 ? Home(body) : Do(fray, fray.Foes[_target]), who);
+        if (_target < 0) return Safe(Home(body), who);
+        Foe foe = fray.Foes[_target];
+        if (Scout != null && Walks(fray, foe) is { } walk) return walk;
+        return Safe(Do(fray, foe), who);
+    }
+
+    /// <summary>The way to somebody who is far off, or behind a wall, one goes as anybody would who wants to get there. Nothing if they are near enough for all else.</summary>
+    private Wish? Walks(Fray fray, Foe foe)
+    {
+        Body body = fray.Who.Body;
+        Vector2 at = new(body.At.X, body.At.Z), to = new(foe.At.X, foe.At.Z);
+        float far = Vector2.Distance(at, to), over = MathF.Abs(foe.At.Y - body.At.Y);
+        bool near = _bound != null ? far < 5f && over < 2.5f : far < 8f && over < 3.5f;
+        if (near || !fray.Who.Ground.Has(to.X, to.Y)) { _bound = null; return null; }
+        // Somebody who moves is followed, but not with every step they take.
+        if (_bound is not { } bound || Vector2.Distance(bound, to) > 2f + 0.15f * far) _legs.Begin((_bound = to).Value, Scout!.To(to, body.Weight));
+        return _legs.Decide(body, fray.Who.Ground);
     }
 
     /// <summary>Nobody runs off the land after somebody who has flown over the rim.</summary>
@@ -121,11 +144,20 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         _seen[foe.Which] = _seen[foe.Which] with { Done = true };
         Vector2 from = -To(body, foe) / MathF.Max(To(body, foe).Length(), 0.1f), side = new(from.Y, -from.X);
         // To the side on which there is more land.
-        if (Vector2.Dot(side, new Vector2(body.At.X, body.At.Z)) > 0f) side = -side;
+        if (Room(fray, side) < Room(fray, -side)) side = -side;
         _slipWay = Vector2.Normalize(side + (foe.Kind == Kind.Toller ? 0.5f : 0.1f) * from);
         if (!fray.Who.Ground.Has(body.At.X + 6f * _slipWay.X, body.At.Z + 6f * _slipWay.Y)) _slipWay = fray.Who.Ground.Inwards(body.At.X + 6f * _slipWay.X, body.At.Z + 6f * _slipWay.Y);
         _slipFor = 14;
         return new Wish(_slipWay, Deeds.Slip, Deeds.Slip);
+    }
+
+    /// <summary>How far there is land in that direction.</summary>
+    private static float Room(Fray fray, Vector2 way)
+    {
+        Vector3 at = fray.Who.Body.At;
+        for (float far = 2f; far < 24f; far += 2f) if (!fray.Who.Ground.Has(at.X + way.X * far, at.Z + way.Y * far)) return far;
+        // As much as anybody needs. Of two such sides the one towards the middle.
+        return 24f - 0.01f * Vector2.Dot(way, new Vector2(at.X, at.Z));
     }
 
     // ---- what to do ------------------------------------------------------------------------------------
@@ -139,8 +171,8 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         _target = -1;
         foreach (Foe foe in fray.Foes)
         {
-            if (!foe.There || foe.At.Y - body.At.Y > 9f) continue;
-            float cost = To(body, foe).Length() - (foe.Which == before ? 2f : 0f) + (foe.Mood == Mood.Sleeps ? 25f : 0f) + (who.Ground.Has(foe.At.X, foe.At.Z) ? 0f : 40f);
+            if (!foe.There || foe.At.Y - body.At.Y > 9f && foe.Mood != Mood.Sleeps) continue;
+            float cost = (foe.Mood == Mood.Sleeps && Scout != null ? Scout.Far(new Vector2(body.At.X, body.At.Z), new Vector2(foe.Home.X, foe.Home.Z), 0.5f) : To(body, foe).Length()) - (foe.Which == before ? 2f : 0f) + (foe.Mood == Mood.Sleeps ? 25f : 0f) + (who.Ground.Has(foe.At.X, foe.At.Z) ? 0f : 40f);
             if (skill.Knows > 0.5f) cost -= foe.Mood is Mood.Adrift or Mood.Open or Mood.Reels ? 4f : 0f;
             if (cost < best) (best, _target) = (cost, foe.Which);
         }
@@ -214,7 +246,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         Vector2 to = To(body, foe), at = new(body.At.X, body.At.Z);
         float far = MathF.Max(to.Length(), 0.05f), w = body.Weight, due = Dodges ? Due(fray, out _) : 9f;
         Vector2 way = to / far, round = new(way.Y, -way.X);
-        if (Vector2.Dot(round, at) > 0f) round = -round;
+        if (Room(fray, round) < Room(fray, -round)) round = -round;
         // Whoever knows that something comes does not begin anything long.
         bool hurry = due < 0.45f;
         switch (_plan)

@@ -1,5 +1,7 @@
 using System.Numerics;
+using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
+using SecretGame.Core.Lands;
 using SecretGame.Core.Play;
 using SecretGame.Core.Util;
 
@@ -76,8 +78,51 @@ public static class Bout
         var (sin, cos) = MathF.SinCos(rng.Range(-0.5f, 0.5f));
         Vector2 at = middle + new Vector2(way.X * cos - way.Y * sin, way.X * sin + way.Y * cos) * rng.Range(9f, 11f);
         var play = new Playing(ToyLand.Make(256, 1), at.X, at.Y, above: 4f, weight: 0.5f, facing: MathF.Atan2(-way.X, -way.Y), seed: seed);
-        Haunts.Fill(play.Fray, haunt);
+        Haunts.Fill(play.Fray, haunt, ToyLand.Start);
         return Fight(play, skill, Habit.None, seed, each);
+    }
+
+    /// <summary>
+    /// Somebody comes down on a land that was made and goes to everybody who lies there, one after the other, until nobody is left or the time is over. As in play they come back whenever they were cast
+    /// off or ran over an edge.
+    /// </summary>
+    /// <param name="Beaten">How many of the others are gone in the end.</param>
+    /// <param name="First">When the first of them got up, in seconds.</param>
+    /// <param name="Calm">For how much of the time nobody was awake, 0 to 1.</param>
+    /// <param name="Together">The most that were awake at once, and how many lie in the largest place.</param>
+    /// <param name="Left">Who is still there, and where whoever is played was in the end.</param>
+    public readonly record struct Journey(int Beaten, int Of, float Seconds, float First, float Calm, int Together, int Largest, int Cast, int Dropped, float Lost, string Left);
+
+    public static Journey Tour(Shard shard, Skill skill, ulong seed, float longest = 300f)
+    {
+        var play = new Playing(shard.Land, shard.Start.X, shard.Start.Y, above: 6f, weight: 0.5f, facing: shard.Facing, seed: seed);
+        Fray fray = play.Fray;
+        foreach (Haunts.Haunt haunt in shard.Haunts) Haunts.Fill(fray, haunt, shard.Start);
+        var bot = new Fighter(skill, Habit.None, seed) { Scout = new Scout(shard.Land) };
+        Vector3 safe = play.Who.Body.At;
+        float first = -1f, calm = 0f, lost = 0f, back = 0f;
+        int cast = 0, dropped = 0, together = 0;
+        while (play.Seconds < longest && fray.Foes.Any(f => f.There))
+        {
+            play.Let(() =>
+            {
+                foreach (Tale t in fray.News) if (t.Who == Fray.Player) lost += t.Much;
+                return bot.Decide(fray);
+            });
+            Body body = play.Who.Body;
+            int awake = fray.Foes.Count(f => f.Awake);
+            if (awake > 0 && first < 0f) first = play.Seconds;
+            if (awake == 0) calm += shard.Land.Grid.Settings.StepSeconds;
+            together = Math.Max(together, awake);
+            if (body.OnGround && body.Lost <= 0f && !fray.Lost && shard.Land.Inside(body.At.X, body.At.Z) > 3f && (int)(play.Seconds * 30f) % 30 == 0) safe = body.At;
+            back = fray.Lost || body.Lost > 0f ? back + shard.Land.Grid.Settings.StepSeconds : 0f;
+            if (back < (fray.Lost ? 2.3f : 1.3f)) continue;
+            if (fray.Lost) cast++; else dropped++;
+            back = 0f;
+            play.Who.Begin(safe + new Vector3(0f, 22f, 0f), facing: body.Facing);
+        }
+        string left = string.Join(" ", fray.Foes.Where(f => f.There).Select(f => $"{f.Kind}:{f.Mood}@{f.At.X:F0},{f.At.Z:F0},{f.At.Y:F0}")) + $" me@{play.Who.Body.At.X:F0},{play.Who.Body.At.Z:F0},{play.Who.Body.At.Y:F0}";
+        return new Journey(fray.Foes.Count(f => !f.There), fray.Foes.Count, play.Seconds, first, calm / play.Seconds, together, shard.Haunts.Count > 0 ? shard.Haunts.Max(h => h.Who.Length) : 0, cast, dropped, lost, left);
     }
 
     private static Outcome Fight(Playing play, Skill skill, Habit habit, ulong seed, Action<float, Tale?, Fray>? each)

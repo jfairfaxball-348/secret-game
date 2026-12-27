@@ -1,0 +1,250 @@
+using System.Numerics;
+using SecretGame.Core.Figure;
+using SecretGame.Core.Flow;
+using SecretGame.Core.Lands;
+using SecretGame.Core.Play;
+
+namespace SecretGame.Core.Bots;
+
+/// <summary>
+/// What there is to do with each of the small machines on a land that was made, and a bot that does it. It knows what stands where, but it has to find a place to do it from and get there, and
+/// do the rest with the same hands and feet as whoever plays. A machine on which this one fails is in a bad place, or out of order.
+/// </summary>
+public static class Handiwork
+{
+    /// <param name="Of">What the two numbers count.</param>
+    /// <param name="Diary">What it did, for whoever wants to know what went wrong.</param>
+    public readonly record struct Result(Work Work, string Did, string Of, double Before, double After, bool Done, float Seconds, IReadOnlyList<string> Diary);
+
+    /// <summary>Tries out one of the machines. The land is not the same afterwards.</summary>
+    /// <param name="which">Its number among <see cref="Shard.Works"/>.</param>
+    public static Result Try(Shard shard, int which, ulong seed = 1)
+    {
+        Land land = shard.Land;
+        Placed work = shard.Works[which];
+        var play = new Playing(land, shard.Start.X, shard.Start.Y, weight: 0.5f, facing: shard.Facing, seed: seed);
+        var hand = new Hand(new Tinker(play, seed) { Scout = new Scout(land) }, land, work);
+        return work.Work switch
+        {
+            Work.Tank => hand.OpensTheGate(),
+            Work.Plug => hand.PullsThePlug(),
+            Work.Mesa => hand.ClimbsUp(work.At, work.Size),
+            Work.Lifts => hand.ClimbsUp(work.To, 1.5f),
+            Work.Scales => hand.LiftsOneOfTwo(),
+            Work.Needle => hand.ShakesItDown(),
+            Work.Sand => hand.DigsInIt(),
+            Work.Stopper => hand.StopsTheRiver(),
+            Work.Rafts => hand.GetsOntoIt(),
+            // Something that floats in a narrow place.
+            _ => hand.SinksIt(),
+        };
+    }
+
+    private sealed class Hand(Tinker bot, Land land, Placed work)
+    {
+        private Body Body => bot.Play.Who.Body;
+        private Vector2 At => new(Body.At.X, Body.At.Z);
+        private float Weight => bot.Play.Exchange.Weight;
+        private Sinker Thing(int number = 0) => land.Sinkers.All[work.First + number];
+        private Vector2 Of(int number = 0) => new(Thing(number).At.X, Thing(number).At.Z);
+
+        private Result Told(string did, string of, double before, double after, bool done) => new(work.Work, did, of, before, after, done, bot.Play.Seconds, bot.Diary);
+
+        /// <summary>Goes to a place from which it is about so far to another, if it can be on that side of it.</summary>
+        private bool Near(Vector2 to, float far, Vector2? side = null, float patience = 60f)
+        {
+            Scout scout = bot.Scout!;
+            Reach reach = scout.For(Weight);
+            float[] ways = reach.Ways(reach.Near(At, 6f), false, out _);
+            int best = -1;
+            float least = float.MaxValue, high = MathF.Min(land.GroundAt(to.X, to.Y), Thing().Under);
+            for (int i = 0; i < ways.Length; i++)
+            {
+                if (ways[i] > 1e6f || !reach.Stands(i)) continue;
+                Vector2 off = reach.Middle(i) - to;
+                float away = off.Length(), miss = MathF.Abs(away - far);
+                if (miss > 2.5f || land.Inside(reach.Middle(i).X, reach.Middle(i).Y) < 1.2f) continue;
+                // Rather from above than from below.
+                float cost = 3f * miss + 0.03f * ways[i] + 1.5f * MathF.Max(high - land.GroundAt(reach.Middle(i).X, reach.Middle(i).Y) - 0.5f, 0f) + (side is { } way ? 3f * (1f - Vector2.Dot(off, way) / MathF.Max(away, 0.1f)) : 0f);
+                if (cost < least) (least, best) = (cost, i);
+            }
+            return best >= 0 && bot.Go(reach.Middle(best), 0.9f, patience);
+        }
+
+        /// <summary>Goes to the nearest fluid and takes as much as it can carry.</summary>
+        private void Drink()
+        {
+            if (Weight > 0.95f) return;
+            Reach reach = bot.Scout!.For(Weight);
+            float[] ways = reach.Ways(reach.Near(At, 6f), false, out _);
+            int best = -1;
+            float least = float.MaxValue;
+            for (int i = 0; i < ways.Length; i++)
+                if (ways[i] < least && reach.Stands(i) && reach.Middle(i) is var at && land.DepthAt(at.X, at.Y) > 0.4f && land.Inside(at.X, at.Y) > 2f
+                    // Not where it would be drawn out of something else.
+                    && !land.Sinkers.All.Any(s => Vector2.Distance(new Vector2(s.At.X, s.At.Z), at) < 9f)) (least, best) = (ways[i], i);
+            if (best < 0) return;
+            bot.Go(reach.Middle(best), 1.2f);
+            bot.Draw(reach.Middle(best), 1f, 6f);
+        }
+
+        /// <summary>Lets go of all it carries, away from everything.</summary>
+        private void Empty(Vector2 from) => bot.Pour(At + (At - from), 4f);
+
+        public Result OpensTheGate()
+        {
+            Vector2 way = Vector2.Normalize(work.To - work.At);
+            double before = Tinker.Fluid(land, work.At, work.Size + 1f);
+            // What comes out may take somebody along who stands there, before the gate is as light as it should be.
+            for (int tries = 0; tries < 3 && Thing().Full > Sinker.Hangs; tries++)
+            {
+                Empty(work.At);
+                if (!Near(work.To, 5.2f, way)) break;
+                bot.Draw(work.To, 1f, 5f);
+                bot.Look(work.First);
+            }
+            bot.Wait(20f);
+            double after = Tinker.Fluid(land, work.At, work.Size + 1f);
+            return Told("lets the lake out", "m3 in the lake", before, after, after < 0.6 * before);
+        }
+
+        public Result PullsThePlug()
+        {
+            Empty(work.At);
+            double before = land.Grid.CubicMetresOf(land.DrainedUnits);
+            if (Near(work.At, 3f)) bot.Draw(work.At, 1f, 5f);
+            bot.Look(work.First);
+            // Whoever is full now must not stay on top of it.
+            Near(work.At, work.Size + 1f, null, 8f);
+            bot.Wait(10f);
+            double after = land.Grid.CubicMetresOf(land.DrainedUnits);
+            return Told("pulls the plug", "m3 drained", before, after, after > before + 50);
+        }
+
+        /// <summary>By way of two that hang there, onto something that is too high to jump.</summary>
+        public Result ClimbsUp(Vector2 top, float wide)
+        {
+            Empty(Of());
+            double before = Body.At.Y, wanted = land.GroundAt(top.X, top.Y);
+            bool up = false;
+            for (int tries = 0; tries < 3 && !up; tries++)
+            {
+                if (!Near(Of(), 3.2f)) break;
+                bot.Look(work.First);
+                if (!bot.Leap(Of(), work.First)) continue;
+                bot.Look(work.First + 1);
+                if (!bot.Leap(Of(1), work.First + 1)) continue;
+                Vector2 on = top + Vector2.Normalize(Of(1) - top) * MathF.Max(wide - 1.6f, 0f);
+                bot.Leap(on);
+                up = Body.At.Y > wanted - 2 && Vector2.Distance(At, top) < wide + 2.5f;
+            }
+            return Told("climbs up", "m high", before, Body.At.Y, up);
+        }
+
+        public Result LiftsOneOfTwo()
+        {
+            Empty(work.To);
+            int low = Thing().At.Y < Thing(1).At.Y ? 0 : 1;
+            double before = Thing(low).At.Y;
+            if (Near(Of(low), 5f, Vector2.Normalize(Of(low) - Of(1 - low)))) bot.Draw(Of(low), 1f, 1.5f);
+            bot.Look(work.First + low);
+            bot.Wait(6f);
+            return Told("lifts one of two", "m high", before, Thing(low).At.Y, Thing(low).At.Y > before + 2);
+        }
+
+        public Result ShakesItDown()
+        {
+            Drink();
+            double before = Thing().At.Y;
+            for (int tries = 0; tries < 3 && Thing().At.Y > before - 2; tries++)
+            {
+                if (!Near(work.At, work.Size + 1.2f, Vector2.Normalize(At - work.At))) break;
+                bot.Push(work.At, 0.6f);
+                bot.Slam(2);
+                bot.Look(work.First);
+                bot.Wait(2f);
+            }
+            return Told("shakes it down", "m high", before, Thing().At.Y, Thing().At.Y < before - 2);
+        }
+
+        public Result DigsInIt()
+        {
+            Drink();
+            if (!Near(work.At, 0.5f)) Near(work.At, 0.35f * work.Size);
+            Vector2 at = At;
+            var before = Around(at);
+            bot.Slam(3);
+            bot.Wait(2f);
+            double moved = 0.5 * Around(at).Zip(before, (a, b) => MathF.Abs(a - b)).Sum();
+            return Told("digs in it", "m3 moved", 0, moved, moved > 1.5);
+        }
+
+        /// <summary>How much ground there is in each cell about a place, in m³.</summary>
+        private float[] Around(Vector2 at)
+        {
+            FlowGrid grid = land.Grid;
+            float cell = grid.Settings.CellSize;
+            int half = (int)(4f / cell), cx = (int)land.CellX(at.X), cy = (int)land.CellY(at.Y);
+            return [.. from y in Enumerable.Range(cy - half, 2 * half) from x in Enumerable.Range(cx - half, 2 * half) select grid.Is(x, y) ? grid.Ground[grid.At(x, y)] * cell * cell : 0f];
+        }
+
+        public Result StopsTheRiver()
+        {
+            Vector2 cut = Vector2.Distance(Of(), work.At) > Vector2.Distance(Of(), work.To) ? work.At : work.To;
+            double before = Vector2.Distance(Of(), cut);
+            Drink();
+            for (int tries = 0; tries < 4 && Vector2.Distance(Of(), cut) > 2f; tries++)
+            {
+                if (!Near(Of(), 3.2f, Vector2.Normalize(Of() - cut))) break;
+                Shove(cut, 6f);
+                bot.Look(work.First);
+            }
+            bot.Wait(3f);
+            double after = Vector2.Distance(Of(), cut);
+            return Told("stops the river", "m from the cut", before, after, after < 2.2);
+        }
+
+        /// <summary>Pushes it to a place: gets behind it, and walks against it from there.</summary>
+        private void Shove(Vector2 to, float seconds)
+        {
+            float wide = Thing().Radius + 0.35f;
+            for (float t = 0f; t < seconds && Vector2.Distance(Of(), to) > 1f; t += land.Grid.Settings.StepSeconds)
+            {
+                Vector2 it = Of(), way = Vector2.Normalize(to - it), off = At - it, side = new(-way.Y, way.X);
+                float behind = -Vector2.Dot(off, way), aside = Vector2.Dot(off, side);
+                // Round it as long as one is not behind it.
+                Vector2 walks = behind > 0.5f * wide && MathF.Abs(aside) < 0.45f * wide ? way - 0.9f * aside * side
+                    : behind > 0.6f * wide ? -aside * side - 0.4f * way
+                    : -way + (off.Length() < wide + 0.8f ? 0.7f : 0f) * MathF.CopySign(1f, aside) * side;
+                bot.Play.Step(new Wish(Vector2.Normalize(walks)));
+            }
+        }
+
+        public Result GetsOntoIt()
+        {
+            Empty(Of());
+            bool on = false;
+            for (int tries = 0; tries < 4 && !on; tries++)
+            {
+                if (!Near(Of(), 3f)) break;
+                bot.Look(work.First);
+                on = bot.Leap(Of(), work.First);
+            }
+            return Told("gets onto it", "on it", 0, on ? 1 : 0, on);
+        }
+
+        public Result SinksIt()
+        {
+            double before = Thing().Full;
+            for (int tries = 0; tries < 3 && Thing().Full < Sinker.Floats; tries++)
+            {
+                Drink();
+                if (!Near(Of(), 4.5f)) break;
+                bot.Pour(Of(), 1.2f);
+                bot.Look(work.First);
+            }
+            bot.Wait(2f);
+            return Told("sinks it", "full", before, Thing().Full, Thing().Full >= Sinker.Floats);
+        }
+    }
+}

@@ -8,7 +8,7 @@ namespace SecretGame.Core.Bots;
 /// Goes from where it is to a place, as somebody would who has never been here: straight on, looking only a few steps ahead, jumping at what is
 /// too high, and trying another way when it gets nowhere. When nothing helps for a long time it lets go of some of its weight, because whoever is lighter
 /// gets higher. It has the same buttons as a person and is as slow to react, and it knows no paths.
-/// So if it ever cannot get out of somewhere, neither could a person who does not think long about it.
+/// So if it ever cannot get out of somewhere, neither could a person who does not think long about it. Only on lands with bays and holes it is given a <see cref="Guide"/>.
 /// </summary>
 public sealed class Crosser
 {
@@ -18,11 +18,13 @@ public sealed class Crosser
     private readonly Rng _start;
     private Rng _rng;
     private Wish _wish;
-    private Vector2 _since, _detour;
+    private Vector2 _detour;
     private int _steps, _detourFor, _jumpFor, _restFor, _tries, _noNearer, _pourFor;
-    private float _nearest;
+    private float _nearest, _before;
 
     public Vector2 Goal { get; set; }
+    /// <summary>Who tells it which way to go, if anybody does.</summary>
+    public Guide? Guide { get; private set; }
     /// <summary>How often it got nowhere for a while and had to try something else.</summary>
     public int Detours { get; private set; }
     /// <summary>How often it saw no other way than to let go of some weight.</summary>
@@ -30,9 +32,9 @@ public sealed class Crosser
 
     public Crosser(ulong seed) => _rng = _start = Rng.For(seed, "crosser");
 
-    public void Begin(Vector2 goal)
+    public void Begin(Vector2 goal, Guide? guide = null)
     {
-        Goal = goal;
+        (Goal, Guide) = (goal, guide);
         (_steps, _detourFor, _jumpFor, _restFor, _tries, Detours) = (0, 0, 0, 0, 0, 0);
         (_noNearer, _pourFor, _nearest, Pours) = (0, 0, float.MaxValue, 0);
         _wish = default;
@@ -41,13 +43,15 @@ public sealed class Crosser
     public Wish Decide(Body body, IGround ground)
     {
         var at = new Vector2(body.At.X, body.At.Z);
-        if (_steps == 0) _since = at;
         bool looks = _steps++ % Reaction == 0;
         if (!looks) return _wish = _wish.Again;
 
         Vector2 to = Goal - at;
         float far = to.Length();
-        Vector2 way = far > 1e-3f ? to / far : Vector2.UnitY;
+        bool leaps = false;
+        if (Guide != null && far > 1.5f && Guide.Far(at) is var left && left < 1e6f) (to, far) = (Guide.Toward(at, out leaps), MathF.Max(left, far));
+        Vector2 way = to.LengthSquared() > 1e-6f ? Vector2.Normalize(to) : Vector2.UnitY;
+        if (_steps == 1) _before = far;
         // For a quarter of a minute it has been no nearer than before.
         if (far < _nearest - 1f) (_nearest, _noNearer) = (far, 0);
         else if (++_noNearer > 150 && body.Weight > 0.05f)
@@ -59,7 +63,7 @@ public sealed class Crosser
         // Every second and a half: has it come any nearer than a step or two?
         if (_steps % (15 * Reaction) == 1 && _steps > 1)
         {
-            if ((Goal - _since).Length() - far < 1.2f && far > 2f)
+            if (_before - far < 1.2f && far > 2f)
             {
                 Detours++;
                 _tries++;
@@ -69,7 +73,7 @@ public sealed class Crosser
                 _detourFor = 6 + _rng.Next(6 + 3 * Math.Min(_tries, 6));
             }
             else _tries = 0;
-            _since = at;
+            _before = far;
         }
         if (_detourFor > 0) { _detourFor--; way = _detour; }
 
@@ -87,7 +91,7 @@ public sealed class Crosser
         var pressed = Deeds.None;
         if (_restFor > 0) _restFor--;
         if (_jumpFor > 0) { _jumpFor--; held |= Deeds.Jump; }
-        else if (_restFor == 0 && body.OnGround && (near > 1.6f * MathF.Min(grip, 1.8f) * 0.8f || body.Losing || _detourFor > 0 && _rng.Chance(0.4f)))
+        else if (_restFor == 0 && body.OnGround && (leaps || near > 1.6f * MathF.Min(grip, 1.8f) * 0.8f || body.Losing || _detourFor > 0 && _rng.Chance(0.4f)))
         {
             pressed |= Deeds.Jump;
             held |= Deeds.Jump;

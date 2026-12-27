@@ -3,6 +3,7 @@ using System.Numerics;
 using SecretGame.Core.Bots;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
+using SecretGame.Core.Lands;
 using SecretGame.Core.Util;
 
 namespace SecretGame.Kit;
@@ -109,16 +110,19 @@ internal static class Walk
         return new Rough(high - low, slopes / all, (float)steep / all, (float)steeper / all, ledges * 100f / way, highs * 100f / way);
     }
 
-    private readonly record struct Trip(bool Arrived, bool Fell, float Far, float Seconds, int Detours, int Pours, float Stop, Vector2 StopAt, Look Look);
+    internal readonly record struct Trip(bool Arrived, bool Fell, float Far, float Seconds, int Detours, int Pours, float Stop, Vector2 StopAt, Look Look);
 
     /// <summary>What the eye saw of a trip: for how much of it the body was hidden and for how long at a time, how close it came to the ground, how fast it turned, and how steeply it looked.</summary>
-    private readonly record struct Look(float Hidden, float Longest, float Clear, float Turned, float Steep, Vector2 At);
+    internal readonly record struct Look(float Hidden, float Longest, float Clear, float Turned, float Steep, Vector2 At);
 
-    private static Trip Cross(IGround ground, float weight, ulong seed)
+    /// <param name="reach">If somebody knows the way: where one can get to. Trips then go between places in reach of each other.</param>
+    /// <param name="places">Which of its places those are.</param>
+    internal static Trip Cross(IGround ground, float weight, ulong seed, Reach? reach = null, IReadOnlyList<int>? places = null)
     {
         Rng rng = Rng.For(seed, "trips");
         Vector2 Place()
         {
+            if (reach != null && places != null) return reach.Middle(places[rng.Next(places.Count)]);
             Vector2 at;
             do at = new Vector2(rng.Range(-44f, 44f), rng.Range(-44f, 44f)); while (!ground.Has(at.X, at.Y) || !ground.Has(at.X + 1f, at.Y) || !ground.Has(at.X - 1f, at.Y) || !ground.Has(at.X, at.Y + 1f) || !ground.Has(at.X, at.Y - 1f));
             return at;
@@ -128,7 +132,7 @@ internal static class Walk
         var body = new Body { Weight = weight };
         body.Drop(new Vector3(from.X, ground.GroundAt(from.X, from.Y) + 1f, from.Y));
         var bot = new Crosser(seed);
-        bot.Begin(to);
+        bot.Begin(to, reach != null ? new Guide(reach, to) : null);
         const float patience = 90f;
         float worst = 0f;
         Vector2 anchor = from, worstAt = from;

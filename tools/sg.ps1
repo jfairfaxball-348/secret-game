@@ -252,6 +252,14 @@ switch ($command) {
         Build-Kit
         & $KitExe lab "--out=$Captures\$name.png" @rest; exit $LASTEXITCODE
     }
+    'lands'  {
+        # .\sg lands [NAME] [--seeds=24] [--from=1] [--form=all|NAME] [--columns=6] [--panel=320] [--list] [--reach=0.5] [--tries=8]
+        # Makes many grounds, looks each of them over and says how many are good. With a name it draws maps of them as well. Fails if one is no good.
+        Build-Kit
+        $out = @()
+        if ($rest.Count -and -not $rest[0].StartsWith('--')) { $out = @("--out=$Captures\$($rest[0]).png"); $rest = @($rest | Select-Object -Skip 1) }
+        & $KitExe lands @out @rest; exit $LASTEXITCODE
+    }
 
     'walk'   {
         # .\sg walk [--feel] [--trips=20] [--seed=1,2,3] [--land=hollow,hill,dam] [--worn=300] [--weights=0,0.5,1] [--worst]
@@ -333,6 +341,7 @@ switch ($command) {
   .\sg hands      keys and controller do the same
   .\sg react      how soon a press is answered       --react=20 --rates=60,30
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
+  .\sg lands      make many grounds and draw maps     NAME --seeds=24 --from=1 --form=all
   .\sg walk       numbers of moving, and bots         --feel --trips=20 --seed=1,2,3 --worst
   .\sg tinker     let a bot try everything            --seed=2 --each
   .\sg spar       let bots measure themselves         --fights=12 --only=skilled --tell=0 --toys --each

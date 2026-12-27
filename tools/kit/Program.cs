@@ -3,7 +3,7 @@ using SecretGame.Kit;
 // Developer kit. Each verb prints plain text and returns a meaningful exit code.
 if (args.Length == 0)
 {
-    Console.WriteLine("verbs: state | stage | bench | lab | walk | tinker | spar | swatch | display-off");
+    Console.WriteLine("verbs: state | stage | bench | lab | lands | walk | tinker | spar | swatch | display-off");
     return 2;
 }
 string[] rest = args[1..];
@@ -13,6 +13,7 @@ return args[0] switch
     "stage" => Stage.Run(rest),
     "bench" => Bench.Run(rest),
     "lab" => Lab.Run(rest),
+    "lands" => Atlas.Run(rest),
     "walk" => Walk.Run(rest),
     "tinker" => Tinkering.Run(rest),
     "spar" => Sparring.Run(rest),

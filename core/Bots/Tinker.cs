@@ -14,10 +14,13 @@ public sealed class Tinker(Playing play, ulong seed = 1)
     private readonly Crosser _legs = new(seed);
 
     public Playing Play { get; } = play;
+    /// <summary>Who tells it the way, if it needs that.</summary>
+    public Scout? Scout { get; init; }
     /// <summary>What it did and where it was then, for whoever wants to know what went wrong.</summary>
     public List<string> Diary { get; } = [];
     private void Note(string what) => Diary.Add($"{Play.Seconds,6:F1} s  {what}: at {Body.At.X:F1}, {Body.At.Z:F1}, {Body.At.Y:F1} high, {Play.Exchange.Weight:F2} full");
-    private void Look(int sinker)
+    /// <summary>Puts into the diary how one of them is.</summary>
+    public void Look(int sinker)
     {
         Sinker s = Play.Land.Sinkers.All[sinker];
         Diary.Add($"          number {sinker} is at {s.At.X:F1}, {s.At.Z:F1}, {s.At.Y:F1} high, {s.Full:F2} full{(s.Rests ? ", and stands" : "")}");
@@ -30,7 +33,7 @@ public sealed class Tinker(Playing play, ulong seed = 1)
     /// <summary>Goes there. Returns whether it got there in time.</summary>
     public bool Go(Vector2 to, float near = 1.2f, float patience = 45f)
     {
-        _legs.Begin(to);
+        _legs.Begin(to, Scout?.To(to, Play.Exchange.Weight));
         for (float t = 0f; t < patience; t += Play.Land.Grid.Settings.StepSeconds)
         {
             if ((to - At).Length() < near && Body.OnGround) { Note($"got to {to.X:F0}, {to.Y:F0}"); return true; }
