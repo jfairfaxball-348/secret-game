@@ -33,7 +33,21 @@ public sealed partial class Figurine : MeshInstance3D
         Mesh = Made(build == Build.Default ? Ahead.Figure.Result : Idol.Shape(build).Triangles(Idol.Cell));
     }
 
-    private static ArrayMesh Made(Solid.Mesh solid)
+    /// <summary>One more of the same shape.</summary>
+    public Figurine(Figurine like, Heavens heavens, LandView land)
+    {
+        (Build, _rest, _top) = (like.Build, like._rest, like._top);
+        _joints = ImageTexture.CreateFromImage(_image);
+        MaterialOverride = _material = new ShaderMaterial { Shader = Shaders.Load("res://shaders/figure.gdshader") };
+        heavens.Dress(_material);
+        land.Dress(_material);
+        _material.SetShaderParameter("joints", _joints);
+        _material.SetShaderParameter("shoulders", _rest[Joint.ShoulderL].Y);
+        Mesh = like.Mesh;
+    }
+
+    /// <summary>A shape that bends with its bones, for figure.gdshader.</summary>
+    internal static ArrayMesh Made(Solid.Mesh solid)
     {
         static Vector3[] Three(System.Numerics.Vector3[] from) => MemoryMarshal.Cast<System.Numerics.Vector3, Vector3>(from).ToArray();
         var arrays = new Godot.Collections.Array();
@@ -48,13 +62,14 @@ public sealed partial class Figurine : MeshInstance3D
             .Take(arrays, (Mesh.ArrayFormat)(four << (int)Mesh.ArrayFormat.FormatCustom0Shift | four << (int)Mesh.ArrayFormat.FormatCustom1Shift));
     }
 
-    private static readonly StringName Level = "level", Slosh = "slosh";
+    internal static readonly StringName Level = "level", Slosh = "slosh", Stirs = "stirs";
 
     /// <param name="pose">Where its joints are, in the world.</param>
     /// <param name="root">Any place close to it.</param>
     /// <param name="weight">How full it is, 0 to 1.</param>
     /// <param name="slosh">How the level of what is in it slopes to its left and to the front.</param>
-    public void Show(Pose pose, Vector3 root, float weight, Vector2 slosh)
+    /// <param name="stirs">How much that stirs, 0 to 1.</param>
+    public void Show(Pose pose, Vector3 root, float weight, Vector2 slosh, float stirs)
     {
         Span<System.Numerics.Vector4> rows = MemoryMarshal.Cast<byte, System.Numerics.Vector4>(_bytes.AsSpan());
         pose.Write(_rest, rows);
@@ -67,7 +82,8 @@ public sealed partial class Figurine : MeshInstance3D
         _image.SetData(3, Build.Bones, false, Image.Format.Rgbaf, _bytes);
         _joints.Update(_image);
         Position = root;
-        _material.SetShaderParameter(Level, Mathf.Lerp(-0.20f, _top, weight));
-        _material.SetShaderParameter(Slosh, slosh);
+        SetInstanceShaderParameter(Level, Mathf.Lerp(-0.20f, _top, weight));
+        SetInstanceShaderParameter(Slosh, slosh);
+        SetInstanceShaderParameter(Stirs, stirs);
     }
 }

@@ -27,6 +27,11 @@ public struct Order
     public float Wide, Tall;
 }
 
+/// <summary>Some of what somebody carried, as it leaves them, for whoever shows that.</summary>
+/// <param name="Much">In m³.</param>
+/// <param name="Taken">Somebody else has it now, and it never comes down.</param>
+public readonly record struct Gout(Vector3 From, Vector3 Speed, float Much, bool Taken);
+
 /// <summary>
 /// What passes between somebody and a land: what they pour and draw, and how they press on it, dent it, and push what stands on it. The land may run on a
 /// thread of its own, so everything is set down here first, handed over between two steps (<see cref="HandOver"/>), and carried out before each step
@@ -109,6 +114,7 @@ public sealed class Exchange(Land land, IShows? shows = null, float most = Vesse
     {
         long units = land.Grid.UnitsOf(MathF.Max(metres, 0f));
         if (units <= 0) return;
+        if (Content > 0f) Gouts.Add(new Gout(from, speed, MathF.Min(metres, Content), into != null));
         _losing.Add(new Loss(units, from, speed, spreads, into));
         _owed += units;
         Weigh();
@@ -117,10 +123,14 @@ public sealed class Exchange(Land land, IShows? shows = null, float most = Vesse
     /// <summary>All that they still have is let go of there, to the last unit.</summary>
     public void LoseAll(Vector3 from, Vector3 speed, float spreads = 0.9f)
     {
+        if (Content > 0.05f) Gouts.Add(new Gout(from, speed, Content, false));
         _losing.Add(new Loss(long.MaxValue, from, speed, spreads, null));
         _owed = _seen;
         Weigh();
     }
+
+    /// <summary>What has left them in this step of whoever steps everybody.</summary>
+    public List<Gout> Gouts { get; } = [];
 
     private void Weigh() => Weight = (float)((double)Math.Max(_seen - _owed, 0) / _most);
 
@@ -156,6 +166,21 @@ public sealed class Exchange(Land land, IShows? shows = null, float most = Vesse
         return room;
     }
 
+    /// <summary>What is knocked out of somebody flies in several pieces, one for so much of it, or it would stand as a hill where it comes down.</summary>
+    private const float Piece = 0.7f;
+
+    /// <summary>In how many pieces so much flies, in m³.</summary>
+    public static int Pieces(float metres) => Math.Clamp((int)MathF.Ceiling(metres / Piece), 1, 9);
+
+    /// <summary>How fast each of them goes, if all of it together goes that fast. The first one goes straight on, and the others round about it.</summary>
+    public static Vector3 Strays(Vector3 speed, int which, int many)
+    {
+        if (which == 0) return speed;
+        float off = MathF.Sqrt((float)which / many) * (1.2f + 0.26f * speed.Length());
+        var (sin, cos) = MathF.SinCos(which * 2.39996f);
+        return speed + new Vector3(cos * off, 0.4f * off * (which * 3 % 5 * 0.5f - 1f), sin * off);
+    }
+
     /// <summary>What was lost leaves them: into the air, or into somebody else.</summary>
     private void Part()
     {
@@ -171,7 +196,15 @@ public sealed class Exchange(Land land, IShows? shows = null, float most = Vesse
                 other._carried += room;
                 units -= room;
             }
-            land.Flights.Throw(loss.From, loss.Speed, loss.Spreads, units);
+            float metres = (float)land.Grid.CubicMetresOf(units);
+            int many = Pieces(metres);
+            float wide = MathF.Max(loss.Spreads, 1.35f * MathF.Sqrt(metres / many));
+            for (int i = 0; i < many; i++)
+            {
+                long part = units / (many - i);
+                units -= part;
+                land.Flights.Throw(loss.From, Strays(loss.Speed, i, many), wide, part);
+            }
         }
         _losses.Clear();
     }

@@ -457,7 +457,7 @@ public sealed class Bearing
     // ---- where the joints are --------------------------------------------------------------------------
 
     /// <summary>Forward, to its left and up, for something turned by "yaw", then leaning forward, then leaning to its left.</summary>
-    private static void Frame(float yaw, float pitch, float roll, out Vector3 front, out Vector3 left, out Vector3 up)
+    internal static void Frame(float yaw, float pitch, float roll, out Vector3 front, out Vector3 left, out Vector3 up)
     {
         var (sy, cy) = MathF.SinCos(yaw);
         var (sp, cp) = MathF.SinCos(pitch);

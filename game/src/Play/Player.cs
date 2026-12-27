@@ -17,21 +17,30 @@ namespace SecretGame.Game.Play;
 /// </summary>
 public sealed partial class Player : Node3D
 {
-    private readonly record struct Shown(Num3 At, Num3 Eye, Num3 Target, float Fov, Num3 Drop, Num2 Slosh, Num3 From, Num3 Bob);
+    private readonly record struct Shown(Num3 At, Num3 Eye, Num3 Target, float Fov, Num3 Drop, Num2 Slosh, Num3 From, Num3 Bob, float Size);
 
     private readonly LandView _view;
     private readonly Controls _controls;
+    private readonly Fray _fray;
+    private readonly FoeView _foes;
     private readonly Somebody _who;
     private readonly Camera3D _camera;
-    private readonly Figurine _figure;
+    private readonly Figurine _figure, _husk;
     private readonly Tether _tether;
     private readonly Cord _cord = new();
     private readonly Plumb _plumb = new();
     private readonly Traces _traces;
+    private readonly Wakes _wakes;
     private readonly Likeness _likeness = new(Build.Default);
     private readonly Veil _veil;
     private readonly Hints _hints;
-    private readonly Pose _drawn = new();
+    private readonly Pose _drawn = new(), _left = new();
+    /// <summary>How much the bob is held by the hand and not by the hip, 0 to 1, and where it was when it was last swung, as seen from the feet.</summary>
+    private float _held;
+    private Num3 _swung;
+    /// <summary>For how long what a slip left behind has stood there, and where.</summary>
+    private float _shed = 9f;
+    private Num3 _shedAt;
     private Pose _poseBefore = new(), _poseNow = new();
     private Num3[] _cordBefore = new Num3[Cord.Points], _cordNow = new Num3[Cord.Points];
     private readonly Func<Num2, Num2> _meant;
@@ -44,21 +53,28 @@ public sealed partial class Player : Node3D
     private float _haze;
 
     public Body Body => _who.Body;
+    /// <summary>Everybody who is there.</summary>
+    public Fray Fray => _fray;
     public Onlooker Eye { get; }
     /// <summary>Where the picture is taken from, if not from the eye: from place, target and width of view as seen by whoever films it.</summary>
     public Func<Vector3, (Vector3 Eye, Vector3 Target, float Fov)>? Filmed { get; set; }
+    /// <summary>Who decides what to do, if not the hands on the keys: a bot, asked before every step.</summary>
+    public Func<Fray, Wish>? Led { get; set; }
 
-    public Player(LandView view, Heavens heavens, Controls controls, Exchange exchange, Camera3D camera, Hints hints)
+    /// <param name="fray">With everybody in it who will ever be there.</param>
+    public Player(LandView view, Heavens heavens, Controls controls, Fray fray, Camera3D camera, Hints hints)
     {
-        (_view, _controls, _camera) = (view, controls, camera);
-        _who = new Somebody(view.Seen, exchange);
+        (_view, _controls, _camera, _fray, _who) = (view, controls, camera, fray, fray.Who);
         AddChild(_hints = hints);
         Eye = new Onlooker(heavens.Towards.In());
         _meant = Eye.Meant;
         AddChild(_figure = new Figurine(Build.Default, heavens, view));
         AddChild(_tether = new Tether(heavens, view));
+        AddChild(_husk = new Figurine(_figure, heavens, view));
+        AddChild(_foes = new FoeView(fray, view, heavens));
+        AddChild(_wakes = new Wakes(1 + fray.Foes.Count, heavens));
         view.Know(_likeness.Picture);
-        AddChild(_traces = new Traces(view, heavens, controls, _who, Eye, _likeness));
+        AddChild(_traces = new Traces(view, heavens, controls, fray, _foes, Eye, _likeness));
         AddChild(_veil = new Veil(heavens));
     }
 
@@ -77,6 +93,7 @@ public sealed partial class Player : Node3D
         Eye.Begin(Body, yaw);
         _cord.Begin(Body, _who.Bearing.Pose);
         _plumb.Begin(Body, _who.Bearing.Pose);
+        (_held, _swung) = (0f, _plumb.At - Body.At);
         for (int i = 0; i < 2; i++) Remember();
         _clock = 0;
         Draw(1f);
@@ -90,7 +107,48 @@ public sealed partial class Player : Node3D
         _who.Bearing.Pose.CopyTo(_poseNow);
         _cord.CopyTo(_cordNow);
         _before = _now;
-        _now = new Shown(Body.At, Eye.Eye, Eye.Target, Eye.Fov, _who.Bearing.Drop, _who.Bearing.Slosh, _plumb.From, _plumb.At);
+        Num3 hand = _who.Bearing.Pose[Joint.FingersR];
+        _now = new Shown(Body.At, Eye.Eye, Eye.Target, Eye.Fov, _who.Bearing.Drop, _who.Bearing.Slosh, Num3.Lerp(_plumb.From, hand, _held), Num3.Lerp(_plumb.At, Body.At + _swung, _held), _who.Swing.Size * _held);
+    }
+
+    /// <summary>The bob goes from the hip to the hand when it is to be swung, and home afterwards.</summary>
+    private void Swings()
+    {
+        Swing swing = _who.Swing;
+        bool busy = swing.Busy;
+        if (busy) _swung = swing.Bob - Body.At;
+        else if (_held >= 1f) _plumb.Take(Body.At + _swung, Body.Speed);
+        _held = busy ? MathF.Min(_held + Body.StepSeconds / 0.05f, 1f) : MathF.Max(_held - Body.StepSeconds / 0.10f, 0f);
+        _wakes.Step(0, Body.At + _swung, busy && (swing.Stage == Stage.Flies || swing.Fell) ? swing.Size : 0f);
+        foreach (Foe foe in _fray.Foes) _wakes.Step(1 + foe.Which, foe.Tip, foe.Mood == Mood.Strikes || foe.Fell ? foe.Kind switch { Kind.Ewer => 0.13f, Kind.Toller => 0.42f, _ => 0f } : 0f);
+        if ((Body.Tidings & Tidings.Slipped) != 0 && Body.Weight > 0.02f)
+        {
+            // What it was a moment ago.
+            _poseNow.CopyTo(_left);
+            (_shed, _shedAt) = (0f, _now.At);
+        }
+        else if (_who.Halts <= 0f) _shed += Body.StepSeconds;
+    }
+
+    /// <summary>What the eye should have in the picture besides, as seen from the body, and how much goes on there, 0 to 1.</summary>
+    private Num2 Minds(out float throng)
+    {
+        Num3 at = Body.At;
+        Num2 to = default;
+        float all = 0f;
+        foreach (Foe foe in _fray.Foes)
+        {
+            if (!foe.Awake) continue;
+            var off = new Num2(foe.At.X - at.X, foe.At.Z - at.Z);
+            float near = Math.Clamp(1f - off.Length() / 17f, 0f, 1f);
+            near = near * near * (3f - 2f * near);
+            to += off * near;
+            all += near;
+        }
+        throng = MathF.Min(0.55f * all, 1f);
+        Num3 busy = (_who.Pouring > 0f ? _who.Aim.Place : _who.Drawing > 0f ? _who.Aim.Source : at) - at;
+        if (_who.Known(_who.Heeds, out Other one)) return one.From(at);
+        return busy != default ? new Num2(busy.X, busy.Z) : to / MathF.Max(all, 0.6f);
     }
 
     /// <summary>Where the time goes, for measuring.</summary>
@@ -111,13 +169,15 @@ public sealed partial class Player : Node3D
             Tidings tidings = Tidings.None;
             for (int i = 0; i < due; i++, wish = wish.Again)
             {
-                _who.Step(wish);
+                _fray.Step(Led?.Invoke(_fray) ?? wish);
+                _foes.Step();
                 tidings |= Body.Tidings;
                 _cord.Step(Body, _who.Bearing.Pose, _who.Ground, _who.Hoisted);
                 _plumb.Step(Body, _who.Bearing.Pose, _who.Ground);
+                Swings();
                 _traces.Step();
-                Num3 busy = (_who.Pouring > 0f ? _who.Aim.Place : _who.Drawing > 0f ? _who.Aim.Source : Body.At) - Body.At;
-                Eye.Heeds = new Num2(busy.X, busy.Z);
+                Eye.Heeds = Minds(out float throng);
+                (Eye.Throng, Eye.Holds) = (throng, _who.Heeds >= 0);
                 Eye.Step(Body, _view.Seen, nudge);
                 Remember();
                 Fall();
@@ -137,15 +197,17 @@ public sealed partial class Player : Node3D
     /// </summary>
     private void Fall()
     {
-        const float gone = 1.3f, back = 0.9f;
+        const float gone = 1.3f, back = 0.9f, up = 2.3f;
         SeenLand land = _view.Seen;
         Num3 at = Body.At;
         if (Body.OnGround && !Body.Losing && !Body.Scrambling && Body.Submerged < 1f && land.Has(at.X - 3f, at.Z - 3f) && land.Has(at.X + 3f, at.Z + 3f))
         {
             if ((_stood += Body.StepSeconds) > 0.6f) (_safe, _safer, _stood) = (_safer, at, 0f);
         }
-        _haze = Body.Lost > 0f ? MathF.Max(_haze, Body.Lost / gone) : MathF.Max(0f, _haze - Body.StepSeconds / back);
-        if (Body.Lost < gone) return;
+        // Whoever is cast off falls the other way, into the same haze.
+        bool cast = Body.Stance == Stance.Cast;
+        _haze = cast ? MathF.Max(_haze, (Body.Since - 0.9f) / (up - 0.9f)) : Body.Lost > 0f ? MathF.Max(_haze, Body.Lost / gone) : MathF.Max(0f, _haze - Body.StepSeconds / back);
+        if (cast ? Body.Since < up : Body.Lost < gone) return;
         // High enough to see where it comes down, and to choose.
         float fast = Body.Tuning.Fastest.At(Body.Weight), high = Math.Clamp(1.5f * fast, 22f, 60f);
         Num3 over = _safe with { Y = land.GroundAt(_safe.X, _safe.Z) + high };
@@ -163,13 +225,23 @@ public sealed partial class Player : Node3D
         _veil.Show(_haze);
         _drawn.Between(_poseBefore, _poseNow, share);
         Num2 slosh = Num2.Lerp(_before.Slosh, _now.Slosh, share);
-        _figure.Show(_drawn, at, Body.Weight, new Vector2(slosh.X, slosh.Y));
+        _figure.Show(_drawn, at, Body.Weight, new Vector2(slosh.X, slosh.Y), _traces.Stirs);
+        // It stands for a moment as they were, and then runs down into the ground.
+        float melts = Math.Clamp((_shed - 0.10f) / 0.34f, 0f, 1f);
+        if (_husk.Visible != melts < 1f) _husk.Visible = melts < 1f;
+        if (melts < 1f)
+        {
+            _husk.Show(_left, _shedAt.Out(), 3f, Vector2.Zero, 1f);
+            _husk.Scale = new Vector3(1f + 0.9f * melts, 1f - melts * melts * 0.97f, 1f + 0.9f * melts);
+        }
+        _wakes.Send(share);
+        _foes.Show(share);
         var (eye, target, fov) = Filmed?.Invoke(at) ?? (Num3.Lerp(_before.Eye, _now.Eye, share).Out(), Num3.Lerp(_before.Target, _now.Target, share).Out(), Mathf.Lerp(_before.Fov, _now.Fov, share));
         _camera.Fov = fov;
         _camera.LookAtFromPosition(eye, target);
         Span<Num3> cord = stackalloc Num3[Cord.Points];
         for (int i = 0; i < cord.Length; i++) cord[i] = Num3.Lerp(_cordBefore[i], _cordNow[i], share);
-        _tether.Show(cord, Num3.Lerp(_before.Drop, _now.Drop, share), Num3.Lerp(_before.From, _now.From, share), Num3.Lerp(_before.Bob, _now.Bob, share), Body.Weight, at, eye);
+        _tether.Show(cord, Num3.Lerp(_before.Drop, _now.Drop, share), Num3.Lerp(_before.From, _now.From, share), Num3.Lerp(_before.Bob, _now.Bob, share), Mathf.Lerp(_before.Size, _now.Size, share), Body.Weight, at, eye);
         _view.Hands(_drawn[Joint.FingersL].Out(), _drawn[Joint.FingersR].Out());
         float pours = _who.Pouring;
         Num3 speed = _who.Aim.Speed;

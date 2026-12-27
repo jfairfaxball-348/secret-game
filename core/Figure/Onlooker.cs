@@ -40,6 +40,11 @@ public sealed class Onlooker
     public float Distance => _distance;
     /// <summary>From the body to the place where its hands are at work, along x and z, or nothing if they are not. It looks there as well, and a little from the side: from right behind, whatever flies there would hide where it comes down.</summary>
     public Vector2 Heeds { get; set; }
+    /// <summary>What it looks at there is somebody whom they have turned to, and it goes round until both are in the picture.</summary>
+    public bool Holds { get; set; }
+    /// <summary>How much goes on round about, 0 to 1. The more, the further away it stays, and the more it looks down on it.</summary>
+    public float Throng { get; set; }
+    private float _throng;
     /// <summary>How much of the shaking the player wants, 0 to 1.</summary>
     public float ShakeShare { get; set; } = 1f;
 
@@ -64,6 +69,7 @@ public sealed class Onlooker
     public void Step(Body body, IGround ground, Vector2 nudge = default)
     {
         if (body.Lost > 0f) { LookAfter(body); return; }
+        if (body.Stance == Stance.Cast) { LookUp(body); return; }
         Vector2 level = body.Level;
         float speed = level.Length();
         bool rests = speed < 0.4f && body.OnGround && body.Wanted == Vector2.Zero && nudge == Vector2.Zero;
@@ -107,6 +113,7 @@ public sealed class Onlooker
         {
             float a = MathF.Atan2(Cross(ahead, Heeds), Vector2.Dot(ahead, Heeds)), best = a >= 0f ? 0.42f : -0.42f;
             if (MathF.Abs(a) < 0.42f) drift = (best - a) * 1.8f * (1f - Smooth(speed, 4f));
+            else if (Holds && MathF.Abs(a) > 0.6f) drift = -(a - MathF.Sign(a) * 0.6f) * 2f;
         }
         float nudged = -nudge.X * 1.9f;
         _turn += (Math.Clamp(pull + room + drift, -1.1f, 1.1f) + nudged - _turn) * Share(nudge.X != 0f ? 0.10f : 0.22f);
@@ -121,10 +128,11 @@ public sealed class Onlooker
         slant += Math.Clamp((above - 3f) * 1.5f, 0f, 30f) + MathF.Min(towards, 8f) * 0.9f;
         if (nudge.Y != 0f) _raised = Math.Clamp(_raised - nudge.Y * 60f * Dt, -18f, 34f);
         else _raised += -_raised * Share(1.6f) * MathF.Min(speed / 4f, 1f);
-        slant = Math.Clamp(slant + _raised, Lowest, 58f);
+        _throng += (Throng - _throng) * Share(0.9f);
+        slant = Math.Clamp(slant + 9f * _throng + _raised, Lowest, 58f);
 
         // As far away as there is a clear view from.
-        float far = Usual + Math.Clamp((speed - 8f) * 0.35f, 0f, 4f) + Math.Clamp((above - 4f) * 0.35f, 0f, 9f) + 2.5f * Smooth(_still - 3f, 5f), least = Steepest;
+        float far = Usual + 3.5f * _throng + Math.Clamp((speed - 8f) * 0.35f, 0f, 4f) + Math.Clamp((above - 4f) * 0.35f, 0f, 9f) + 2.5f * Smooth(_still - 3f, 5f), least = Steepest;
         foreach (float share in Shares)
         {
             least = MathF.Max(Need(ground, _focus, _yaw, far * share), Need(ground, next, _yaw, far * share));
@@ -151,6 +159,15 @@ public sealed class Onlooker
         Eye += (over - Eye) * Share(0.26f);
         _fov += (Wide + 14f - _fov) * Share(0.5f);
         Target += (body.At + new Vector3(0f, Chest, 0f) - Target) * Share(0.09f);
+    }
+
+    /// <summary>Nor does it rise with whoever falls upwards. It stays below, and looks up after them.</summary>
+    private void LookUp(Body body)
+    {
+        Vector2 ahead = Ahead;
+        Eye += new Vector3(-ahead.X, -0.5f, -ahead.Y) * (1.6f * Dt);
+        _fov += (Wide + 10f - _fov) * Share(0.7f);
+        Target += (body.At + new Vector3(0f, Chest, 0f) - Target) * Share(0.22f);
     }
 
     private void Place()

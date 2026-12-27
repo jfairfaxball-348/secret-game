@@ -2,30 +2,42 @@ using System;
 using Godot;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
+using SecretGame.Core.Look;
 using SecretGame.Core.Play;
 using SecretGame.Game.World;
+using Num3 = System.Numerics.Vector3;
 
 namespace SecretGame.Game.Play;
 
 /// <summary>
 /// What the coming and going of somebody looks and feels like: prints and cracks, dust, droplets, and how much of it is felt
-/// in the hands and in the picture. Whoever is light leaves next to nothing. What it does to the land itself is up to <see cref="Somebody"/>.
+/// in the hands and in the picture. Whoever is light leaves next to nothing. What it does to the land itself is up to <see cref="Somebody"/>. The same for the others, and for every blow
+/// between any of them.
 /// </summary>
 public sealed partial class Traces : Node3D
 {
     private readonly Heavens _heavens;
+    private readonly Fray _fray;
+    private readonly FoeView _foes;
     private readonly Somebody _who;
     private readonly Controls _controls;
     private readonly Onlooker _eye;
     private readonly Marks _prints, _breaks;
     private readonly Puffs _puffs;
     private readonly Clods _clods;
+    private readonly Drops _drops;
     private readonly Likeness _likeness;
+    private readonly Num3[] _dragged;
     private float _trail;
+    private int _sprays;
 
-    public Traces(LandView view, Heavens heavens, Controls controls, Somebody who, Onlooker eye, Likeness likeness)
+    /// <summary>How much what is in whoever is played stirs, 0 to 1: a blow has just found them, or one more would be too much.</summary>
+    public float Stirs { get; private set; }
+
+    public Traces(LandView view, Heavens heavens, Controls controls, Fray fray, FoeView foes, Onlooker eye, Likeness likeness)
     {
-        (_heavens, _controls, _who, _eye, _likeness) = (heavens, controls, who, eye, likeness);
+        (_heavens, _controls, _fray, _foes, _who, _eye, _likeness) = (heavens, controls, fray, foes, fray.Who, eye, likeness);
+        _dragged = new Num3[fray.Foes.Count];
         ShaderMaterial Look(string name, int order)
         {
             var look = new ShaderMaterial { Shader = Shaders.Load($"res://shaders/{name}.gdshader"), RenderPriority = order };
@@ -38,7 +50,9 @@ public sealed partial class Traces : Node3D
         AddChild(_prints = new Marks(marks, 200, 3));
         AddChild(_breaks = new Marks(marks, 14, 26));
         AddChild(_puffs = new Puffs(Look("puff", 1)));
-        AddChild(_clods = new Clods(view.Seen, Look("clod", 0)));
+        ShaderMaterial clod = Look("clod", 0);
+        AddChild(_drops = new Drops(view.Seen, clod));
+        AddChild(_clods = new Clods(view.Seen, _drops, clod));
     }
 
     /// <summary>Call after every step of theirs.</summary>
@@ -47,6 +61,11 @@ public sealed partial class Traces : Node3D
         Body body = _who.Body;
         Bearing bearing = _who.Bearing;
         float w = body.Weight, now = _heavens.Now;
+        Stirs = Mathf.Max(Stirs - Body.StepSeconds / 0.18f, 0.45f * Mathf.SmoothStep(0.86f, 0.93f, w) * (0.75f + 0.25f * Mathf.Sin(now * 11f)));
+        foreach (Tale tale in _fray.News) Told(tale, now);
+        foreach (Gout gout in _who.Exchange.Gouts) _drops.Fly(gout, now);
+        foreach (Foe foe in _fray.Foes) if (foe.Mood != Mood.Gone || foe.Exchange.Gouts.Count > 0) Others(foe, _foes[foe.Which], now);
+        if (_who.Halts <= 0f) Swings(_who.Swing, now);
         if (bearing.Stepped >= 0) Tread(bearing.SteppedAt.Out(), bearing.SteppedHard, w, body.Speed.Out(), now);
         Tidings news = body.Tidings;
         if (news != Tidings.None)
@@ -54,7 +73,6 @@ public sealed partial class Traces : Node3D
             Vector3 at = body.At.Out(), speed = body.Speed.Out();
             if ((news & Tidings.Slammed) != 0) Slam(at, body.Impact, w, now);
             else if ((news & Tidings.Landed) != 0) Lands(at, body.Impact, w, now);
-            if ((news & Tidings.Stamped) != 0) Stamp(at, w, now);
             if ((news & Tidings.Jumped) != 0) Push(at, speed, w, now);
             if ((news & Tidings.Slipped) != 0 && body.OnGround) Push(at, speed * 1.4f, w, now);
         }
@@ -80,6 +98,7 @@ public sealed partial class Traces : Node3D
         _breaks.Send();
         _puffs.Send();
         _clods.Send();
+        _drops.Send();
     }
 
     private static System.Numerics.Vector2 Flat(Vector3 at) => new(at.X, at.Z);
@@ -131,18 +150,132 @@ public sealed partial class Traces : Node3D
 
     private void Slam(Vector3 at, float impact, float w, float now)
     {
+        Falls(at, Somebody.Slam(impact, w), w, Bare, now);
         float force = Somebody.Slam(impact, w);
+        _eye.Shake(0.45f + 0.55f * force);
+        _controls.Rumble(0.4f, 0.5f + 0.5f * force, 0.16f + 0.18f * force);
+    }
+
+    /// <summary>What it looks like when something as heavy as that comes down.</summary>
+    /// <param name="bare">On the ground itself, and not on something that stands there.</param>
+    private void Falls(Vector3 at, float force, float w, bool bare, float now)
+    {
         if (Wet(at)) Splash(at, 0.8f + force, 4f + 7.5f * force, 50 + (int)(190f * force));
         else
         {
-            if (Bare) _breaks.Leave(at.X, at.Z, 1.2f + 3.0f * force, 0.09f + 0.22f * force, Silver(w), 1f, 12f + 30f * w, now);
+            if (bare) _breaks.Leave(at.X, at.Z, 1.2f + 3.0f * force, 0.09f + 0.22f * force, Silver(w), 1f, 12f + 30f * w, now);
             _puffs.Ring(at, 9 + (int)(9f * force), 3.0f + 8f * force, 0.5f + 0.9f * force, 0.36f + 0.40f * force, 1.3f + 0.7f * force, now);
             // What rises over it stays longer than what runs away along the ground.
             _puffs.Ring(at, 3 + (int)(4f * force), 0.8f + 1.4f * force, 0.7f + 0.9f * force, 0.30f + 0.30f * force, 1.8f + 1.2f * force, now);
-            if (Bare) _clods.Throw(at, 0.5f + 1.2f * force, 10 + (int)(50f * force), 5.5f + 8f * force, 0.09f + 0.19f * force, 0.25f * Silver(w), now);
+            if (bare) _clods.Throw(at, 0.5f + 1.2f * force, 10 + (int)(50f * force), 5.5f + 8f * force, 0.09f + 0.19f * force, 0.25f * Silver(w), now);
         }
-        _eye.Shake(0.45f + 0.55f * force);
-        _controls.Rumble(0.4f, 0.5f + 0.5f * force, 0.16f + 0.18f * force);
+    }
+
+    // ---- between them ----------------------------------------------------------------------------------
+
+    /// <summary>What they swing comes down, or goes through fluid.</summary>
+    private void Swings(Swing swing, float now)
+    {
+        if (!swing.Busy) return;
+        Vector3 at = swing.Bob.Out();
+        float w = swing.Weight;
+        if (swing.Fell && swing.Now == Sweep.Over) Crack(at, w, now);
+        if (swing.Stage != Stage.Flies || !Wet(at) || ++_sprays % 3 != 0 || at.Y - _who.Ground.GroundAt(at.X, at.Z) - _who.Ground.DepthAt(at.X, at.Z) > 1.1f) return;
+        Splash(at, 0.15f + swing.Size, 2f + 3.5f * w, 2 + (int)(6f * w));
+    }
+
+    private float Near(Vector3 at) => 1f / (1f + 0.012f * (at - _who.Body.At.Out()).LengthSquared());
+
+    private void Told(in Tale t, float now)
+    {
+        Vector3 at = t.At.Out(), way = t.Way.Out();
+        bool mine = t.Who == Fray.Player;
+        float near = Near(at), hard = t.Hard;
+        Foe? foe = t.Who >= 0 ? _fray.Foes[t.Who] : null;
+        Guise? guise = foe == null ? null : _foes[foe.Which];
+        if (mine) Stirs = 1f;
+        switch (t.What)
+        {
+            case What.Struck or What.Robbed:
+                guise?.Flash(0.6f + 0.4f * hard);
+                _clods.Chip(at, way, 0.15f, 0.15f, 3 + (int)(10f * hard), 4f + 5f * hard, 0.05f + 0.07f * hard, now);
+                _puffs.Raise(at, way * 2.5f, 0.30f + 0.5f * hard, 0.22f + 0.2f * hard, 0.5f, now);
+                _eye.Shake(mine ? 0.42f + 0.5f * hard : (0.16f + 0.42f * hard) * near);
+                if (mine) _controls.Rumble(0.5f + 0.4f * hard, 0.5f + 0.5f * hard, 0.16f + 0.12f * hard);
+                else if (t.By == Fray.Player) _controls.Rumble(0.25f + 0.4f * hard, 0.2f + 0.6f * hard, 0.06f + 0.07f * hard);
+                break;
+            case What.Rang:
+                // Nothing went in, and a little of the clay flies back.
+                guise?.Flash(0.25f);
+                _clods.Chip(at, -way, 0.1f, 0.1f, 5, 5f, 0.045f, now);
+                _puffs.Ring(at, 4, 1.8f, 0.20f, 0.22f, 0.4f, now);
+                _eye.Shake(0.24f * near);
+                if (t.By == Fray.Player) _controls.Rumble(0.6f, 0f, 0.05f);
+                break;
+            case What.Cheated:
+                guise?.Flash(0.5f);
+                _drops.Burst(at, 0.2f, 18, 5f, 0.07f, now);
+                _eye.Shake(0.25f * near);
+                _controls.Rumble(0.35f, 0.1f, 0.10f);
+                break;
+            case What.Wafted:
+                for (int i = 0; i < 3; i++) _puffs.Raise(at + way * (0.2f * i), way * (3f + i), 0.35f, 0.16f, 0.55f, now);
+                break;
+            case What.CastOff:
+                guise?.Flash(1f);
+                _drops.Burst(at, 0.2f, 14, 6f, 0.08f, now);
+                _clods.Chip(at, way, 0.2f, 0.3f, 12, 7f, 0.08f, now);
+                _puffs.Ring(foe?.At.Out() ?? _who.Body.At.Out(), 9, 3.6f, 0.45f, 0.30f, 0.9f, now);
+                _eye.Shake(mine ? 0.9f : 0.62f * near);
+                _controls.Rumble(0.6f, mine ? 1f : 0.6f, mine ? 0.4f : 0.2f);
+                break;
+            case What.Broke:
+                float wide = foe?.Wide ?? Somebody.Wide, tall = foe?.Tuning.Tall ?? Somebody.Tall;
+                // Of somebody else nothing stays whole.
+                _clods.Chip(at, Vector3.Zero, wide, 0.45f * tall, foe == null ? 14 : 50, 9f, 0.10f + 0.10f * wide, now);
+                _drops.Burst(at, 0.6f * wide, 34, 10f, 0.10f + 0.06f * wide, now);
+                _puffs.Ring(at, 10, 4.5f, 0.6f, 0.34f, 1.1f, now);
+                _eye.Shake(mine ? 1f : 0.95f * near);
+                _controls.Rumble(0.9f, 0.9f, 0.30f);
+                break;
+            case What.Woke:
+                _breaks.Leave(at.X, at.Z, 1.9f, 0.55f, 0f, 0.8f, 24f, now);
+                _puffs.Ring(at, 8, 1.7f, 0.5f, 0.30f, 1.4f, now);
+                _clods.Throw(at, 0.6f, 24, 5f, 0.13f, 0f, now);
+                _eye.Shake(0.30f * near);
+                _controls.Rumble(0.1f * near, 0.35f * near, 0.25f);
+                break;
+            case What.Fell:
+                Falls(at, 0.75f * hard, foe?.Weight ?? 0f, true, now);
+                _eye.Shake((0.3f + 0.6f * hard) * near);
+                _controls.Rumble(0.4f * near, hard * near, 0.2f);
+                break;
+        }
+    }
+
+    /// <summary>What one of the others leaves behind.</summary>
+    private void Others(Foe foe, Guise guise, float now)
+    {
+        foreach (Gout gout in foe.Exchange.Gouts) _drops.Fly(gout, now);
+        if (!foe.There || foe.Mood == Mood.Sleeps) return;
+        float w = foe.Weight, near = Near(foe.At.Out());
+        foreach (var (place, hard) in guise.Trod)
+        {
+            Vector3 at = place.Out();
+            if (Wet(at)) { Splash(at, 0.10f + 0.15f * hard, 1.3f + 2.6f * hard, 2 + (int)(9f * hard)); continue; }
+            _prints.Leave(at.X, at.Z, 0.16f + 0.75f * hard, 0.03f + 0.10f * hard, Silver(w) * 0.6f, 0.2f + 0.8f * hard, 5f + 18f * hard, now);
+            if (hard > 0.15f) _puffs.Raise(at + Vector3.Up * 0.05f, Vector3.Up * (0.3f + 0.6f * hard), 0.18f + 0.45f * hard, 0.12f + 0.28f * hard, 0.6f + 0.6f * hard, now);
+            if (hard > 0.55f) { _eye.Shake(0.30f * hard * near); _controls.Rumble(0f, 0.25f * hard * near, 0.06f); }
+        }
+        if (foe.Bulk.Impact > 3f && !Wet(foe.At.Out())) _puffs.Ring(foe.At.Out(), 5, 1.4f + 0.2f * foe.Bulk.Impact, 0.35f, 0.24f, 0.8f, now);
+        if (foe.Kind != Kind.Toller || foe.Mood is Mood.Gathers or Mood.Strikes or Mood.Adrift) return;
+        // Its head ploughs along behind it.
+        Num3 tip = foe.Tip;
+        if (Num3.Distance(tip, _dragged[foe.Which]) < 0.55f) return;
+        _dragged[foe.Which] = tip;
+        if (Wet(tip.Out())) { Splash(tip.Out(), 0.3f, 2f, 4); return; }
+        _prints.Leave(tip.X, tip.Z, 0.55f, 0.16f, 0f, 0.35f, 16f, now);
+        _puffs.Raise(tip.Out() + Vector3.Down * 0.25f, Vector3.Up * 0.4f, 0.32f, 0.18f, 0.9f, now);
     }
 
     /// <summary>A sinker has come down, or run into another.</summary>
@@ -167,18 +300,19 @@ public sealed partial class Traces : Node3D
         _controls.Rumble(0.3f * force * near, 0.8f * force * near, 0.10f + 0.16f * force);
     }
 
-    /// <summary>With one foot, from where it stands.</summary>
-    private void Stamp(Vector3 at, float w, float now)
+    /// <summary>What was swung over the head comes down.</summary>
+    private void Crack(Vector3 at, float w, float now)
     {
-        if (Wet(at)) Splash(at, 0.4f, 2.2f + 3f * w, 12 + (int)(26f * w));
-        else
+        if (Wet(at)) Splash(at, 0.4f + 0.3f * w, 2.6f + 4.5f * w, 14 + (int)(60f * w));
+        else if (_who.Ground.Has(at.X, at.Z) && at.Y - _who.Ground.GroundAt(at.X, at.Z) < 1.2f)
         {
-            if (Bare) _breaks.Leave(at.X, at.Z, 0.5f + 1.1f * w, 0.05f + 0.06f * w, Silver(w), 0.4f + 0.6f * w, 6f + 20f * w, now);
-            _puffs.Ring(at, 4 + (int)(4f * w), 1.3f + 2.2f * w, 0.30f + 0.25f * w, 0.16f + 0.22f * w, 0.9f, now);
-            if (Bare && w > 0.3f) _clods.Throw(at, 0.35f, (int)(14f * w), 2.5f + 3f * w, 0.04f + 0.06f * w, 0.3f * Silver(w), now);
+            _breaks.Leave(at.X, at.Z, 0.7f + 1.7f * w, 0.06f + 0.13f * w, Silver(w), 0.5f + 0.5f * w, 6f + 20f * w, now);
+            _puffs.Ring(at, 5 + (int)(5f * w), 1.8f + 3.4f * w, 0.32f + 0.34f * w, 0.18f + 0.26f * w, 0.9f + 0.4f * w, now);
+            _clods.Throw(at, 0.25f + 0.3f * w, 5 + (int)(26f * w), 3.2f + 5f * w, 0.05f + 0.10f * w, 0.3f * Silver(w), now);
         }
-        _eye.Shake(0.15f + 0.35f * w);
-        _controls.Rumble(0.2f, 0.2f + 0.5f * w, 0.09f);
+        else return;
+        _eye.Shake(0.20f + 0.45f * w);
+        _controls.Rumble(0.25f, 0.25f + 0.6f * w, 0.09f + 0.08f * w);
     }
 
     /// <summary>It pushes itself off and away.</summary>

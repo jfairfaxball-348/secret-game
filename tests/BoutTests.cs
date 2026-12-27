@@ -27,7 +27,7 @@ public class BoutTests
     [InlineData(Habit.Drains, 2)]
     [InlineData(Habit.Drenches, 0)]
     [InlineData(Habit.Slips, 0)]
-    [InlineData(Habit.StrikesAndSlips, 2)]
+    [InlineData(Habit.StrikesAndSlips, 1)]
     public void Whoever_does_one_thing_over_and_over_meets_somebody_whom_that_does_not_help_against(Habit habit, int encounter) =>
         Assert.True(Fights(encounter, Skill.Skilled, habit).Count(o => o.Won) <= 2);
 }

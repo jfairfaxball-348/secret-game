@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using Godot;
+using SecretGame.Core.Bots;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Hands;
 using SecretGame.Core.Play;
@@ -42,12 +43,13 @@ public sealed partial class PlayScene : Node3D
     /// --set="Name=value;..." for any <see cref="FlowSettings"/>, --load=file to start from a saved land instead.
     ///
     /// Who is on it: --at=x,z,above,turn for where they begin, how many metres above the ground, and looking which way in degrees, --weight=0.5,
-    /// --act="move:0,1@0.5-3; jump@1.2-1.6" with --by=keys|pad to have it played (see <see cref="Fingers"/>), --pad=name for a controller that is called that,
-    /// --hints to have the hints in pictures too.
+    /// --act="move:0,1@0.5-3; jump@1.2-1.6" with --by=keys|pad to have it played (see <see cref="Fingers"/>), --bot=careless|average|skilled to have it fight by itself
+    /// (see <see cref="Fighter"/>), --pad=name for a controller that is called that,
+    /// --hints to have the hints in pictures too. --foes="ewer:x,z,full,awake,turn; ..." for others, all but the first two numbers as usual if left out, and --foes=none for nobody else.
     ///
     /// From where it is seen, if not as in play: --view=eye x,y,z,target x,y,z for a fixed place, --turn=speed for a circling one,
     /// --side=turn,distance,rise to stay on one side of whoever is played, --near=x,z,turn,distance,rise/... for somebody who stands at that place, seen from
-    /// there; several places take turns of half a second, the first of them until half a second after --near-from=seconds. --fov=how wide in
+    /// there; several places take turns of half a second, the first of them until half a second after --near-from=seconds. --film=number for --side to go by one of the others. --fov=how wide in
     /// degrees, --nobody. --quality=high|middle|low (see <see cref="Quality"/>), --unseen (see <see cref="Shaders"/>).
     /// </summary>
     public PlayScene(RunOptions options)
@@ -76,15 +78,15 @@ public sealed partial class PlayScene : Node3D
         if (_options.Has("pad")) Controls.Pretend(_options.Text("pad", ""));
         if (_options.Has("act")) AddChild(new Fingers(Controls, _options.Text("act", ""), _options.Text("by", "keys") == "pad" ? Device.Pad : Device.Keys));
         AddChild(Heavens = new Heavens(Palette.Half));
-        Exchange? exchange = null;
+        Fray? fray = null;
         Loading.Done("the sky");
         AddChild(View = new LandView(Land, Heavens)
         {
             Exact = _options.Has("out") && !timed,
-            BeforeWork = _ => exchange?.HandOver(),
+            BeforeWork = _ => fray?.HandOver(),
             BeforeStep = land =>
             {
-                exchange?.Act();
+                fray?.Act();
                 if (script.PouringNow(land) is (var x, var y, var flow))
                 {
                     int i = land.Grid.At(Mathf.RoundToInt(land.CellX(x)), Mathf.RoundToInt(land.CellY(y)));
@@ -101,12 +103,14 @@ public sealed partial class PlayScene : Node3D
         bool empty = _options.Has("nobody") || (_view != null || _options.Has("turn")) && !_options.Has("at");
         if (!empty)
         {
-            exchange = new Exchange(Land, View);
+            var exchange = new Exchange(Land, View);
             exchange.Carry(_options.Number("weight", 0.5f));
+            fray = new Fray(Land, View.Seen, new Somebody(View.Seen, exchange), null, _options.Seed);
+            Others(fray);
             var sketch = new Sketch();
             Loading.Done("the little scenes");
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
-            AddChild(Player = new Player(View, Heavens, Controls, exchange, _camera, hints));
+            AddChild(Player = new Player(View, Heavens, Controls, fray, _camera, hints));
             AddChild(_pausing = new Pausing(Controls, sketch, _options.Text("act", "").StartsWith("random:")) { Changed = Follow, Hides = hints });
             Loading.Done("whoever is played");
             if (!alone)
@@ -115,17 +119,43 @@ public sealed partial class PlayScene : Node3D
                 Input.MouseMode = Input.MouseModeEnum.Hidden;
             }
             if (_near.Length > 0) Player.Filmed = at => (at + Vector3.Up * 1.5f + Away(_near[_place][2], _near[_place][3], _near[_place][4]), at + Vector3.Up * 1.5f, _options.Number("fov", 42f));
-            else if (_side is [var turn, var far, var rise]) Player.Filmed = at => (at + Vector3.Up * 1.1f + Away(turn, far, rise), at + Vector3.Up * 1.1f, _options.Number("fov", 42f));
+            else if (_side is [var turn, var far, var rise])
+            {
+                int film = _options.Whole("film", -1);
+                Player.Filmed = at =>
+                {
+                    Vector3 middle = film >= 0 ? fray.Foes[film].Middle.Out() : at + Vector3.Up * 1.1f;
+                    return (middle + Away(turn, far, rise), middle, _options.Number("fov", 42f));
+                };
+            }
             else if (_view != null || _options.Has("turn")) Player.Filmed = _ => Fixed();
             float[] at = _options.Numbers("at") ?? [];
             float Of(int index, float usual) => index < at.Length ? at[index] : usual;
             bool toys = name == "toys" && saved.Length == 0;
+            if (_options.Has("bot"))
+            {
+                string skill = _options.Text("bot", "average");
+                Player.Led = new Fighter(skill == "careless" ? Skill.Careless : skill == "skilled" ? Skill.Skilled : Skill.Average, Habit.None, _options.Seed).Decide;
+            }
             Player.Begin(Of(0, toys ? ToyLand.Start.X : 0f), Of(1, toys ? ToyLand.Start.Y : 0f), Of(2, 45f), Mathf.DegToRad(Of(3, 0f)));
         }
         _camera.MakeCurrent();
         PlaceCamera();
         if (_options.Has("quality")) Controls.Preferences.Quality = _options.Text("quality", "high");
         Follow();
+    }
+
+    /// <summary>Puts the others where they belong, or where the options say.</summary>
+    private void Others(Fray fray)
+    {
+        string asked = _options.Text("foes", "none");
+        if (asked == "none") return;
+        foreach (string one in asked.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string[] parts = one.Split(':');
+            float[] n = parts[1].Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            fray.Add(Enum.Parse<Kind>(parts[0], true), n[0], n[1], n.Length > 2 && n[2] >= 0f ? n[2] : null, n.Length > 3 && n[3] > 0f, n.Length > 4 ? Mathf.DegToRad(n[4]) : 0f);
+        }
     }
 
     /// <summary>For the report of a run: what has been done in it, and how it ended.</summary>
@@ -136,6 +166,7 @@ public sealed partial class PlayScene : Node3D
         facts["at"] = Player.Body.At.Out();
         facts["weight"] = Math.Round(Player.Body.Weight, 3);
         facts["yaw"] = Math.Round(Mathf.RadToDeg(Player.Eye.Yaw), 1);
+        facts["others"] = string.Join(" ", Player.Fray.Foes.Select(f => $"{f.Kind}:{f.Mood}:{f.Weight:0.00}"));
         return facts;
     }
 

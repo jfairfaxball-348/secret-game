@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Look;
+using SecretGame.Core.Play;
 
 namespace SecretGame.Game.World;
 
@@ -17,6 +18,8 @@ internal static class Ahead
     public static readonly Task<byte[]> Silk = Task.Run(() => Swatch.Silk(Patterns)), Matter = Task.Run(() => Swatch.Matter(Patterns));
     public static readonly Task<Solid.Mesh>[] Lumps = [.. Enumerable.Range(0, LoomWeight.Kinds).Select(kind => Task.Run(() => LoomWeight.Shape(kind).Triangles(LoomWeight.Cell)))];
     public static readonly Task<Solid.Mesh> Figure = Task.Run(() => Idol.Shape(Build.Default).Triangles(Idol.Cell));
+    /// <summary>One for each kind of the others.</summary>
+    public static readonly Task<Solid.Mesh>[] Others = [.. Enumerable.Range(0, Mould.Kinds).Select(kind => Task.Run(() => Mould.Of((Kind)kind).Shape()))];
     /// <summary>
     /// Code is slow the first time, for it is compiled then, and again better once it has run thirty times. This gets both over with, on a small land that nobody sees. Otherwise
     /// the first step would hold up the second or third picture for 40 ms.

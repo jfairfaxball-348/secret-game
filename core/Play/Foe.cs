@@ -69,6 +69,8 @@ public abstract class Foe
     protected float Calm;
     /// <summary>How far it is with getting ready to strike, 0 to 1.</summary>
     public float Tell => Mood == Mood.Gathers ? Math.Clamp(Since / Gathering, 0f, 1f) : Mood == Mood.Strikes ? 1f : 0f;
+    /// <summary>How far it has got up out of the ground, 0 to 1.</summary>
+    public float Up => Mood == Mood.Sleeps ? 0f : Mood == Mood.Rises ? Math.Clamp(Since / Fight.Rises, 0f, 1f) : 1f;
     /// <summary>Seconds until its blow can find anybody, if it is about to strike.</summary>
     public float Until => Mood == Mood.Gathers ? MathF.Max(Gathering - Since, 0f) : 0f;
     /// <summary>It strikes in its other way.</summary>
@@ -158,9 +160,10 @@ public abstract class Foe
                 break;
             case Mood.Adrift: Drift(); break;
             case Mood.Cast:
-                Bulk.Shove(new Vector3(0f, (5f + 16f * MathF.Min(Since, 1f)) * Dt, 0f));
-                Bulk.Step(Bulk.Level * 0.5f, 400f, 0.5f, 0f, Ground);
-                if (Since > 4f) Become(Mood.Gone);
+                // Slowly at first, and then as fast as anything falls.
+                if (Bulk.Speed.Y < 38f) Bulk.Shove(new Vector3(0f, (5f + 16f * MathF.Min(Since, 1f)) * Dt, 0f));
+                Bulk.Step(Bulk.Level * 0.5f, Bulk.At.Y - Bulk.Floor + 0.36f * Bulk.Speed.Y, 0.5f, 0f, Ground);
+                if (Since > 3.5f) Become(Mood.Gone);
                 break;
             default:
                 if (Pinned > 0f) Stand();
@@ -246,6 +249,9 @@ public abstract class Foe
 
     /// <summary>Somebody has struck it, or one of those near by, and it will not forget that for a while.</summary>
     internal void Anger(float share = 1f) => Angry = MathF.Max(Angry, Fight.Angry * share);
+
+    /// <summary>Whoever it was angry with is gone.</summary>
+    internal void Forget() => Angry = 0f;
 
     /// <summary>Where whoever is played will be when a blow gets there, if they go on as they do. So running is not enough: they have to do something else.</summary>
     protected Vector3 Soon(Fray fray, float seconds)

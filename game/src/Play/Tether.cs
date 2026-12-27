@@ -42,8 +42,9 @@ public sealed partial class Tether : Node3D
     }
 
     /// <param name="points">Those of the cord.</param>
+    /// <param name="size">How wide the bob is, as a radius in metres, or 0 for as it is when it only hangs there.</param>
     /// <param name="root">Any place close to it.</param>
-    public void Show(ReadOnlySpan<Num3> points, Num3 drop, Num3 from, Num3 bob, float weight, Vector3 root, Vector3 eye)
+    public void Show(ReadOnlySpan<Num3> points, Num3 drop, Num3 from, Num3 bob, float size, float weight, Vector3 root, Vector3 eye)
     {
         Span<Num4> row = MemoryMarshal.Cast<byte, Num4>(_bytes.AsSpan());
         Num3 middle = root.In();
@@ -54,11 +55,18 @@ public sealed partial class Tether : Node3D
         _cordLook.SetShaderParameter(Soaked, Mathf.SmoothStep(0.35f, 1f, weight) * 0.9f);
         _drop.Transform = new Transform3D(Basis.FromScale(Vector3.One * 0.033f), drop.Out());
         // The further away the bob is, the larger, so that it can still be seen where one will come down.
-        Vector3 at = bob.Out();
-        float size = Mathf.Max(1f, (eye - at).Length() / 13f);
-        _bob.Transform = new Transform3D(Basis.FromScale(Vector3.One * size), at + new Vector3(0f, 0.05f * (size - 1f), 0f));
+        Vector3 at = bob.Out(), up = Vector3.Up;
+        float large = Mathf.Max(1f, (eye - at).Length() / 13f);
+        if (size > 0f)
+        {
+            // Swung, its point is on the far side, and weight has run into it.
+            large = Mathf.Max(large, size / 0.034f);
+            up = (from.Out() - at) is var way && way.LengthSquared() > 1e-4f ? way.Normalized() : up;
+        }
+        Vector3 aside = up.Cross(Mathf.Abs(up.Y) < 0.95f ? Vector3.Up : Vector3.Right).Normalized();
+        _bob.Transform = new Transform3D(new Basis(aside * large, up * large, aside.Cross(up) * large), size > 0f ? at + up * (0.03f * large) : at + new Vector3(0f, 0.05f * (large - 1f), 0f));
         _lineLook.SetShaderParameter(From, from.Out());
-        _lineLook.SetShaderParameter(To, at + new Vector3(0f, 0.034f, 0f));
+        _lineLook.SetShaderParameter(To, at + up * (size > 0f ? 0.05f * large : 0.034f));
         _line.CustomAabb = new Aabb(at, Vector3.Zero).Expand(from.Out()).Grow(0.5f);
     }
 

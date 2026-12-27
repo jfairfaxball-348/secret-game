@@ -20,9 +20,9 @@ public sealed class RunOptions
         // the land
         "land", "cells", "seed", "set", "load", "do",
         // who is on it, and how they are played
-        "at", "weight", "act", "by", "pad", "hints", "nobody",
+        "at", "weight", "act", "by", "bot", "pad", "hints", "nobody", "foes",
         // the camera
-        "view", "fov", "near", "near-from", "side", "turn",
+        "view", "fov", "near", "near-from", "side", "film", "turn",
         // how much drawing: high, middle or low
         "quality",
         // as on a machine that has never started the program

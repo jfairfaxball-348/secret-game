@@ -47,10 +47,11 @@ public sealed class Moult(int which, Land land, SeenLand seen, FightTuning fight
                     // Right through them.
                     var off = new Vector2(at.X - Bulk.At.X, at.Z - Bulk.At.Z);
                     float away = MathF.Max(off.Length(), 0.2f);
-                    off *= MathF.Min(away + 0.9f, Tuning.Reach + 1.6f) / away;
+                    off *= MathF.Min(away + 0.9f, Tuning.Reach + 2.5f) / away;
                     Aimed = new Vector3(Bulk.At.X + off.X, at.Y + 0.15f, Bulk.At.Z + off.Y);
                 }
-                Hover(default, 2.2f);
+                // Back and up first, like anything that hangs from a line and is about to swing.
+                Hover(Since < 0.75f * Gathering ? -0.30f * Bulk.Ahead : default, 2.9f);
                 _from = Bulk.At;
                 if (Since >= Gathering) Become(Mood.Strikes);
                 break;

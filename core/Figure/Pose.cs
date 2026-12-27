@@ -53,6 +53,9 @@ public sealed record Build
         (Joint.AnkleL, Joint.ToeL), (Joint.AnkleR, Joint.ToeR),
     ];
 
+    /// <summary>The same as numbers, for whatever knows other makes than this one too.</summary>
+    public static readonly (int From, int To)[] Pairs = [.. Between.Select(b => ((int)b.From, (int)b.To))];
+
     /// <summary>The pose that its shape is made in: upright, facing z, arms a little away from the body. x is its left.</summary>
     public Pose Rest()
     {
@@ -82,11 +85,11 @@ public sealed record Build
     }
 }
 
-/// <summary>Where every joint is at one moment, and which way the front of every bone is turned.</summary>
-public sealed class Pose
+/// <summary>Where every joint is at one moment, and which way the front of every bone is turned. Without numbers it is one of a <see cref="Build"/>.</summary>
+public sealed class Pose(int joints = Build.Joints, int bones = Build.Bones)
 {
-    public readonly Vector3[] Joints = new Vector3[Build.Joints];
-    public readonly Vector3[] Fronts = new Vector3[Build.Bones];
+    public readonly Vector3[] Joints = new Vector3[joints];
+    public readonly Vector3[] Fronts = new Vector3[bones];
 
     public ref Vector3 this[Joint joint] => ref Joints[(int)joint];
 
@@ -107,15 +110,21 @@ public sealed class Pose
     /// For each bone the three rows of what turns a place of the figure at rest into where that place is now. A bone that is longer now than
     /// it was at rest draws out what belongs to it.
     /// </summary>
-    public void Write(Pose rest, Span<Vector4> rows)
+    public void Write(Pose rest, Span<Vector4> rows) => Write(rest, Build.Pairs, default, rows);
+
+    /// <summary>The same for something of another make.</summary>
+    /// <param name="between">The two joints of each bone.</param>
+    /// <param name="wide">How many times as wide as usual each bone is now, or nothing if none is.</param>
+    public void Write(Pose rest, ReadOnlySpan<(int From, int To)> between, ReadOnlySpan<float> wide, Span<Vector4> rows)
     {
-        for (int b = 0; b < Build.Bones; b++)
+        for (int b = 0; b < between.Length; b++)
         {
-            var (from, to) = Build.Between[b];
-            Frame(rest.Joints[(int)from], rest.Joints[(int)to], rest.Fronts[b], out Vector3 up0, out Vector3 side0, out Vector3 front0, out float long0);
-            Frame(Joints[(int)from], Joints[(int)to], Fronts[b], out Vector3 up, out Vector3 side, out Vector3 front, out float long_);
+            var (from, to) = between[b];
+            Frame(rest.Joints[from], rest.Joints[to], rest.Fronts[b], out Vector3 up0, out Vector3 side0, out Vector3 front0, out float long0);
+            Frame(Joints[from], Joints[to], Fronts[b], out Vector3 up, out Vector3 side, out Vector3 front, out float long_);
             float drawn = long_ / MathF.Max(long0, 1e-4f), thin = 1f / MathF.Sqrt(MathF.Max(drawn, 0.2f));
-            Vector3 a = rest.Joints[(int)from], at = Joints[(int)from];
+            if (!wide.IsEmpty) thin *= wide[b];
+            Vector3 a = rest.Joints[from], at = Joints[from];
             // Out of the frame at rest and into the one now.
             Vector3 x = side * (side0.X * thin) + up * (up0.X * drawn) + front * (front0.X * thin);
             Vector3 y = side * (side0.Y * thin) + up * (up0.Y * drawn) + front * (front0.Y * thin);

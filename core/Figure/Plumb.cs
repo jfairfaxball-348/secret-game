@@ -27,6 +27,13 @@ public sealed class Plumb
         (_speed, Out, Touches) = (Vector3.Zero, Short, false);
     }
 
+    /// <summary>It was somewhere else, and comes home from there.</summary>
+    public void Take(Vector3 at, Vector3 speed)
+    {
+        (At, _speed) = (at, speed);
+        Out = MathF.Max((at - From).Length(), Short);
+    }
+
     private static Vector3 Fastened(Pose pose)
     {
         Vector3 left = pose[Joint.HipL] - pose[Joint.HipR];

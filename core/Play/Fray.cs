@@ -98,6 +98,8 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
     public void Step(in Wish wish)
     {
         News.Clear();
+        who.Exchange.Gouts.Clear();
+        foreach (Foe foe in Foes) foe.Exchange.Gouts.Clear();
         _time += Dt;
         if (Foes.Count == 0) { who.Step(wish); return; }
         who.Others.Clear();
@@ -420,6 +422,8 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
             who.Exchange.LoseAll(chest, Vector3.Zero);
             who.CastOff();
             who.Halt(0.14f);
+            // Nobody holds anything against somebody who comes back with nothing.
+            foreach (Foe one in Foes) one.Forget();
             Tell(What.CastOff, Player, by, chest, blow.Way, 1f, content);
             return;
         }

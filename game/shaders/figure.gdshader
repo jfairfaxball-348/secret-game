@@ -7,10 +7,15 @@ shader_type spatial;
 // Somebody of fired clay, as hollow as a jug. The weight they carry stands in them, up to a level. Below it the clay is dark with
 // damp and silver shows in every crack, above it is pale and lets a little light through. The damp has no sharp edge and the cracks
 // draw silver up beyond it, or else it would look like clothes. So it can be seen from afar how much they carry.
+// Everybody who is made of clay is drawn with this, whatever their shape.
 uniform sampler2D joints : filter_nearest, repeat_disable; // a row for each bone: the three rows of what moves it from its place at rest to where it is
-uniform float level = 1.0;       // up to which height of the figure at rest it is full
 uniform float shoulders = 1.45;  // how high those are
-uniform vec2 slosh = vec2(0.0);  // how the level slopes, along x and z of the figure at rest
+uniform ivec2 arms = ivec2(4, 9); // the bones from the first to the last of these fill last
+uniform float sways = 1.0;       // how much the slope of the level counts in those, for some reach far out
+instance uniform int first = 0;      // the row of its first bone
+instance uniform float level = 1.0;  // up to which height of the figure at rest it is full
+instance uniform vec2 slosh = vec2(0.0); // how the level slopes, along x and z of the figure at rest
+instance uniform float stirs = 0.0;  // how much the silver in it stirs, 0 to 1: a blow has gone in, or it is about to strike
 
 varying vec3 rest;
 varying vec3 rest_facing;
@@ -24,10 +29,10 @@ void vertex() {
 	arm = 0.0;
 	for (int k = 0; k < 4; k++) {
 		int row = int(CUSTOM0[k] + 0.5);
-		x += texelFetch(joints, ivec2(0, row), 0) * CUSTOM1[k];
-		y += texelFetch(joints, ivec2(1, row), 0) * CUSTOM1[k];
-		z += texelFetch(joints, ivec2(2, row), 0) * CUSTOM1[k];
-		if (row >= 4 && row <= 9) arm += CUSTOM1[k];
+		x += texelFetch(joints, ivec2(0, first + row), 0) * CUSTOM1[k];
+		y += texelFetch(joints, ivec2(1, first + row), 0) * CUSTOM1[k];
+		z += texelFetch(joints, ivec2(2, first + row), 0) * CUSTOM1[k];
+		if (row >= arms.x && row <= arms.y) arm += CUSTOM1[k];
 	}
 	rest = VERTEX;
 	rest_facing = NORMAL;
@@ -54,7 +59,7 @@ void fragment() {
 
 	// The level is never quite still. The arms fill last, from the shoulder on, or they would seem to wear gloves.
 	float ripple = sin(rest.x * 31.0 + moment * 5.1) * 0.004 + sin(rest.z * 47.0 - moment * 6.7) * 0.003;
-	float under = level + dot(slosh, rest.xz) + ripple - mix(rest.y, shoulders + (shoulders - rest.y) * 0.40, arm);
+	float under = level + dot(slosh, rest.xz) * mix(1.0, sways, arm) + ripple - mix(rest.y, shoulders + (shoulders - rest.y) * 0.40, arm);
 	full = smoothstep(-0.13, 0.07, under + (fine.g - 0.5) * 0.24 + (plates.g - 0.5) * 0.16);
 
 	vec3 pale = mix(vec3(0.35, 0.365, 0.36), vec3(0.50, 0.515, 0.505), plates.g) * (0.86 + 0.24 * fine.a);
@@ -73,6 +78,8 @@ void fragment() {
 	// An edge of light from the haze behind, so that it stands out before dark rock.
 	vec3 rim = (sky_mist * 0.9 + sky_veil * 0.35) * pow(1.0 - facing, 3.0) * mix(0.35, 1.0, full);
 	EMISSION = glow_tint * (vein * (0.55 + 0.75 * near_level) + near_level * 0.05) + rim;
+	// It runs into every crack there is, also where it does not stand, and they open.
+	EMISSION += glow_tint * stirs * (1.0 - smoothstep(0.05, 0.42 + min(blur * 26.0, 0.3), plates.r)) * (1.1 + 0.5 * sin(moment * 38.0 + rest.y * 14.0));
 	// Its own limbs keep some of the sky from it, most from below. Thin clay passes on what light there is, so that it is the palest thing in any shade.
 	AO = (0.35 + 0.45 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0)) * mix(1.7, 1.0, full);
 }

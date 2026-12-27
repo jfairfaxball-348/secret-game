@@ -108,12 +108,16 @@ public sealed class Toller(int which, Land land, SeenLand seen, FightTuning figh
                 break;
             case Mood.Strikes:
                 s = Math.Clamp(Since / Flying, 0f, 1f);
-                s *= s;
+                s *= MathF.Sqrt(s);
                 Vector3 over = neck + ahead * 1.6f + new Vector3(0f, 1.5f, 0f);
                 // Round, as something on a rope goes.
                 Tip = Vector3.Lerp(Vector3.Lerp(_from, over, s), Vector3.Lerp(over, Aimed, s), s);
                 break;
-            case Mood.Rests when !Other && Since < 0.6f * Tuning.Rests.At(Weight): Tip = Aimed with { Y = Floor(Aimed) + 0.28f }; break;
+            case Mood.Rests when !Other && Since < 0.6f * Tuning.Rests.At(Weight):
+                // There already, unless something kept it from getting there by itself. Then it drops.
+                Vector3 falls = Aimed with { Y = Floor(Aimed) + 0.28f } - Tip;
+                Tip += falls * MathF.Min(1f, 45f * dt / MathF.Max(falls.Length(), 1e-3f));
+                break;
             case Mood.Adrift or Mood.Cast:
                 Lead(neck - new Vector3(0f, Rope, 0f) + left * (0.25f * MathF.Sin(Since * 1.3f)), 0.12f, dt);
                 floor = Floor(Tip) + 0.4f;
