@@ -11,9 +11,9 @@ namespace SecretGame.Core.Play;
 public sealed class Playing
 {
     private const int Between = 4;
-    private readonly LandPicture _picture;
+    private LandPicture _picture;
 
-    public Land Land { get; }
+    public Land Land { get; private set; }
     public SeenLand Seen { get; }
     public Exchange Exchange { get; }
     public Somebody Who { get; }
@@ -31,6 +31,17 @@ public sealed class Playing
         Exchange.Carry(weight);
         Who = new Somebody(Seen, Exchange, fight);
         Fray = new Fray(land, Seen, Who, fight, seed);
+        Who.Begin(new Vector3(x, Seen.GroundAt(x, z) + Seen.DepthAt(x, z) + above, z), facing: facing);
+    }
+
+    /// <summary>They go on to another land, with all that they carry.</summary>
+    public void Enter(Land land, float x, float z, float above = 0.01f, float facing = 0f, ulong seed = 1)
+    {
+        Land = land;
+        _picture = new LandPicture(land.Grid);
+        Seen.Become(new SeenLand(land.Grid));
+        for (int i = 0; i < 2; i++) Show();
+        Fray.Enter(land, seed);
         Who.Begin(new Vector3(x, Seen.GroundAt(x, z) + Seen.DepthAt(x, z) + above, z), facing: facing);
     }
 

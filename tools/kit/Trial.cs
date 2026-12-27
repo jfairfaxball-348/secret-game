@@ -1,6 +1,7 @@
 using System.Numerics;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Lands;
+using SecretGame.Core.Play;
 
 namespace SecretGame.Kit;
 
@@ -20,6 +21,10 @@ internal sealed class Trial
     /// <summary>How much of what welled up in the last half minute has left the land in the same time, and by how many metres a minute the rest would raise all that is under fluid.</summary>
     public float Left { get; private set; }
     public float Rises { get; private set; }
+    /// <summary>Who lies there and got up in that time although nobody came near them, of how many, and how far somebody was carried off who only stood where one begins.</summary>
+    public string[] Woke { get; private set; } = [];
+    public int Lie { get; private set; }
+    public float Strayed { get; private set; }
     /// <summary>All trips, by weight, before the two minutes and after.</summary>
     public List<(float Weight, Walk.Trip Trip)> Trips { get; } = [];
     /// <summary>Of every square of the small map: whether there is land, how high it is, 0 to 1, and how much of it is wet.</summary>
@@ -33,11 +38,16 @@ internal sealed class Trial
         t.Cross(shard, 1);
         long sprung = 0, left = 0;
         long Gone() => land.DrainedUnits + land.Grid.SpilledUnits;
+        var play = new Playing(land, shard.Start.X, shard.Start.Y, above: 12f, weight: 0.5f, facing: shard.Facing, seed: shard.Seed);
+        foreach (Haunts.Haunt haunt in shard.Haunts) Haunts.Fill(play.Fray, haunt, shard.Start);
         for (int i = 0; i < seconds * 30f; i++)
         {
             if (i == (int)((seconds - 30f) * 30f)) (sprung, left) = (land.SprungUnits, Gone());
-            land.Step();
+            play.Step(default);
         }
+        t.Lie = play.Fray.Foes.Count;
+        t.Woke = [.. play.Fray.Foes.Where(f => f.Mood != Mood.Sleeps).Select(f => $"{f.Kind} at {f.Home.X:F0},{f.Home.Z:F0}, {land.DepthAt(f.Home.X, f.Home.Z):F2} deep")];
+        t.Strayed = Vector2.Distance(new Vector2(play.Who.Body.At.X, play.Who.Body.At.Z), shard.Start);
         t.Left = (Gone() - left) / MathF.Max(land.SprungUnits - sprung, 1f);
         t.Later = shard.Look(later: true);
         float area = 0f, cell = land.Grid.Settings.CellSize;
@@ -130,6 +140,9 @@ internal sealed class Trial
         int fell = all.Sum(t => t.Trips.Count(j => j.Trip.Fell)), trips = all.Sum(t => t.Trips.Count);
         int[] blind = Enumerable.Range(0, all.Length).OrderByDescending(i => all[i].Trips.Max(j => j.Trip.Look.Longest)).Take(4).ToArray();
         Console.WriteLine($"{fell} of {trips} fell off on the way. The eye did not see whoever went there for {100f * looks.Average(l => l.Hidden):F2}% of the time, and longest on {string.Join(", ", blind.Select(i => $"{names[i]} ({all[i].Trips.Max(j => j.Trip.Look.Longest):F1} s)"))}.");
+        int[] woke = Enumerable.Range(0, all.Length).Where(i => all[i].Woke.Length > 0).ToArray(), strayed = Enumerable.Range(0, all.Length).Where(i => all[i].Strayed > 2f).ToArray();
+        Console.WriteLine($"{all.Sum(t => t.Woke.Length)} of {all.Sum(t => t.Lie)} got up although nobody came: {string.Join("; ", woke.Take(12).Select(i => $"{names[i]} {string.Join(", ", all[i].Woke)}"))}");
+        Console.WriteLine($"Whoever only stood where one begins was carried off on {strayed.Length}: {string.Join(", ", strayed.OrderByDescending(i => all[i].Strayed).Take(12).Select(i => $"{names[i]} {all[i].Strayed:F1} m"))}");
         foreach (var form in Enumerable.Range(0, all.Length).GroupBy(i => names[i].Split(' ')[1]))
             Console.WriteLine($"  {form.Key,-9} hidden {100f * form.Average(i => all[i].Trips.Average(j => j.Trip.Look.Hidden)):F2}%, for more than half a second on {form.Count(i => all[i].Trips.Any(j => j.Trip.Look.Longest > 0.5f))} of {form.Count()}, wet {100f * form.Average(i => all[i].Later.Wet):F0}%, at most {100f * form.Max(i => all[i].Later.Wet):F0}%, deepest {form.Max(i => all[i].Later.Deepest):F1} m");
         // Every land with every other.
@@ -143,6 +156,6 @@ internal sealed class Trial
         int[] order = Enumerable.Range(0, all.Length).OrderBy(i => nearest[i].Apart).ToArray();
         Console.WriteLine($"How different the most similar other one is: {nearest[order[all.Length / 2]].Apart:F2} in the middle, {nearest[order[0]].Apart:F2} at least. Below {alike:F2} two would pass for the same: {order.Count(i => nearest[i].Apart < alike)} do.");
         foreach (int i in order.Where(i => i < nearest[i].Other || nearest[nearest[i].Other].Other != i).Take(12)) Console.WriteLine($"  {names[i]} and {names[nearest[i].Other]}: {nearest[i].Apart:F2}");
-        return all.All(t => t.Wrong == null) && order.All(i => nearest[i].Apart >= alike) && fell <= 0.01f * trips;
+        return all.All(t => t.Wrong == null) && order.All(i => nearest[i].Apart >= alike) && fell <= 0.01f * trips && all.Sum(t => t.Woke.Length) <= 0.01f * all.Sum(t => t.Lie) && all.All(t => t.Strayed < 4f);
     }
 }

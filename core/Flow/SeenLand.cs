@@ -33,9 +33,9 @@ public sealed class SeenLand : IGround
     /// <summary>For each cell how fast the fluid runs along x and z. The shaders need not know, so it is not in the pictures.</summary>
     private readonly float[][] _ways;
     private SeenSinker[][] _sinkers = [[], [], []];
-    private readonly int _width, _height;
-    private readonly float _cell;
-    private readonly Brink? _brink;
+    private int _width, _height;
+    private float _cell;
+    private Brink? _brink;
     private int _before, _now = 1, _next = 2;
 
     public SeenLand(FlowGrid grid)
@@ -43,6 +43,15 @@ public sealed class SeenLand : IGround
         (_width, _height, _cell, _brink) = (grid.Width, grid.Height, grid.Settings.CellSize, grid.Brink);
         _pictures = [new byte[_width * _height * 16], new byte[_width * _height * 16], new byte[_width * _height * 16]];
         _ways = [new float[_width * _height * 2], new float[_width * _height * 2], new float[_width * _height * 2]];
+    }
+
+    /// <summary>Is another land from now on, for everybody who asks this one. The other must not be used any more.</summary>
+    public void Become(SeenLand other)
+    {
+        (_width, _height, _cell, _brink, _sinkers) = (other._width, other._height, other._cell, other._brink, other._sinkers);
+        (_before, _now, _next, Blend) = (other._before, other._now, other._next, other.Blend);
+        other._pictures.CopyTo(_pictures, 0);
+        other._ways.CopyTo(_ways, 0);
     }
 
     /// <summary>Cells along each side.</summary>

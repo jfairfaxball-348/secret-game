@@ -125,6 +125,23 @@ public class BrinkTests
             }
     }
 
+    /// <summary>However far out somebody is, beside the grid as well, the way back leads back. The land here is not in the middle, and ends a good way before its grid does.</summary>
+    [Fact]
+    public void Whoever_is_beyond_the_edge_finds_back()
+    {
+        var brink = new Brink(256, 256, Cell, (x, z) => MathF.Min(24f - MathF.Sqrt((x - 14f) * (x - 14f) + (z + 9f) * (z + 9f)), MathF.Sqrt((x - 30f) * (x - 30f) + (z + 9f) * (z + 9f)) - 12f));
+        for (float z = -62f; z <= 62f; z += 3.1f)
+            for (float x = -62f; x <= 62f; x += 3.1f)
+            {
+                var at = new Vector2(x, z);
+                float off = -brink.At(x, z), gone = 0f;
+                if (off <= 0f) continue;
+                Assert.True(off > MathF.Max(MathF.Abs(x), MathF.Abs(z)) - 50f, $"{at} is only {off} m off");
+                for (; gone < 1.5f * off + 4f && brink.At(at.X, at.Y) < 0f; gone += 0.25f) at += 0.25f * brink.Inwards(at.X, at.Y);
+                Assert.True(brink.At(at.X, at.Y) >= 0f, $"from {x}, {z}, {off} m off, one gets to {at} in {gone} m");
+            }
+    }
+
     /// <summary>Crumbs that nobody could stand on are left out, and so are holes that nobody could fall through.</summary>
     [Fact]
     public void Crumbs_are_left_out()

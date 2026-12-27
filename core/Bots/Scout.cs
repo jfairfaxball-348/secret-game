@@ -41,6 +41,25 @@ public sealed class Scout(Land land)
         return guide;
     }
 
+    /// <summary>The nearest place on foot where one can take one's fill, if there is any.</summary>
+    /// <param name="deep">How deep the fluid has to be there, in metres.</param>
+    /// <param name="alone">So far from it there must be no sinker, or one would draw out of that instead.</param>
+    public Vector2? Well(Vector2 from, float weight, float deep = 0.4f, float alone = 0f)
+    {
+        Reach reach = For(weight);
+        float[] ways = reach.Ways(reach.Near(from, 6f), false, out _);
+        int best = -1;
+        for (int i = 0; i < ways.Length; i++)
+        {
+            if (ways[i] >= (best < 0 ? 1e6f : ways[best]) || !reach.Stands(i)) continue;
+            Vector2 at = reach.Middle(i);
+            if (land.DepthAt(at.X, at.Y) < deep || land.Inside(at.X, at.Y) < 2f) continue;
+            if (alone > 0f && land.Sinkers.All.Any(s => Vector2.Distance(new Vector2(s.At.X, s.At.Z), at) < alone)) continue;
+            best = i;
+        }
+        return best < 0 ? null : reach.Middle(best);
+    }
+
     /// <summary>How far it is from one place to another on foot. More than any way is if there is none.</summary>
     public float Far(Vector2 from, Vector2 to, float weight) => MathF.Min(To(to, weight).Far(from), 999f);
 }

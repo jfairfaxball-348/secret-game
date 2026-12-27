@@ -80,7 +80,12 @@ public sealed class Brink
     {
         float px = x / Cell + Width * 0.5f - 0.5f, pz = z / Cell + Height * 0.5f - 0.5f;
         int column = (int)MathF.Floor(px + 0.5f), row = (int)MathF.Floor(pz + 0.5f);
-        if (column < 1 || row < 1 || column >= Width - 1 || row >= Height - 1) return -MathF.Max(Margin * Cell, MathF.Max(MathF.Abs(x) - 0.5f * Width * Cell, MathF.Abs(z) - 0.5f * Height * Cell));
+        if (column < 1 || row < 1 || column >= Width - 1 || row >= Height - 1)
+        {
+            // Beside the grid it goes on getting further away. If it did not, the way back from there would lead anywhere.
+            float inX = Math.Clamp(x, (1f - 0.5f * Width) * Cell, (0.5f * Width - 1f) * Cell), inZ = Math.Clamp(z, (1f - 0.5f * Height) * Cell, (0.5f * Height - 1f) * Cell);
+            return Smooth(inX, inZ) - new Vector2(x - inX, z - inZ).Length();
+        }
         float middle = Inside[row * Width + column];
         // The nine cells of the surface lie within a cell and a half.
         return MathF.Abs(middle) > 2f * Cell ? middle : Surface(column, row, px - column, pz - row);

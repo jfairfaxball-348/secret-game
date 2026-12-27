@@ -269,14 +269,14 @@ switch ($command) {
     }
 
     'tinker' {
-        # .\sg tinker [--each] [--seed=1]
+        # .\sg tinker [--each] [--seed=1], or on lands that were made: [--made=40] [--from=1] [--only=Tank]
         # Lets a bot go about the land that is there to be played with and change it, saves it, loads it, and checks that all of it is still so. "--each": every change on a land of its own.
         Build-Kit
         & $KitExe tinker @rest; exit $LASTEXITCODE
     }
 
     'spar'   {
-        # .\sg spar [--fights=12] [--seed=1] [--only=NAME] [--tell=0] [--each] [--toys]
+        # .\sg spar [--fights=12] [--seed=1] [--only=NAME] [--tell=0] [--each] [--toys], or on lands that were made: --made=26 [--from=1] [--form=NAME] [--each] [--tell]
         # Lets bots fight, three that do it more or less well and some that do one thing over and over. Fails if better is not clearly better, or if one habit wins everywhere.
         Build-Kit
         & $KitExe spar @rest; exit $LASTEXITCODE
@@ -343,8 +343,8 @@ switch ($command) {
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
   .\sg lands      make many grounds and draw maps     NAME --seeds=24 --from=1 --form=all
   .\sg walk       numbers of moving, and bots         --feel --trips=20 --seed=1,2,3 --worst
-  .\sg tinker     let a bot try everything            --seed=2 --each
-  .\sg spar       let bots measure themselves         --fights=12 --only=skilled --tell=0 --toys --each
+  .\sg tinker     let a bot try everything            --seed=2 --each --made=40 --from=1
+  .\sg spar       let bots measure themselves         --fights=12 --only=skilled --tell=0 --toys --each --made=26 --from=1
   .\sg swatch     draw the patterns of all materials
   .\sg state      describe this machine               .\sg check        look for leaks
   .\sg save K     check, commit and push checkpoint K; "save complete" at the end of a session

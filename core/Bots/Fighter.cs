@@ -50,10 +50,10 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
     public Scout? Scout { get; init; }
 
     private readonly Crosser _legs = new(seed);
-    private Vector2? _bound;
+    private Vector2? _bound, _well;
     private Rng _rng = Rng.For(seed, "fighter");
     private int _steps, _target = -1, _slipFor, _jumpFor;
-    private float _time, _presses, _airborne, _dry, _gaveUp = -99f;
+    private float _time, _presses, _airborne, _dry, _gaveUp = -99f, _looked = -99f;
     /// <summary>For each of the others: what it was about a step ago, and when its blow lands, as far as this one can tell.</summary>
     private readonly Dictionary<int, (Mood Mood, float Noticed, float Off, bool Reads, bool Done)> _seen = [];
     private readonly Dictionary<int, bool> _knows = [];
@@ -61,6 +61,9 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
     private Plan _plan;
 
     private enum Plan { Wait, Strike, Heavy, Slam, Drain, Drench, Fetch, Shed }
+
+    /// <summary>What it is about, for whoever wants to know why it does what it does.</summary>
+    public string Now => _target < 0 ? "nobody" : _bound is { } to ? $"goes to {(_plan == Plan.Fetch ? "drink" : _target)} at {to.X:F0}, {to.Y:F0}" : $"{_plan} at {_target}";
 
     public Wish Decide(Fray fray)
     {
@@ -74,7 +77,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         if (_steps++ % 12 == 0) Choose(fray);
         if (_target < 0) return Safe(Home(body), who);
         Foe foe = fray.Foes[_target];
-        if (Scout != null && Walks(fray, foe) is { } walk) return walk;
+        if (Scout != null && (_plan == Plan.Fetch ? Fetches(fray) : Walks(fray, foe)) is { } walk) return walk;
         return Safe(Do(fray, foe), who);
     }
 
@@ -87,8 +90,31 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         bool near = _bound != null ? far < 5f && over < 2.5f : far < 8f && over < 3.5f;
         if (near || !fray.Who.Ground.Has(to.X, to.Y)) { _bound = null; return null; }
         // Somebody who moves is followed, but not with every step they take.
-        if (_bound is not { } bound || Vector2.Distance(bound, to) > 2f + 0.15f * far) _legs.Begin((_bound = to).Value, Scout!.To(to, body.Weight));
+        return Goes(fray, to, 2f + 0.15f * far);
+    }
+
+    private Wish Goes(Fray fray, Vector2 to, float leeway)
+    {
+        Body body = fray.Who.Body;
+        if (_bound is not { } bound || Vector2.Distance(bound, to) > leeway) _legs.Begin((_bound = to).Value, Scout!.To(to, body.Weight));
         return _legs.Decide(body, fray.Who.Ground);
+    }
+
+    /// <summary>The same to where there is something to drink, however far that is. Nothing if one can draw it from here.</summary>
+    private Wish? Fetches(Fray fray)
+    {
+        Body body = fray.Who.Body;
+        if (Fills(fray) is not { } well || Vector2.Distance(new Vector2(body.At.X, body.At.Z), well) < 2.2f) { _bound = null; return null; }
+        return Goes(fray, well, 0.5f);
+    }
+
+    /// <summary>Where one can get something back. It keeps to what it has found as long as something is left there.</summary>
+    private Vector2? Fills(Fray fray)
+    {
+        if (Scout == null) return Puddle(fray, 11f);
+        if (_well is { } had && fray.Who.Ground.Land.DepthAt(had.X, had.Y) > 0.15f || _time - _looked < 1f) return _well;
+        _looked = _time;
+        return _well = Scout.Well(new Vector2(fray.Who.Body.At.X, fray.Who.Body.At.Z), fray.Who.Exchange.Weight, 0.3f);
     }
 
     /// <summary>Nobody runs off the land after somebody who has flown over the rim.</summary>
@@ -182,7 +208,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         float full = one.Weight, content = full * one.Tuning.Holds;
         bool soft = one.Mood is Mood.Open or Mood.Adrift;
         // Somebody with nothing in them goes and gets some, if there is any.
-        bool dry = habit == Habit.None && _time - _gaveUp > 5f && w < (_plan == Plan.Fetch ? skill.Fetches + 0.25f : skill.Fetches) && Puddle(fray, 11f) != null && !(soft && best < 4f);
+        bool dry = habit == Habit.None && _time - _gaveUp > 5f && w < (_plan == Plan.Fetch ? skill.Fetches + 0.25f : skill.Fetches) && Fills(fray) != null && !(soft && best < 4f);
         _plan = habit switch
         {
             Habit.Strikes or Habit.StrikesAndSlips => Plan.Strike,
@@ -278,12 +304,12 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
                 if (far > 5.5f) return new Wish(way);
                 return new Wish(way * 0.13f, Pour: 1f);
             case Plan.Fetch:
-                if (Puddle(fray, 11f) is not { } there) return new Wish(way);
+                if (Fills(fray) is not { } there) return new Wish(way);
                 Vector2 off = there - at;
                 if (off.Length() >= 2.2f) return new Wish(Vector2.Normalize(off));
                 // Nothing comes any more.
                 _dry = who.Drawing > 0f && who.Exchange.Came < 0.2f ? _dry + Dt : 0f;
-                if (_dry > 0.5f) (_dry, _gaveUp) = (0f, _time);
+                if (_dry > 0.5f) (_dry, _gaveUp, _well) = (0f, _time, null);
                 return new Wish(off * 0.05f, Draw: 1f);
             default:
                 // Stays near enough to be struck at.

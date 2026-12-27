@@ -23,6 +23,8 @@ public static class Lairs
     /// <summary>How far they are at least from the machine that comes first.</summary>
     private const float Peace = 13f;
     private const float Uneven = 1.6f, Dry = 0.03f;
+    /// <summary>How much lower fluid beside them has to be, in metres.</summary>
+    private const float Above = 0.3f;
 
     /// <summary>Somewhere that somebody could lie.</summary>
     /// <param name="Way">How far it is there on foot from where one comes down.</param>
@@ -152,7 +154,15 @@ public static class Lairs
             if (land.DepthAt(x, z) > Dry) return false;
             (low, high) = (MathF.Min(low, here), MathF.Max(high, here));
         }
-        return high - low < Uneven;
+        if (high - low >= Uneven) return false;
+        // Nor beside fluid that only has to rise a little to wake them. Every river does that in its first minutes.
+        for (int n = 0; n < 16; n++)
+        {
+            var (sin, cos) = MathF.SinCos(n * MathF.Tau / 8f);
+            float r = n < 8 ? 2.6f : 4f, x = at.X + r * cos, z = at.Y + r * sin;
+            if (land.DepthAt(x, z) > Dry && land.GroundAt(x, z) + land.DepthAt(x, z) > low - Above) return false;
+        }
+        return true;
     }
 
     /// <summary>What is wrong with who lies where, or null.</summary>

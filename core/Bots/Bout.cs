@@ -93,7 +93,8 @@ public static class Bout
     /// <param name="Left">Who is still there, and where whoever is played was in the end.</param>
     public readonly record struct Journey(int Beaten, int Of, float Seconds, float First, float Calm, int Together, int Largest, int Cast, int Dropped, float Lost, string Left);
 
-    public static Journey Tour(Shard shard, Skill skill, ulong seed, float longest = 300f)
+    /// <param name="each">Called once in a second, with what the bot is about.</param>
+    public static Journey Tour(Shard shard, Skill skill, ulong seed, float longest = 300f, Action<float, string, Fray>? each = null)
     {
         var play = new Playing(shard.Land, shard.Start.X, shard.Start.Y, above: 6f, weight: 0.5f, facing: shard.Facing, seed: seed);
         Fray fray = play.Fray;
@@ -109,6 +110,7 @@ public static class Bout
                 foreach (Tale t in fray.News) if (t.Who == Fray.Player) lost += t.Much;
                 return bot.Decide(fray);
             });
+            if (each != null && (int)(play.Seconds * 30f + 0.5f) % 30 == 0) each(play.Seconds, bot.Now, fray);
             Body body = play.Who.Body;
             int awake = fray.Foes.Count(f => f.Awake);
             if (awake > 0 && first < 0f) first = play.Seconds;

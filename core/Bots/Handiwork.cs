@@ -75,17 +75,9 @@ public static class Handiwork
         private void Drink()
         {
             if (Weight > 0.95f) return;
-            Reach reach = bot.Scout!.For(Weight);
-            float[] ways = reach.Ways(reach.Near(At, 6f), false, out _);
-            int best = -1;
-            float least = float.MaxValue;
-            for (int i = 0; i < ways.Length; i++)
-                if (ways[i] < least && reach.Stands(i) && reach.Middle(i) is var at && land.DepthAt(at.X, at.Y) > 0.4f && land.Inside(at.X, at.Y) > 2f
-                    // Not where it would be drawn out of something else.
-                    && !land.Sinkers.All.Any(s => Vector2.Distance(new Vector2(s.At.X, s.At.Z), at) < 9f)) (least, best) = (ways[i], i);
-            if (best < 0) return;
-            bot.Go(reach.Middle(best), 1.2f);
-            bot.Draw(reach.Middle(best), 1f, 6f);
+            if (bot.Scout!.Well(At, Weight, alone: 9f) is not { } well) return;
+            bot.Go(well, 1.2f);
+            bot.Draw(well, 1f, 6f);
         }
 
         /// <summary>Lets go of all it carries, away from everything.</summary>
@@ -158,9 +150,9 @@ public static class Handiwork
             double before = Thing().At.Y;
             for (int tries = 0; tries < 3 && Thing().At.Y > before - 2; tries++)
             {
-                if (!Near(work.At, work.Size + 1.2f, Vector2.Normalize(At - work.At))) break;
-                bot.Push(work.At, 0.6f);
-                bot.Slam(2);
+                // Not right at its foot: whoever jumps there comes down on the slope of it, and not hard.
+                if (!Near(work.At, work.Size + 1.6f, Vector2.Normalize(At - work.At))) break;
+                bot.Slam(3);
                 bot.Look(work.First);
                 bot.Wait(2f);
             }

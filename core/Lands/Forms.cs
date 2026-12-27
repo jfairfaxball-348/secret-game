@@ -49,7 +49,7 @@ internal static class Forms
                 }
                 return h;
             },
-            Fits = [Work.Tank, Work.Plug, Work.Mesa, Work.Scales, Work.Needle, Work.Needle, Work.Sand, Work.Basins, Work.Stopper, Work.Lifts],
+            Fits = [Work.Tank, Work.Plug, Work.Mesa, Work.Scales, Work.Needle, Work.Needle, Work.Sand, Work.Stopper, Work.Lifts],
         };
         // Every terrace has a cap of hard rock.
         for (int k = 0; k < steps; k++) plan.Rock.Caps.Add((low + k * rise - 0.9f + 30f, low + k * rise + 0.5f + 30f));

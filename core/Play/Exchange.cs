@@ -93,6 +93,23 @@ public sealed class Exchange(Land land, IShows? shows = null, float most = Vesse
         Weight = weight;
     }
 
+    /// <summary>They are on another land from now on, with all that they carry. Whatever they still wanted of the last one is forgotten.</summary>
+    public void Enter(Land other)
+    {
+        if (other.Grid.UnitsOf(most) != _most) throw new ArgumentException("There something else counts as a unit.");
+        land = other;
+        _next = _now = new Order { Of = -1, Rides = -1 };
+        _blows.Clear();
+        _coming.Clear();
+        _pushes.Clear();
+        _pushing.Clear();
+        _losses.Clear();
+        _losing.Clear();
+        Gouts.Clear();
+        (_seen, _owed, _shuts, _came, Came, _soaked, Soaked, _hosed, Hosed) = (_carried, 0, 0, 0f, 0f, 0f, 0f, default, default);
+        Weigh();
+    }
+
     /// <summary>What is wanted from now on.</summary>
     public void Want(in Order order) => _next = order;
 

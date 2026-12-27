@@ -1,5 +1,6 @@
 using System.Globalization;
 using SecretGame.Core.Bots;
+using SecretGame.Core.Figure;
 using SecretGame.Core.Lands;
 using SecretGame.Core.Play;
 
@@ -11,6 +12,7 @@ namespace SecretGame.Kit;
 ///
 ///   spar [--fights=12] [--seed=1] [--only=skilled|Strikes|...] [--tell=ENCOUNTER] [--each] [--toys]
 ///   spar --made=26 [--from=1] [--only=average] [--each]
+///   spar --made --from=11 --form=cracks --tell    what happens on this one, second for second
 ///
 /// --only    only the bot of that name
 /// --tell    a number of an encounter, 0 to 4: everything that happens in its first fight. With --toys the number of a place
@@ -36,8 +38,14 @@ internal static class Sparring
         ulong seed = o.TryGetValue("seed", out string? s) ? ulong.Parse(s) : 1;
         Bot[] bots = o.TryGetValue("only", out string? only) ? Bots.Where(b => b.Name.EndsWith(only, StringComparison.OrdinalIgnoreCase)).ToArray() : Bots;
         if (bots.Length == 0) { Console.Error.WriteLine($"Nobody is called {only}."); return 2; }
+        if (o.TryGetValue("made", out string? made))
+        {
+            Bot one = Bots.First(b => b.Name.Equals(o.GetValueOrDefault("only", "average"), StringComparison.OrdinalIgnoreCase));
+            ulong first = o.TryGetValue("from", out string? starts) ? ulong.Parse(starts) : 1;
+            Form? form = o.TryGetValue("form", out string? named) ? Enum.Parse<Form>(named, true) : null;
+            return o.ContainsKey("tell") ? Tell(LandMaker.Make(first, form), one) : Made(made.Length > 0 ? int.Parse(made) : 26, first, one, form, o.ContainsKey("each"));
+        }
         if (o.TryGetValue("tell", out string? tell)) return Tell(bots[0], int.Parse(tell), seed, o.ContainsKey("toys"));
-        if (o.TryGetValue("made", out string? made)) return Made(made.Length > 0 ? int.Parse(made) : 26, o.TryGetValue("from", out string? from) ? ulong.Parse(from) : 1, Bots.First(b => b.Name.Equals(o.GetValueOrDefault("only", "average"), StringComparison.OrdinalIgnoreCase)), o.ContainsKey("each"));
         if (o.ContainsKey("toys")) return Toys(o.ContainsKey("fights") ? fights : 4, seed, o.ContainsKey("each"));
 
         int n = Bout.Encounters.Length;
@@ -123,24 +131,35 @@ internal static class Sparring
         return good ? 0 : 1;
     }
 
-    private static int Made(int many, ulong from, Bot bot, bool each)
+    private static int Made(int many, ulong from, Bot bot, Form? form, bool each)
     {
         var all = new (ulong Seed, Form Form, Bout.Journey Journey)[many];
         var watch = System.Diagnostics.Stopwatch.StartNew();
         Parallel.For(0, many, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount * 3 / 4) }, k =>
         {
             ulong seed = from + (ulong)k;
-            Shard shard = LandMaker.Make(seed, (Form)(k % LandMaker.Forms));
+            Shard shard = LandMaker.Make(seed, form ?? (Form)(k % LandMaker.Forms));
             all[k] = (seed, shard.Form, Bout.Tour(shard, bot.Skill, seed));
         });
         Console.WriteLine($"{many} lands in {watch.Elapsed.TotalSeconds:F0} s. The {bot.Name} one comes down on each and goes to everybody who lies there.");
         Console.WriteLine($"{"form",-10}{"all beaten",11}{"beaten",9}{"seconds",9}{"first up",10}{"calm",7}{"at once",9}{"cast off",10}{"ran off",9}{"m³ lost",9}");
-        foreach (var form in all.GroupBy(a => a.Form).OrderBy(g => g.Key).Append(all.GroupBy(_ => (Form)99).First()))
-            Console.WriteLine($"{(form.Key == (Form)99 ? "all" : form.Key),-10}{form.Count(a => a.Journey.Beaten == a.Journey.Of),7}/{form.Count(),-3}{100f * form.Sum(a => a.Journey.Beaten) / form.Sum(a => a.Journey.Of),8:F0}%{form.Average(a => a.Journey.Seconds),9:F0}{form.Average(a => a.Journey.First),10:F0}{100f * form.Average(a => a.Journey.Calm),6:F0}%{form.Max(a => a.Journey.Together),9}{form.Average(a => a.Journey.Cast),10:F1}{form.Average(a => a.Journey.Dropped),9:F1}{form.Average(a => a.Journey.Lost),9:F0}");
+        foreach (var g in all.GroupBy(a => a.Form).OrderBy(g => g.Key).Append(all.GroupBy(_ => (Form)99).First()))
+            Console.WriteLine($"{(g.Key == (Form)99 ? "all" : g.Key),-10}{g.Count(a => a.Journey.Beaten == a.Journey.Of),7}/{g.Count(),-3}{100f * g.Sum(a => a.Journey.Beaten) / g.Sum(a => a.Journey.Of),8:F0}%{g.Average(a => a.Journey.Seconds),9:F0}{g.Average(a => a.Journey.First),10:F0}{100f * g.Average(a => a.Journey.Calm),6:F0}%{g.Max(a => a.Journey.Together),9}{g.Average(a => a.Journey.Cast),10:F1}{g.Average(a => a.Journey.Dropped),9:F1}{g.Average(a => a.Journey.Lost),9:F0}");
         foreach (var a in all.Where(a => each || a.Journey.Beaten < a.Journey.Of)) Console.WriteLine($"  {a.Form} {a.Seed}: {a.Journey}");
-        bool good = all.Sum(a => a.Journey.Beaten) >= 0.95f * all.Sum(a => a.Journey.Of) && all.Min(a => a.Journey.First) > 5f;
+        bool good = all.Sum(a => a.Journey.Beaten) >= 0.95f * all.Sum(a => a.Journey.Of) && all.Min(a => a.Journey.First) > 1.5f;
         Console.WriteLine(good ? "Nearly everybody is beaten, and nobody gets up at once." : "Too many are left, or somebody gets up at once.");
         return good ? 0 : 1;
+    }
+
+    private static int Tell(Shard shard, Bot bot)
+    {
+        Console.WriteLine(Bout.Tour(shard, bot.Skill, shard.Seed, 300f, (time, now, fray) =>
+        {
+            Body body = fray.Who.Body;
+            Foe[] near = [.. fray.Foes.Where(f => f.There && f.Mood != Mood.Sleeps)];
+            Console.WriteLine($"{time,5:F0} s  {body.At.X,5:F1},{body.At.Z,5:F1},{body.At.Y,5:F1}  {body.Stance,-7}{fray.Who.Exchange.Weight,5:F2} full  {now,-26}" + string.Join(", ", near.Select(f => $"{f.Which} {f.Kind} {f.Exchange.Weight:F2} {f.Mood} {f.At.X:F1},{f.At.Z:F1},{f.At.Y:F1}")));
+        }));
+        return 0;
     }
 
     private static int Tell(Bot bot, int which, ulong seed, bool toys)

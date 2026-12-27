@@ -35,6 +35,8 @@ public readonly record struct Tale(What What, int Who, int By, Vector3 At, Vecto
 /// </summary>
 public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tuning = null, ulong seed = 1)
 {
+    /// <summary>So many others there are on a land at most. Whoever draws them makes room for that many.</summary>
+    public const int Most = 16;
     /// <summary>The number of whoever is played, and of nobody.</summary>
     public const int Player = -1, Nobody = -2;
     private const float Dt = Body.StepSeconds;
@@ -77,6 +79,21 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
         foe.Begin(x, z, full ?? foe.Tuning.Full, facing, awake);
         Foes.Add(foe);
         return foe;
+    }
+
+    /// <summary>
+    /// Whoever is played goes on to another land, with all that they carry, and leaves the others behind. The land that is seen has to be that one already (<see cref="SeenLand.Become"/>), and
+    /// whoever is played has to begin there after that. Only between two steps.
+    /// </summary>
+    public void Enter(Land other, ulong luck)
+    {
+        (land, seed) = (other, luck);
+        Foes.Clear();
+        News.Clear();
+        _swept.Clear();
+        (_sweep, _began, _fallen) = (-1, _time - 9f, 0f);
+        who.Others.Clear();
+        who.Exchange.Enter(other);
     }
 
     /// <summary>On the thread of whoever steps everybody, between two steps of the land.</summary>
