@@ -1,4 +1,5 @@
 using System.Numerics;
+using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Play;
 using SecretGame.Core.Util;
@@ -151,13 +152,35 @@ public static class LandMaker
     }
 
     /// <summary>
-    /// Where one comes down: on dry, level ground a good way from any edge, clear of all machines, rather in the open than behind a wall, and as near as may be to where the form would like it.
+    /// How far somebody slides on who comes down there and does nothing, at most, whatever they weigh. On a slope a fall turns into speed, and the heavy ones fall fast.
+    /// </summary>
+    private static float Slides(Footing ground, Vector2 at)
+    {
+        float most = 0f, height = ground.Land.GroundAt(at.X, at.Y);
+        foreach (float weight in (ReadOnlySpan<float>)[0f, 0.5f, 1f])
+        {
+            var body = new Body { Weight = weight };
+            body.Drop(new Vector3(at.X, height + 1f, at.Y), new Vector3(0f, -body.Tuning.Fastest.At(weight), 0f));
+            for (int n = 0; n < 3f / Body.StepSeconds; n++)
+            {
+                ground.Look(body.At);
+                body.Step(default, ground);
+            }
+            most = MathF.Max(most, Vector2.Distance(new Vector2(body.At.X, body.At.Z), at));
+        }
+        return most;
+    }
+
+    /// <summary>
+    /// Where one comes down: on dry, level ground a good way from any edge, clear of all machines, rather in the open than behind a wall, and as near as may be to where the form would like it. And one
+    /// has to stay there: whoever came down heavy on a slope would shoot across half the land before they had seen any of it.
     /// </summary>
     private static Vector2 Begin(Shard shard, Canvas canvas, Vector2 wished)
     {
+        const int looks = 90;
+        const float near = 1.5f, far = 3.5f;
         Land land = shard.Land;
-        var best = new Vector2(float.NaN);
-        float least = float.MaxValue;
+        var places = new List<(float Cost, Vector2 At)>();
         for (float z = -46f; z <= 46f; z += 1.5f)
             for (float x = -46f; x <= 46f; x += 1.5f)
             {
@@ -165,7 +188,7 @@ public static class LandMaker
                 float inside = land.Inside(x, z), river = canvas.River[Canvas.At(at)];
                 if (inside < 5f || river < 2f || shard.Aloft.Any(a => Vector2.Distance(a.At, at) < a.Radius + 1f)) continue;
                 float cost = Vector2.Distance(at, wished) + 4f * MathF.Max(9f - inside, 0f) + 0.6f * MathF.Max(river - 14f, 0f);
-                if (cost >= least || shard.Works.Any(w => Vector2.Distance(w.At, at) < w.Radius + 1f)) continue;
+                if (shard.Works.Any(w => Vector2.Distance(w.At, at) < w.Radius + 1f)) continue;
                 float here = land.GroundAt(x, z), uneven = 0f;
                 bool dry = land.DepthAt(x, z) < 0.02f;
                 for (int n = 0; n < 16 && dry && uneven < 1.3f; n++)
@@ -174,10 +197,17 @@ public static class LandMaker
                     uneven = MathF.Max(uneven, MathF.Abs(land.GroundAt(off.X, off.Y) - here) * (n < 8 ? 1.6f : 1f));
                     dry = land.DepthAt(off.X, off.Y) < 0.02f;
                 }
-                if (!dry || uneven >= 1.3f) continue;
-                cost += 4f * Walls(land, at);
-                if (cost < least) (least, best) = (cost, at);
+                if (dry && uneven < 1.3f) places.Add((cost + 4f * Walls(land, at) + 7f * uneven, at));
             }
+        var ground = new Footing(SeenLand.Of(land));
+        var best = new Vector2(float.NaN);
+        float least = far;
+        foreach (var (_, at) in places.OrderBy(p => p.Cost).Take(looks))
+        {
+            float slides = Slides(ground, at);
+            if (slides < least) (least, best) = (slides, at);
+            if (slides < near) break;
+        }
         return best;
     }
 

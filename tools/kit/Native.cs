@@ -142,4 +142,9 @@ internal static unsafe partial class Native
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GlobalMemoryStatusEx(byte* status);
+
+    /// <summary>In units of 100 ns, for all threads of the processor together. The kernel's time holds the idle time as well.</summary>
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetSystemTimes(out long idle, out long kernel, out long user);
 }

@@ -8,6 +8,9 @@ namespace SecretGame.Core.Lands;
 /// </summary>
 public sealed class Voyage(ulong seed)
 {
+    /// <summary>Whoever goes on comes out of the haze this high above the place where they are to land, as fast as anybody falls with what they carry.</summary>
+    public const float High = 62f;
+
     /// <summary>So many lands lie between two of the same form at least.</summary>
     private const int Between = 4;
 

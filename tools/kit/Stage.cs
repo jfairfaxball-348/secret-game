@@ -12,13 +12,14 @@ namespace SecretGame.Kit;
 /// never on the player's screen, taskbar or alt-tab list, and never take the keyboard. The program and
 /// everything it starts are killed when time runs out, or if the caller itself is killed.
 ///
-///   stage [--seconds N] [--cwd DIR] [--log FILE] [--home DIR] [--fresh] [--bare] [--strict] [--quiet] [--press KEYS] -- PROGRAM ARGS...
+///   stage [--seconds N] [--cwd DIR] [--log FILE] [--home DIR] [--fresh] [--bare] [--strict] [--quiet] [--times] [--press KEYS] -- PROGRAM ARGS...
 ///
 /// --home    keeps the program's settings and saves in DIR instead of the player's own profile
 /// --fresh   empties that folder first, so this is the first launch ever
 /// --bare    hides all developer tools: only Windows itself is on the path
 /// --strict  also fails when the output holds an engine or script error, because the engine exits with 0 after those, or never
 /// --quiet   shows only the program's errors and the closing summary
+/// --times   for a run that measures time: says so in the end if something else was already at work
 /// --press   presses keys on the private desktop, as if somebody sat there: "W@5-6.5 ESCAPE@7-7.1", in seconds since the program's window came up
 /// Exit codes: the program's own, 124 for a timeout, 125 for errors in the output under --strict.
 /// </summary>
@@ -35,7 +36,7 @@ internal static unsafe partial class Stage
         int seconds = 120;
         string? directory = null, log = null;
         string? home = null, press = null;
-        bool strict = false, quiet = false, fresh = false, bare = false;
+        bool strict = false, quiet = false, fresh = false, bare = false, times = false;
         int i = 0;
         for (; i < args.Length && args[i] != "--"; i++)
             switch (args[i])
@@ -48,12 +49,14 @@ internal static unsafe partial class Stage
                 case "--bare": bare = true; break;
                 case "--strict": strict = true; break;
                 case "--quiet": quiet = true; break;
+                case "--times": times = true; break;
                 case "--press": press = args[++i]; break;
                 default: throw new ArgumentException($"Unknown option {args[i]}");
             }
         string[] command = args[Math.Min(i + 1, args.Length)..];
         if (command.Length == 0) throw new ArgumentException("Nothing to run");
 
+        string? busy = times ? MachineState.Busy() : null;
         if (home is not null) MoveHome(home, fresh);
         if (bare) HideTools();
 
@@ -125,6 +128,7 @@ internal static unsafe partial class Stage
         Native.CloseHandle(job);
 
         Console.WriteLine($"stage: {(finished ? $"exit {(int)code}" : failed ? "stopped because of an error" : $"stopped after {seconds} s")}, {started.Elapsed.TotalSeconds:F1} s, peak {peak.PeakJobMemory / 1048576} MB");
+        if (busy != null) Console.WriteLine(busy);
         if (!finished && !failed) return 124;
         if (strict && (code == 0 || !finished) && trouble.Count > 0)
         {

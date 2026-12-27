@@ -121,7 +121,7 @@ switch ($command) {
         if ($visible) { & $Godot --path $GameDir -- @rest; exit $LASTEXITCODE }
         New-Item -ItemType Directory -Force $Captures | Out-Null
         $program = if ($exported) { @($ExportExe) } else { @($Godot, '--path', $GameDir) }
-        $code = Start-Staged $program (@('--', "--out=$Captures\run", "--play=$seconds") + $rest) ($seconds + 60) "$Captures\run.log" @(if ($exported) { '--bare', '--quiet' })
+        $code = Start-Staged $program (@('--', "--out=$Captures\run", "--play=$seconds") + $rest) ($seconds + 60) "$Captures\run.log" @(if ($exported) { '--times', '--bare', '--quiet' } else { '--times' })
         if ($code -ne 0) { Fail 'run' $code }
         Show-Timing "$Captures\run\report.json"
     }
@@ -162,7 +162,7 @@ switch ($command) {
         Write-Host ('Exported {0:N0} MB to build\secret-game. Starting it with no developer tools on the path:' -f $size)
         foreach ($launch in 'first ever', 'second') {
             $smoke = Join-Path $Captures "export-smoke-$($launch.Split(' ')[0])"
-            $fresh = @('--bare', '--quiet') + @(if ($launch -eq 'first ever') { '--fresh' })
+            $fresh = @('--times', '--bare', '--quiet') + @(if ($launch -eq 'first ever') { '--fresh' })
             $unseen = @(if ($launch -eq 'first ever') { '--unseen' })
             $code = Start-Staged @($ExportExe) (@('--', "--out=$smoke", '--play=2') + $unseen) 60 "$BuildDir\smoke.log" $fresh
             if ($code -ne 0) { Fail "the exported program did not start and exit cleanly ($launch launch)" $code }
@@ -233,7 +233,7 @@ switch ($command) {
         Build-All
         New-Item -ItemType Directory -Force $Captures | Out-Null
         if (-not ($rest -like '--react=*')) { $rest += '--react=20' }
-        exit (Start-Staged @($Godot, '--path', $GameDir) (@('--', '--land=toys', '--at=0,0,0.1,0') + $rest) 180 "$Captures\react.txt")
+        exit (Start-Staged @($Godot, '--path', $GameDir) (@('--', '--land=toys', '--at=0,0,0.1,0') + $rest) 180 "$Captures\react.txt" @('--times'))
     }
 
     'hands'  {
@@ -306,7 +306,7 @@ switch ($command) {
         New-Item -ItemType Directory -Force $Captures | Out-Null
         $driver = Take-Option 'driver' 'vulkan'
         $program = @($Godot, '--path', $GameDir, '--rendering-driver', $driver)
-        exit (Start-Staged $program (@('--', '--land=toys', '--prices') + $rest) 180 "$Captures\prices-$driver.txt")
+        exit (Start-Staged $program (@('--', '--land=toys', '--prices') + $rest) 180 "$Captures\prices-$driver.txt" @('--times'))
     }
 
     'swatch' {

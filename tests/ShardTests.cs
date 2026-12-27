@@ -49,7 +49,9 @@ public class ShardTests
         Parallel.ForEach(OfEach(900), shard =>
         {
             if ((shard.Verdict.Wrong ?? Lairs.Wrong(shard)) is { } what) { wrong.Enqueue($"{Name(shard)}: {what}"); return; }
-            var play = new Playing(shard.Land, shard.Start.X, shard.Start.Y, above: 12f, weight: 0.5f, facing: shard.Facing);
+            // The heaviest one shakes the ground most, and slides furthest.
+            var play = new Playing(shard.Land, shard.Start.X, shard.Start.Y, weight: 1f);
+            play.Arrive(shard.Start.X, shard.Start.Y, shard.Facing);
             foreach (Haunts.Haunt haunt in shard.Haunts) Haunts.Fill(play.Fray, haunt, shard.Start);
             long all = play.Everything;
             for (int i = 0; i < 25; i++)
@@ -59,7 +61,7 @@ public class ShardTests
             }
             foreach (Foe foe in play.Fray.Foes)
                 if (foe.Mood != Mood.Sleeps) wrong.Enqueue($"{Name(shard)}: {foe.Kind} at {foe.At}: {foe.Mood}, {play.Seen.DepthAt(foe.At.X, foe.At.Z):F2} deep");
-            if (Vector2.Distance(new Vector2(play.Who.Body.At.X, play.Who.Body.At.Z), shard.Start) > 3f || !play.Who.Body.OnGround) wrong.Enqueue($"{Name(shard)}: nobody can stand at {shard.Start}, but only at {play.Who.Body.At}");
+            if (Vector2.Distance(new Vector2(play.Who.Body.At.X, play.Who.Body.At.Z), shard.Start) > 4f || !play.Who.Body.OnGround) wrong.Enqueue($"{Name(shard)}: nobody can stand at {shard.Start}, but only at {play.Who.Body.At}");
         });
         Assert.True(wrong.IsEmpty, string.Join("\n", wrong));
     }
@@ -88,7 +90,7 @@ public class ShardTests
     [Fact]
     public void Somebody_who_goes_to_everybody_on_a_land_gets_rid_of_them()
     {
-        (ulong Seed, Form Form)[] lands = [(3, Form.Spine), (8, Form.Twins)];
+        (ulong Seed, Form Form)[] lands = [(3, Form.Spine), (10, Form.Twins)];
         var journeys = new Bout.Journey[lands.Length];
         Parallel.For(0, lands.Length, k => journeys[k] = Bout.Tour(LandMaker.Make(lands[k].Seed, lands[k].Form), Skill.Average, 1));
         Assert.All(journeys, j => Assert.True(j.Beaten == j.Of && j.Of >= 4 && j.First > 1.5f, j.ToString()));
@@ -119,20 +121,21 @@ public class ShardTests
         (ulong Seed, Form Form)[] which = [voyage[0], voyage[1], voyage[2], voyage[3]];
         var shards = new Shard[which.Length];
         Parallel.For(0, shards.Length, k => shards[k] = LandMaker.Make(which[k].Seed, which[k].Form));
-        var play = new Playing(shards[0].Land, shards[0].Start.X, shards[0].Start.Y, above: 9f, weight: 0.6f, facing: shards[0].Facing);
+        var play = new Playing(shards[0].Land, shards[0].Start.X, shards[0].Start.Y, weight: 0.6f);
         for (int k = 0; k < shards.Length; k++)
         {
             Shard here = shards[k];
             if (k > 0)
             {
                 long carried = play.Exchange.Carried;
-                play.Enter(here.Land, here.Start.X, here.Start.Y, above: 9f, facing: here.Facing, seed: here.Seed);
+                play.Enter(here.Land, here.Start.X, here.Start.Y, seed: here.Seed);
                 Assert.Equal(carried, play.Exchange.Carried);
                 Assert.Empty(play.Fray.Foes);
             }
+            play.Arrive(here.Start.X, here.Start.Y, here.Facing);
             foreach (Haunts.Haunt haunt in here.Haunts) Haunts.Fill(play.Fray, haunt, here.Start);
             long all = play.Everything;
-            play.For(3f);
+            play.For(4f);
             Vector3 at = play.Who.Body.At;
             Assert.True(play.Who.Body.OnGround && Vector2.Distance(new Vector2(at.X, at.Z), here.Start) < 3f, $"{Name(here)}: at {at} instead of {here.Start}");
             var bot = new Fighter(Skill.Average, Habit.None, 1) { Scout = new Scout(here.Land), Leaves = true };

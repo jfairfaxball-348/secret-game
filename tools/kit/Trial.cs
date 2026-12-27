@@ -21,7 +21,11 @@ internal sealed class Trial
     /// <summary>How much of what welled up in the last half minute has left the land in the same time, and by how many metres a minute the rest would raise all that is under fluid.</summary>
     public float Left { get; private set; }
     public float Rises { get; private set; }
-    /// <summary>Who lies there and got up in that time although nobody came near them, of how many, and how far somebody was carried off who only stood where one begins.</summary>
+    /// <summary>For how much longer it had to go on until its lakes were as good as full, in seconds, for most have them full long before.</summary>
+    public float Fills { get; private set; }
+    /// <summary>
+    /// Who lies there and got up in that time although nobody came near them, of how many. And how far away somebody ended who came down there as in play, as heavy as can be, and then did nothing.
+    /// </summary>
     public string[] Woke { get; private set; } = [];
     public int Lie { get; private set; }
     public float Strayed { get; private set; }
@@ -38,7 +42,8 @@ internal sealed class Trial
         t.Cross(shard, 1);
         long sprung = 0, left = 0;
         long Gone() => land.DrainedUnits + land.Grid.SpilledUnits;
-        var play = new Playing(land, shard.Start.X, shard.Start.Y, above: 12f, weight: 0.5f, facing: shard.Facing, seed: shard.Seed);
+        var play = new Playing(land, shard.Start.X, shard.Start.Y, weight: 1f, seed: shard.Seed);
+        play.Arrive(shard.Start.X, shard.Start.Y, shard.Facing);
         foreach (Haunts.Haunt haunt in shard.Haunts) Haunts.Fill(play.Fray, haunt, shard.Start);
         for (int i = 0; i < seconds * 30f; i++)
         {
@@ -48,16 +53,27 @@ internal sealed class Trial
         t.Lie = play.Fray.Foes.Count;
         t.Woke = [.. play.Fray.Foes.Where(f => f.Mood != Mood.Sleeps).Select(f => $"{f.Kind} at {f.Home.X:F0},{f.Home.Z:F0}, {land.DepthAt(f.Home.X, f.Home.Z):F2} deep")];
         t.Strayed = Vector2.Distance(new Vector2(play.Who.Body.At.X, play.Who.Body.At.Z), shard.Start);
-        t.Left = (Gone() - left) / MathF.Max(land.SprungUnits - sprung, 1f);
+        void Measure()
+        {
+            t.Left = (Gone() - left) / MathF.Max(land.SprungUnits - sprung, 1f);
+            float area = 0f, cell = land.Grid.Settings.CellSize;
+            for (int y = 0; y < land.Grid.Height; y++) for (int x = 0; x < land.Grid.Width; x++) if (land.Grid.Is(x, y) && land.Grid.Depth[land.Grid.At(x, y)] > 0.05f) area += cell * cell;
+            t.Rises = 2f * (land.SprungUnits - sprung - Gone() + left) / FlowGrid.PerUnit * cell * cell / MathF.Max(area, 1f);
+        }
+        Measure();
+        // Lakes and long beds take a while to fill, but it has to become less and less. If one still rises fast, only going on can show whether that ends, and what the land is like then.
+        bool Rising() => t.Rises * (seconds + t.Fills) > 21f;
+        for (; Rising() && t.Fills < 600f; t.Fills += 30f)
+        {
+            (sprung, left) = (land.SprungUnits, Gone());
+            play.For(30f);
+            Measure();
+        }
         t.Later = shard.Look(later: true);
-        float area = 0f, cell = land.Grid.Settings.CellSize;
-        for (int y = 0; y < land.Grid.Height; y++) for (int x = 0; x < land.Grid.Width; x++) if (land.Grid.Is(x, y) && land.Grid.Depth[land.Grid.At(x, y)] > 0.05f) area += cell * cell;
-        t.Rises = 2f * (land.SprungUnits - sprung - Gone() + left) / FlowGrid.PerUnit * cell * cell / MathF.Max(area, 1f);
         t.Cross(shard, 11);
         if (land.Unaccounted != 0) t.Wrong = "fluid was lost";
         else if (t.Later.Wrong != null) t.Wrong = t.Later.Wrong;
-        // Lakes and long beds take a while to fill, but it has to become less and less.
-        else if (t.Rises * seconds > 21f) t.Wrong = $"rises by {t.Rises:F2} m a minute";
+        else if (Rising()) t.Wrong = $"still rises by {t.Rises:F2} m a minute after {seconds + t.Fills:F0} s";
         // Whoever runs over an edge comes back, so that is no fault of the land unless it happens often.
         else if (t.Trips.Any(j => !j.Trip.Arrived && !j.Trip.Fell)) t.Wrong = string.Join(", ", t.Trips.Where(j => !j.Trip.Arrived && !j.Trip.Fell).Select(j => $"weight {j.Weight:F1} did not arrive, stood at {j.Trip.StopAt.X:F0},{j.Trip.StopAt.Y:F0}"));
         return t;
@@ -142,7 +158,9 @@ internal sealed class Trial
         Console.WriteLine($"{fell} of {trips} fell off on the way. The eye did not see whoever went there for {100f * looks.Average(l => l.Hidden):F2}% of the time, and longest on {string.Join(", ", blind.Select(i => $"{names[i]} ({all[i].Trips.Max(j => j.Trip.Look.Longest):F1} s)"))}.");
         int[] woke = Enumerable.Range(0, all.Length).Where(i => all[i].Woke.Length > 0).ToArray(), strayed = Enumerable.Range(0, all.Length).Where(i => all[i].Strayed > 2f).ToArray();
         Console.WriteLine($"{all.Sum(t => t.Woke.Length)} of {all.Sum(t => t.Lie)} got up although nobody came: {string.Join("; ", woke.Take(12).Select(i => $"{names[i]} {string.Join(", ", all[i].Woke)}"))}");
-        Console.WriteLine($"Whoever only stood where one begins was carried off on {strayed.Length}: {string.Join(", ", strayed.OrderByDescending(i => all[i].Strayed).Take(12).Select(i => $"{names[i]} {all[i].Strayed:F1} m"))}");
+        Console.WriteLine($"Whoever came down as heavy as can be and then did nothing ended more than 2 m away on {strayed.Length}: {string.Join(", ", strayed.OrderByDescending(i => all[i].Strayed).Take(12).Select(i => $"{names[i]} {all[i].Strayed:F1} m"))}");
+        int[] late = Enumerable.Range(0, all.Length).Where(i => all[i].Fills > 0f).ToArray();
+        if (late.Length > 0) Console.WriteLine($"On {late.Length} it took longer until all was full: {string.Join(", ", late.Take(12).Select(i => $"{names[i]} {all[i].Fills:F0} s longer, then {all[i].Later.Deepest:F1} m deep and {all[i].Later.Wet:P0} wet"))}.");
         foreach (var form in Enumerable.Range(0, all.Length).GroupBy(i => names[i].Split(' ')[1]))
             Console.WriteLine($"  {form.Key,-9} hidden {100f * form.Average(i => all[i].Trips.Average(j => j.Trip.Look.Hidden)):F2}%, for more than half a second on {form.Count(i => all[i].Trips.Any(j => j.Trip.Look.Longest > 0.5f))} of {form.Count()}, wet {100f * form.Average(i => all[i].Later.Wet):F0}%, at most {100f * form.Max(i => all[i].Later.Wet):F0}%, deepest {form.Max(i => all[i].Later.Deepest):F1} m");
         // Every land with every other.

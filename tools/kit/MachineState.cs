@@ -30,6 +30,7 @@ internal static unsafe class MachineState
             Console.WriteLine($"graphics: {description}{size}, driver {key.GetValue("DriverVersion")}");
         }
 
+        Console.WriteLine($"in use: {InUse(1000):P0} of the processor at this moment");
         Console.WriteLine($"system: Windows {Environment.OSVersion.Version}, runtime {RuntimeInformation.FrameworkDescription}");
         var disk = new DriveInfo(Path.GetPathRoot(AppContext.BaseDirectory)!);
         Console.WriteLine($"disk: {disk.AvailableFreeSpace / 1073741824.0:F0} GB free");
@@ -43,6 +44,19 @@ internal static unsafe class MachineState
             Console.WriteLine($"power: {(power[0] == 1 ? "mains" : "battery")}, {(power[2] <= 100 ? $"{power[2]}% charged" : "no battery")}");
         return 0;
     }
+
+    /// <summary>How much of the processor is used at this moment by everything together, 0 to 1.</summary>
+    public static float InUse(int milliseconds)
+    {
+        Native.GetSystemTimes(out long idle, out long kernel, out long user);
+        Thread.Sleep(milliseconds);
+        Native.GetSystemTimes(out long idleThen, out long kernelThen, out long userThen);
+        long all = kernelThen - kernel + userThen - user;
+        return all > 0 ? 1f - (idleThen - idle) / (float)all : 0f;
+    }
+
+    /// <summary>What to say if something else is at work while time is to be measured, or null. The player may use this machine for other things, and nobody but them may stop those.</summary>
+    public static string? Busy() => InUse(500) is > 0.15f and var used ? $"CAREFUL: something else was already using {used:P0} of the processor. These times mean nothing." : null;
 
     /// <summary>Blanks the screen the way an idle timeout does. Any key or mouse movement brings it back. Changes no setting.</summary>
     public static int TurnDisplayOff()

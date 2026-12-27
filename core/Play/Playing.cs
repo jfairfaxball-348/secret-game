@@ -1,6 +1,7 @@
 using System.Numerics;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
+using SecretGame.Core.Lands;
 
 namespace SecretGame.Core.Play;
 
@@ -44,6 +45,10 @@ public sealed class Playing
         Fray.Enter(land, seed);
         Who.Begin(new Vector3(x, Seen.GroundAt(x, z) + Seen.DepthAt(x, z) + above, z), facing: facing);
     }
+
+    /// <summary>They come down on it as in a voyage: from high up, and fast.</summary>
+    public void Arrive(float x, float z, float facing) =>
+        Who.Begin(new Vector3(x, Seen.GroundAt(x, z) + Seen.DepthAt(x, z) + Voyage.High, z), new Vector3(0f, -Who.Body.Tuning.Fastest.At(Who.Exchange.Weight), 0f), facing);
 
     private void Show()
     {

@@ -176,6 +176,8 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
   - `Voyage` is a plain order now. With a choice it becomes several at a time, and none of them should be like the one that was left.
   - Whoever is cast off still comes back to the same land. Session 09 settles that.
   - `Player.Arrive` begins at the fastest speed of falling, which is 60 m/s for the heaviest. So a dive can hand over at that speed without a jolt.
+  - The program begins in haze as well, before there is any land (`Staged.Nowhere`). What is drawn in the dive has to be drawn there once, or the first dive has a hitch on a machine that has never seen it.
+  - **Leaving costs nothing and says nothing now.** One can step off the nearest edge as soon as one has landed. The dive should make it a decision: what one carries, how one falls, where one looks.
 
 **Done when**
 
@@ -191,7 +193,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - *From Session 02:* `LandFile` saves a land exactly, with a version and a checksum. It takes 18 ms, so copy the arrays on the main thread and pack them on another. `Version_1_still_opens` in the tests is the pattern for every later format.
 - *From Session 04:* the settings are a small file of their own (`Preferences`), written when the pause closes and when the program ends. They must stay readable when saves change.
 - *From Session 05:* a land's file is version 2 and holds sinkers and fluid in the air, 320 KB for the toy land. Whoever is played is in no file yet: what they carry (`Exchange.Carried`), body, posture, eye.
-- *From Session 07:* a land that one leaves is forgotten. Its number and form are enough to make it again as it was at first (0.5 to 0.8 s), and `LandFile` (version 3, 320 KB with everything) to have it as it was left. A land in the file does not know its `Shard`: where one begins, its machines and who lies where. A death site many lands later needs one or the other.
+- *From Session 07:* a land that one leaves is forgotten. Its number and form are enough to make it again as it was at first (0.5 to 0.8 s), and `LandFile` (version 3, 145 to 240 KB for a land that was made) to have it as it was left. A land in the file does not know its `Shard`: where one begins, its machines and who lies where. A death site many lands later needs one or the other.
 - *From Session 06:* whoever is struck with nothing left is **cast off**: they fall *upwards* into haze, and come back out of it above the last place where they stood well, 2.3 s later and empty. The brief says that the body stays where it fell, heavy as stone. Both can be true if what rises is whoever was in it, and what stays is the clay: `Player._husk` already stands there for a moment after every slip, in the pose of that moment, and `Traces` already lets pieces of clay fly when somebody breaks. Settle this first, for everything else about dying hangs on it.
   - At that moment all is spilled already, blow by blow, so there is little left that could carve the land. Perhaps the clay goes on giving.
   - Foes are in no file yet either: kind, home, where, mood, what they carry, and that they are gone. What they carry belongs to the books of the land (`Fray.Carried`).
@@ -211,6 +213,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - *From Session 04:* `sg walk --feel` prints how moving feels as a table. Compare with the one in the log of Session 04 before changing anything. For the 30 minutes, `--act=random:N` plays by itself, in the pause too.
 - *From Session 05:* a random run never leaves any more, so 30 minutes of one are possible. Three questions to begin with: does anybody find out that a sinker can be ridden or filled, does a pour go where one meant it to, and is there a reason to do any of it?
 - *From Session 06:* there is a reason now, but nobody's hands have felt a fight. Bots with one habit show that no single one wins everywhere, not that changing between them is fun. Look at these first: does anybody think of pouring on a foe without being told? Is it a pleasure to drain a `Toller`, or a wait? Is `Focus` ever needed? Does it matter that a sinker which hangs close to the eye is neither avoided nor seen through? `--bot=average` with `sg capture` shows whole fights as pictures.
+- *From Session 07:* there are many lands now, and they look different. Whether they *play* differently is not proven: `sg spar --made` and `sg tinker --made` show that everything on them works, not that one wants to do it. Ask of each form: what does one do here that one does nowhere else? If there is no answer, change the form or cut it. Second, nothing calls one further in. What stands out can be seen from anywhere, but there is nothing at its foot. Third, on 36 of 500 lands whoever only stands where one begins is carried off by a few metres in a minute.
 
 **Done when**
 
@@ -228,6 +231,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The turn: something gets up.
 - *From Session 04:* the program already starts with a fall, without a menu, and hints without words exist (`Hinting`, `Hints`). They cost nothing of the ten words. The body is made from measures (`Build`) and given its skin while loading (`Idol`, about 0.3 s each, so make it on another thread). The pause shows its six words only to whoever opens it.
 - *From Session 06:* getting up out of the ground is there (`Mood.Rises`, 1.25 s), with earth that flies and a shake that can be felt. The first one to do so should have the whole picture to itself. On the toy land one may be looking elsewhere.
+- *From Session 07:* the first picture is haze, whoever is played falls out of it, and the first land is ready 1.0 to 1.4 s after the engine is, which is long before that picture. So falling through haze can last as long as making a character takes, and nothing has to load behind it. The first land is one of four that one understands at a glance (`Voyage`), and the first of those who lie there is alone, an `Ewer`, and at least 27 m off on foot (`Lairs`). Nobody lies within 13 m of the machine that comes first, so that can be tried out in peace. The first sinker hangs 4.6 m in front of whoever comes down, in the direction of the thing that stands out.
 
 **Done when**
 
@@ -268,6 +272,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Its arena, arrival, sound and silence, and what happens to the place afterwards.
 - The way down to Quarter.
 - *From Session 06:* "A new foe" in `TECH.md` lists what one consists of. All of them are one mesh on bones, dressed in `figure`. Something ten times as large needs feet that are ground to stand on (`Footing` knows the tops of sinkers, which is the pattern), and its shape takes longer than 0.1 s to make. Weight is what decides fights here, so its phases could be how full it is.
+- *From Session 07:* its arena can be a form like the others (`Forms`), which then passes the same check, with `Lairs` told to leave it empty. `Voyage` decides when it comes.
 
 **Done when**
 
@@ -285,6 +290,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - They imitate things the player has done there.
 - *From Session 05:* a `Somebody` takes about 0.05 ms a step, and there are 120 steps a second. Ten or twenty can be that, hundreds cannot. Most Silts need something much simpler that only looks the same, and becomes a `Somebody` when the player comes near.
 - *From Session 06:* a foe is simpler than a `Somebody` (`Bulk` instead of `Body`), and `FoeView` draws everybody from one picture of bones. A crowd wants one mesh drawn many times instead, but the picture of bones can stay.
+- *From Session 07:* `Reach` and `Scout` know where anybody of some weight gets to and by which way, but when the land has changed they have to work it out anew. A `Scout` takes 60 to 410 ms for that, far too long for a frame, so do it on another thread or a little at a time. `Shard` knows the form and the machines, which is most of what "comes from land shape" needs.
 
 **Done when**
 
@@ -299,6 +305,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Benefits and tensions that travel downstream.
 - The Chorus: spreading, efficient and eerie.
 - *From Session 02:* overflow is counted exactly, fluid and silt apart, for every stretch of 8 cells of rim (`Grid.RimUnits`, `RimSiltUnits`, `StretchAt`).
+- *From Session 07:* the rim runs anywhere now, and is always 1024 places along closed lines (`Verge`), 128 stretches of 8. Where one lies is still in `StretchAt`.
 - *From Session 05:* what falls off in the air or inside a sinker is counted apart from the rim (`Flights.LostUnits`, `Sinkers.LostUnits`). A sinker that is pushed over the rim is `Gone`. It ought to come down on the land below.
 
 **Done when**
@@ -325,6 +332,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The second depth: palette, land forms, its changed physical rule, four new Unmoored behaviours.
 - Its guardian.
 - The turn: returning to an old land and finding it inhabited.
+- *From Session 07:* what makes a depth is in four places: which forms there are (`Forms`), their shades (`Palette.Tint`, chosen in `PlayScene.Tint`), who lies where (`Lairs`) and in which order they come (`Voyage`). None of them knows of depths yet. Give them one number, and keep that of Half as it is, or every saved number becomes another land.
 
 **Done when**
 
@@ -338,6 +346,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Pacing: measure time between new events and close the dead stretches.
 - Balance growth, difficulty and the length of a trip.
 - Prototype joining twelve saved lands into one country, to retire the biggest risk early.
+- *From Session 07:* a land ends anywhere now, as distances to its edge (`Brink`). Two that meet are the larger of the two distances at each place, so joining them needs no other rule. What does not exist yet is a picture of more than one grid.
 
 **Done when**
 

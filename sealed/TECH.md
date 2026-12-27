@@ -10,10 +10,10 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 |---|---|---|
 | `.\sg setup` | Fetches the pinned engine, SDK and export templates into `.local\tools`, checked by SHA-512. Once per clone. | 2 to 3 min |
 | `.\sg build` | Compiles everything, and prepares assets if any changed | 2 to 8 s |
-| `.\sg test` | Runs every test. `.\sg test Deep` runs those whose full name contains the word | 19 s |
-| `.\sg run` | Plays in real time on a private desktop and prints how smooth it was, also while the next land is made and while one gives way to another, where the time went, its slowest frames, how long each part of loading took, and what was drawn for the first time too late. `--seconds=15`. `--exported` plays the program that `sg export` has made: see "Traps", on code that runs for the first time. To compare with earlier sessions add `--land=toys`. To go through many lands add `--bot=average --stay=5` | that + 5 s |
+| `.\sg test` | Runs every test. `.\sg test Deep` runs those whose full name contains the word | 35 s |
+| `.\sg run` | Plays in real time on a private desktop and prints how smooth it was, also while the next land is made and while one gives way to another, where the time went, its slowest frames, how long each part of loading took, and what was drawn for the first time too late. `--seconds=15`. `--exported` plays the program that `sg export` has made: see "Traps", on code that runs for the first time. To compare with earlier sessions add `--land=toys`. To go through many lands add `--bot=average --stay=5`. Like everything that measures time, it says CAREFUL in the end if something else was using the processor | that + 5 s |
 | `.\sg capture NAME` | Saves chosen frames, one contact sheet and a report in `captures\NAME` | 5 to 15 s |
-| `.\sg export` | Builds the Windows program into `build\secret-game`, then proves four starts with no developer tools on the path: one as on a machine that has never seen the program, a second one, one in which every act is done while rubbish is cleared all the time (see "Handing things to the engine"), and one without any option, in full screen, that is walked about in, paused and left by real key messages. Afterwards its settings must remember what was done | 60 s |
+| `.\sg export` | Builds the Windows program into `build\secret-game`, then proves five starts with no developer tools on the path: one as on a machine that has never seen the program, a second one, two side by side while rubbish is cleared all the time (see "Handing things to the engine"), of which one does every act and one goes over from land to land, and one without any option, in full screen, that is walked about in, paused and left by real key messages. Afterwards its settings must remember what was done | 95 s |
 | `.\sg starts` | Starts the exported program again and again, three side by side, and says how many went wrong. For what shows once in a hundred starts. `--count=45`, and any option of the program. Run `sg export` first | 80 s |
 | `.\sg lands NAME` | Makes many lands, looks each of them over, says how many are good and what is wrong with the others, and with a name draws maps of all of them to `captures\NAME.png`. `--seeds=24 --from=1 --form=all` (each form in turn) or `--form=bowl`, `--list` for a line for each, `--tries=1` to see how often the first try is good, `--reach=0.5` marks what somebody of that weight cannot get to. **`--deep=60` is the real proof:** each runs for another minute with somebody and all others on it, bots cross it at three weights before and after, and every land is compared with every other. `.\sg lands --seeds=500 --deep=60` is what Session 07 promised. **Run at least `--form=all --seeds=52 --deep=60` after every change to `core/Lands`, to the fluid or to the body** | 30 s for 500, 4 to 10 min with `--deep=60` |
 | `.\sg walk` | Prints how moving feels as a table of numbers, then lets bots cross worn lands at five weights. Fails if one never arrives. `--feel` for the table only, `--worst` lists the slowest trips and the longest times the body was hidden, `--trips=100 --seed=4,5,6 --worn=900` is the hard version (1 min). The worn lands are kept in `captures\worn`: delete them after any change to the fluid | 3 s, 19 s when it has to make them |
@@ -25,7 +25,7 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 | `.\sg lab NAME` | Runs one land many ways at once, without the engine, and draws maps seen from above in `captures\NAME.png` | 1 s for every 30 s of a land's time |
 | `.\sg prices` | Times each rendering feature on this graphics chip. `--only=shadow` for some of them, `--only=our` for the parts of our own picture | 35 s |
 | `.\sg swatch` | Draws the patterns that all materials are made from, to `captures\swatch.png` | 2 s |
-| `.\sg state` | Describes the machine: chips, drivers, lid, display, power | 2 s |
+| `.\sg state` | Describes the machine: chips, drivers, lid, display, power, and how busy it is | 3 s |
 | `.\sg check` | Looks for personal details, hints and misplaced files | 1 s |
 | `.\sg save 3` | Checks, commits everything as `Session NN: checkpoint 3`, pushes. `.\sg save complete` at the end, after updating `STATE.md` | 5 s |
 
@@ -115,14 +115,14 @@ Views that show what matters, on a land with ten minutes of history. `.\sg lab o
 
 | Folder | Holds |
 |---|---|
-| `core/` | The simulation and rules. Plain .NET, no engine types. `Flow/` is the fluid, the ground, their files and what is to be drawn of them. `Figure/` is whoever moves about: body, eye, posture. `Play/` is what somebody does to a land, whether played or a bot, and what they do to each other. `Hands/` is what keys and controllers mean, the hints and the pause. `Bots/` plays and fights. `Look/` makes patterns, shapes and letters for the eye. `Util/` is seeded randomness, noise, checksums, the helper thread and a stopwatch |
+| `core/` | The simulation and rules. Plain .NET, no engine types. `Flow/` is the fluid, the ground, their files and what is to be drawn of them. `Figure/` is whoever moves about: body, eye, posture. `Lands/` makes lands. `Play/` is what somebody does to a land, whether played or a bot, and what they do to each other. `Hands/` is what keys and controllers mean, the hints and the pause. `Bots/` plays and fights. `Look/` makes patterns, shapes and letters for the eye. `Util/` is seeded randomness, noise, checksums, the helper thread and a stopwatch |
 | `game/` | The engine project. `src/Harness/` unattended runs and measuring, `src/World/` the land and the sky, `src/Play/` whoever is played and all that is drawn flat, `shaders/`. The first lines of every shader say what it is and what to include before it |
 | `tests/` | xUnit tests for `core`. `data/` holds files written by older versions, which must open for ever |
 | `tools/` | `sg.ps1` all commands, `setup.ps1`, `env.ps1` paths and versions, `check.ps1`, `kit/` the private stage and its typist, machine state, benchmark, lab, walk, tinker, spar |
 | `.local/` | Ignored. Tools, package cache, settings and saves of staged runs |
 | `captures/`, `build/` | Ignored. Pictures and reports, the exported program |
 
-`game/src/Main.cs` reads the options after a bare `--` and starts the right thing. With no options the program simply plays, in full screen. `PlayScene` is the one scene there is: a land, and somebody on it.
+`game/src/Main.cs` reads the options after a bare `--` and starts the right thing. With no options the program simply plays, in full screen. `PlayScene` is the one scene there is: one land after another, and somebody on it.
 
 ## The machine
 
@@ -157,19 +157,19 @@ Proven in Session 01 with the **lid closed and the display off**, on both graphi
 
 Target: 60 frames a second at 1920x1080, which is 16.7 ms.
 
-| | Budget | Session 02 | Session 03 | Session 04 | Session 05 | Session 06 |
-|---|---|---|---|---|---|---|
-| Graphics chip, usual | 10 ms | 4.1 ms | 4.0 to 5.7 ms | 3.1 to 5.2 ms in play | 6.1 to 6.3 ms on the toy land | 6.4 to 7.0 ms on the toy land, 7.4 as exported. 14 foes asleep are 0.5 of it |
-| Graphics chip, worst scene | 13 ms | | 7.3 ms, close to a pour that goes over the rim | not measured again | not measured again | not measured again |
-| Simulation, usual | 1 ms a step | 0.41 ms at 256x256 | 0.45 ms, on a thread of its own | 0.4 to 0.9 ms | 1.1 to 1.2 ms on the toy land | 1.1 to 1.2 ms on the toy land |
-| Simulation, worst | 3 ms a step | 1.6 ms with every cell 30 m deep | 1.8 ms | not measured again | not measured again | not measured again |
-| What follows the land for the eye, on the same thread | 10 ms a step | | 1.3 to 1.6 ms, and 2.5 to 4 ms to write its pictures | 1.1 to 1.5 ms, and 3.4 to 4 ms | 1.5 ms, and 3.1 to 3.3 ms | 1.5 to 1.6 ms, and 2.9 to 3.3 ms |
-| Everything else on the main thread | 5 ms | under 0.5 ms | 0.5 to 1.5 ms | 0.5 to 2 ms, of which whoever is played takes 0.07 | whoever is played takes 0.08 | whoever is played and 14 foes take 0.25 to 0.28, and in a fight with six 0.22 |
-| Whole frame, 99 in 100, and the slowest | 16.7 ms | | about 10 ms, and 15 ms | 9.4 to 9.8 ms, and 10 to 14 ms after the very first (15 to 27 ms) | 10.0 to 10.2 ms, and 11 to 20 ms after the very first (29 to 35 ms). Once 44 | 10.0 to 11.9 ms, and 14 to 21 ms after the very first (25 to 60 ms). As exported 9.8 to 13.3, and 11 to 15 (11 to 22). See "Traps" on the first time |
-| Process memory | 3 GB | 0.7 GB | 0.9 GB | 0.9 to 1.0 GB | 0.94 GB, 1.0 to 1.15 as exported | 0.91 to 0.94 GB, 0.9 to 1.13 as exported |
-| Video memory | 2.5 GB of 4 | 0.2 GB | 0.33 GB | 0.31 GB | 0.29 to 0.31 GB | 0.31 GB |
-| Launch to first picture | 10 s to playing | 3.5 to 5.7 s first ever, 2.0 to 2.5 s after | 8.0 s if the graphics driver has never seen the program, 1.9 to 2.6 s after | 8.8 to 9.0 s if the graphics driver has never seen the program, 2.7 to 3.3 s after | 8.4 to 8.9 s if the graphics driver has never seen the program, 3.3 to 4.7 s after | 8.1 to 9.3 s if the graphics driver has never seen the program, 2.5 to 5.7 s after |
-| Managed rubbish per frame | near 0 | 1.5 KB | 0.3 KB | 0.4 KB | 0.4 KB, 1.45 in random play | 0.4 KB, 1.4 to 1.7 in random play |
+| | Budget | Session 02 | Session 03 | Session 04 | Session 05 | Session 06 | Session 07 |
+|---|---|---|---|---|---|---|---|
+| Graphics chip, usual | 10 ms | 4.1 ms | 4.0 to 5.7 ms | 3.1 to 5.2 ms in play | 6.1 to 6.3 ms on the toy land | 6.4 to 7.0 ms on the toy land, 7.4 as exported. 14 foes asleep are 0.5 of it | 4.3 to 5.0 ms on lands that were made, 6.7 on the toy land |
+| Graphics chip, worst scene | 13 ms | | 7.3 ms, close to a pour that goes over the rim | not measured again | not measured again | not measured again | not measured again |
+| Simulation, usual | 1 ms a step | 0.41 ms at 256x256 | 0.45 ms, on a thread of its own | 0.4 to 0.9 ms | 1.1 to 1.2 ms on the toy land | 1.1 to 1.2 ms on the toy land | 0.5 to 0.7 ms on lands that were made, 1.15 on the toy land |
+| Simulation, worst | 3 ms a step | 1.6 ms with every cell 30 m deep | 1.8 ms | not measured again | not measured again | not measured again | 1.6 ms |
+| What follows the land for the eye, on the same thread | 10 ms a step | | 1.3 to 1.6 ms, and 2.5 to 4 ms to write its pictures | 1.1 to 1.5 ms, and 3.4 to 4 ms | 1.5 ms, and 3.1 to 3.3 ms | 1.5 to 1.6 ms, and 2.9 to 3.3 ms | 1.3 to 1.4 ms, and 2.9 ms |
+| Everything else on the main thread | 5 ms | under 0.5 ms | 0.5 to 1.5 ms | 0.5 to 2 ms, of which whoever is played takes 0.07 | whoever is played takes 0.08 | whoever is played and 14 foes take 0.25 to 0.28, and in a fight with six 0.22 | whoever is played and 3 to 12 foes take 0.15. When one land gives way to another, up to 7.8 ms of a frame, for 8 to 11 frames |
+| Whole frame, 99 in 100, and the slowest | 16.7 ms | | about 10 ms, and 15 ms | 9.4 to 9.8 ms, and 10 to 14 ms after the very first (15 to 27 ms) | 10.0 to 10.2 ms, and 11 to 20 ms after the very first (29 to 35 ms). Once 44 | 10.0 to 11.9 ms, and 14 to 21 ms after the very first (25 to 60 ms). As exported 9.8 to 13.3, and 11 to 15 (11 to 22). See "Traps" on the first time | over seven lands 10.0 ms, and 16.6 after the very first (42 ms). As exported 10.1, and 15.6 with the very first |
+| Process memory | 3 GB | 0.7 GB | 0.9 GB | 0.9 to 1.0 GB | 0.94 GB, 1.0 to 1.15 as exported | 0.91 to 0.94 GB, 0.9 to 1.13 as exported | 1.14 GB, 1.06 to 1.2 as exported |
+| Video memory | 2.5 GB of 4 | 0.2 GB | 0.33 GB | 0.31 GB | 0.29 to 0.31 GB | 0.31 GB | 0.32 GB |
+| Launch to first picture | 10 s to playing | 3.5 to 5.7 s first ever, 2.0 to 2.5 s after | 8.0 s if the graphics driver has never seen the program, 1.9 to 2.6 s after | 8.8 to 9.0 s if the graphics driver has never seen the program, 2.7 to 3.3 s after | 8.4 to 8.9 s if the graphics driver has never seen the program, 3.3 to 4.7 s after | 8.1 to 9.3 s if the graphics driver has never seen the program, 2.5 to 5.7 s after | 8.2 to 8.7 s if the graphics driver has never seen the program, 6.6 to 6.8 at the next start, about 3.6 after |
+| Managed rubbish per frame | near 0 | 1.5 KB | 0.3 KB | 0.4 KB | 0.4 KB, 1.45 in random play | 0.4 KB, 1.4 to 1.7 in random play | 0.6 KB, 3.0 with a bot that thinks |
 
 The slowest steps are not slow work. They come in bursts of a few milliseconds, at different steps every time, while the thread runs without a break: Windows has moved it to a core that is still at a low clock. Expect any code to take five times as long now and then. On a thread that wakes thirty times a second this happens to about one step in a hundred, which then takes 10 to 20 ms. That is why the land has a thread of its own.
 
@@ -347,7 +347,7 @@ All in `core/Lands`. `LandMaker.Make(seed, form)` gives a `Shard`: the land, whe
 | `Lairs.cs` | Who lies where. The rules stand at the top of it |
 | `Voyage.cs` | In which order lands come |
 
-**How one is made** (`LandMaker.Try`): the form decides, along p and across q, and `Frame` turns and mirrors that. Then ground, rivers, machines and hard edges, 14 s of running, a place to begin (dry, level, away from edges, in the open), and the check. If that is passed: the first sinker 4.6 m in front of whoever comes, in the direction of the thing that is there to be noticed, and those who lie in the ground. If anything is wrong, all of it once more with other chances, eight times at most.
+**How one is made** (`LandMaker.Try`): the form decides, along p and across q, and `Frame` turns and mirrors that. Then ground, rivers, machines and hard edges, 14 s of running, a place to begin (dry, level, away from edges, in the open, and nobody slides off it who comes down there, however heavy: `Slides`), and the check. If that is passed: the first sinker 4.6 m in front of whoever comes, in the direction of the thing that is there to be noticed, and those who lie in the ground. If anything is wrong, all of it once more with other chances, eight times at most.
 
 **What it has to pass:** 97% of all ground that one can stand on is within reach there and back for weight 0 and 0.5, and 92% for 1, not counting tops of pillars. Between 3% and `Plan.Wet` (0.3 usually) is under fluid, and at least 30 m² of that runs. Nothing is deeper than 5 m. What is there to be noticed is at least 3.5 m high. There are two kinds of machines or more, no more than 40 things that can be moved (`Sinkers.Most`) and 16 others (`Fray.Most`), and nothing is wrong with who lies where (`Lairs.Wrong`).
 
@@ -382,10 +382,12 @@ A step with everything around it takes 4 to 7 ms, and now and then 20 or more. S
 
 `game/src/Play/Crossing.cs`. As soon as one has arrived on a land, a thread of the lowest priority makes the next one, with everything that has to be worked out for the eye (`Staged`). That takes about a second. When whoever is played has gone over the edge and the haze before the eye has closed (`Player.Away`), everybody goes over to it, one part in each of eight frames or so (`LandView.Change`), and they come out of the haze 62 m above the new one (`Player.Arrive`). Whoever leaves before it is ready falls through haze until it is.
 
+**It begins the same way.** Before there is any land there is `Staged.Nowhere`: a small round piece of rock with one sinker over it and one foe of each kind on it (`PlayScene.Others`), which has one of everything that will ever be drawn. The first pictures are drawn there with the haze closed, while the graphics driver prepares everything, and that takes so long that the first land is made meanwhile. After three pictures it is entered like any other. So nobody waits for the first land, whoever is played always comes out of the haze, and what would be drawn or run for the first time in play is done with. **Something new that is drawn on lands belongs on `Nowhere` too.**
+
 - **Nothing is built and nothing is taken apart.** All lands are drawn by the same shapes and materials. So there is no need for `Rubbish.Wait` here, and nothing new for the graphics driver.
 - **There is room from the start for the most there can be:** 40 sinkers, 16 others and all three kinds of their shapes. What is not needed is not shown. `LandMaker` makes no land with more.
 - **Whatever is new and belongs to a land** needs the same: room for the most of it made while loading, and a `Take()` that shows those of the land that is seen now. Call it in the function that `PlayScene` gives to `Crossing`. That runs while nobody works on any land, with `LandView.Seen` already the new one. What only remembers something of the old land needs a `Forget()`.
-- What somebody carries goes with them, to the unit (`Exchange.Enter`). `Playing.Enter` does the same for bots and tests.
+- What somebody carries goes with them, to the unit (`Exchange.Enter`). `Playing.Enter` does the same for bots and tests, and `Playing.Arrive` lets them come down as in play, from 62 m (`Voyage.High`) and as fast as they fall.
 - `report.json` has the lands that a run went through, how long each took to make, at which try it was good, and how long going over to it took.
 - Pictures (`Exact`) wait for the next land, so that the same frame is always the same picture. Play never waits.
 
@@ -496,6 +498,7 @@ One rule for everybody, whoever is played included. What a blow does goes by how
 - **A slip leaves 0.6 m³ behind.** A blow that comes within 0.22 s goes into that, and whoever struck stands open for 1.5 s and loses some. While somebody stands open or hangs helplessly, all of any blow goes in, however heavy they are.
 - **They want weight, not blood.** Whoever carries under 5% is let be, unless they strike. When whoever is played is cast off, all is forgotten, so whoever comes back empty has a chance.
 - Not more than two wind up at once, and 0.3 s apart. Their blows find each other too.
+- **Whoever is beyond the edge falls,** foes as well (`Foe.Drops`): they go on wanting, but can do nothing until they are gone, with whatever they carried.
 - **What is seen is what is so.** What strikes is worked out in `core` and drawn there. Do not add a movement for the eye that is not in `Tip` or `Swing.Bob`.
 
 ### What they look like
@@ -527,7 +530,14 @@ It should teach one idea about weight, have one thing about it that is wrong, an
 
 ### Bots that fight
 
-`core/Bots/Fighter.cs` sees no more than a person could, and learns of a blow only after a while (`Skill`). `Habit` makes it do one thing over and over. `Bout` sets up and judges one fight. A bot walks straight at whoever it means and knows no way round anything, so it is no judge of a place with walls in it.
+`core/Bots/Fighter.cs` sees no more than a person could, and learns of a blow only after a while (`Skill`). `Habit` makes it do one thing over and over. `Bout` sets up and judges one fight. On a level yard a bot walks straight at whoever it means. On a land with walls and holes in it, it is given a `Scout`, and then goes by whatever way there is (`Bout.Tour`).
+
+| Bot | Is for |
+|---|---|
+| `Scout.cs`, `Guide.cs` | Knowing the way. A `Scout` looks at the land again every few seconds with `Reach`, a `Guide` leads along one way. Any bot that has to get somewhere on a land that was made needs one |
+| `Crosser.cs` | Walking from place to place, straight on or by a `Guide`. `sg walk` and `sg lands --deep` |
+| `Tinker.cs`, `Handiwork.cs` | Changing a land: the toy land with one list of things to do, a land that was made with what each of its machines is for. `sg tinker` |
+| `Fighter.cs` | Fighting, and with a `Scout` going from one place to the next until nobody is left, or leaving the land (`Leaves`). `sg spar`, and `--bot` in the engine |
 
 ## Hands, hints and the pause
 
@@ -550,15 +560,20 @@ It should teach one idea about weight, have one thing about it that is wrong, an
 
 ## Starting and ending
 
-`sg run` and `sg export` print what each part of loading took (`Loading.Done("...")` ends one). In seconds, at the end of Session 06:
+`sg run` and `sg export` print what each part of loading took (`Loading.Done("...")` ends one). In seconds, at the end of Session 07:
 
-| | The engine | The land | The sky | Its look | What stands on it | The little scenes | Whoever is played | The first picture | All |
+| | The engine | The sky | The little scenes | Waiting for the land | Its look | What stands on it | Whoever is played | The first picture | All |
 |---|---|---|---|---|---|---|---|---|---|
-| Usual | 1.8 to 2.5 | 0.2 | 0.6 to 0.7 | 0.4 | 0.1 | 0.2 | 0.1 to 0.5 | 0.3 | 3.6 to 4.7 |
-| With `--unseen` | 2.6 | 0.2 | 0.7 | 0.6 | 0.1 | 0.2 | 0.3 | 4.4 | 9.0 |
-| First start of the exported program | 2.5 to 3.1 | 0.1 | 0.5 | 0.4 | 0.1 | 0.1 | 0.1 to 0.5 | 4.3 to 4.6 | 8.1 to 9.3 |
-| A later one | 1.1 to 2.3 | 0.1 | 0.5 | 0.3 to 0.4 | 0.1 | 0.1 | 0.1 to 0.5 | 0.2, but 2.0 to 2.2 at the second start | 2.5 to 5.7 |
+| Usual | 1.8 to 2.7 | 0.8 to 1.1 | 0.2 | 0 | 0.3 | 0.1 | 0.5 to 1.0 | 0.5 | 4.1 to 5.5 |
+| With `--unseen` | 2.4 | 0.9 | 0.2 | 0 | 0.4 | 0.1 | 0.7 | 3.9 | 8.4 |
+| First start of the exported program | 2.6 to 3.1 | 0.6 | 0.1 | 0 | 0.3 | 0.1 | 0.3 to 0.4 | 4.2 | 8.2 to 8.7 |
+| The second | 1.8 | 0.6 | 0.1 | 0 | 0.3 | 0.1 | 0.3 to 0.5 | 3.4 | 6.6 to 6.8 |
+| A later one | 1.7 | 0.6 | 0.1 | 0 | 0.2 | 0.1 | 0.5 | 0.4 | 3.6 |
 
+The first picture shows haze and nothing else. The land comes out of it half a second later, and one stands on it after three (see "From one land to the next").
+
+- **The first land is made beside all of that,** in 1.0 to 1.4 s, and is always there before the first picture. With a named land (`--land=toys`) loading waits for it as before.
+- **Loops are compiled well at once** (`TieredCompilationQuickJitForLoops` is off in `secret-game.csproj`, and `DOTNET_TC_QuickJitForLoops` in `env.ps1`, for the engine heeds the first only in an exported program). Otherwise the runtime compiles everything in a hurry first, and well only when it has run for a while. Making the first land is nothing but loops that run for the first time. While loading still waited for it, that took 0.9 s, and 0.35 with this. The simulation is as fast as before. Doing without the hurried compiling altogether saved no more.
 - **At a first start the graphics driver prepares every material, and that is the first picture.** One that the engine lights takes it 1.5 s if it is the only new one, and an `unshaded` one 0.2 to 0.4 s. They are prepared side by side, so they do not simply add up: seven that went over from one kind to the other saved 3 s. Only `land`, `land_side`, `fluid`, `figure` and `clay` are still lit by the engine. They are large, and have to receive the shadows of things.
 - **The engine's own help with that does not help here.** Its "shader baker" was tried in Session 06. It only works if the export runs without `--headless`, and only finds a shader of ours if a material file in the project uses it. With all of that a first start took 7.7 and 8.0 s instead of 8.1 and 8.2, for 12 MB more. The first picture did not come a tenth of a second sooner: that time is the driver's, and the baker saves the engine's.
 - **What needs nothing of the engine begins at once, side by side,** in `Ahead.cs`: patterns, shapes, practice. Whoever needs one asks for its `Result`. Put new slow things there.
@@ -573,7 +588,7 @@ The engine's C# layer passes on where a thing is, and then forgets the thing. It
 - `Wait` sets aside 160 MB for large things and 96 MB for small ones. The usual land needs 80 to 96 and less than 32. If that is not enough, rubbish is cleared after all. `sg run` says so then, and `sg export` fails. Raise the numbers in `Rubbish.cs`.
 - **Shapes and pictures go through `Handing`** (`Take`, `Picture`), which holds on to them. That is what counts for anything made in play, and if there is too little memory for `Wait`.
 - For any other call with a list, a dictionary, an image or an input event that nobody else refers to: `GC.KeepAlive(it)` on the next line.
-- **Whatever is made in play has to be tried with `--collect`,** on the exported program. I put such a fault into every frame on purpose: with the option three of three runs failed within a few pictures, and without it three of three passed. `sg export` does it with every act that `$EveryAct` in `sg.ps1` names, so add new acts there.
+- **Whatever is made in play has to be tried with `--collect`,** on the exported program. I put such a fault into every frame on purpose: with the option three of three runs failed within a few pictures, and without it three of three passed. `sg export` does it with every act that `$EveryAct` in `sg.ps1` names, so add new acts there. Without a number there is no pause between, and a picture takes half a second. `--collect=10` leaves 10 ms, except while a land is made ready for the eye or entered (`Crossing.Hands`): that is how `sg export` gets from one land to the next with it.
 - To find where a crash happened: the runtime writes the call stack to the log (`build\smoke.log`) and to the Windows application log. With `DOTNET_DbgEnableMiniDump=1`, `DOTNET_DbgMiniDumpType=2` and `DOTNET_DbgMiniDumpName` it leaves a dump. If the address is in the runtime's `ProcessCLRException`, the fault happened in the engine.
 
 ## Rules for code
@@ -605,6 +620,8 @@ The engine's C# layer passes on where a thing is, and then forgets the thing. It
 - `pow()` of a slightly negative number is NaN. One such pixel shows as a black speck in a huge white bloom. Clamp first.
 - SSAO makes the engine draw everything a second time. So does anything else that needs normals before the picture.
 - Patterns placed by the direction of a face jump from one triangle to the next. Look them up along x and along z, and mix (`turned_to_x`).
+- What moves an edge must not even do that. On a face at 45 degrees to the grid the direction flickers from cell to cell, so a mix goes back and forth between two patterns, and the edges of the beds were saws there. Add the two up instead (`ragged` in `rock_at`).
+- A cell on a steep face may hold loose matter that is on its way down. Drawn like any other, it is a smear over the whole height of the face. `land.gdshader` leaves it out where it is steep.
 - Slopes worked out from the screen (`dFdx`, `dFdy`) give each triangle a shade of its own, which shows as fine stripes on dense meshes. Give the mesh proper normals.
 - A shape that closes on itself needs its last corner to be its first to the last bit, or the sky shines through the seam.
 - Loose matter stands at a slope of 0.65. A dam that is steeper sinks by itself within a minute, and a gentler one never bursts, however full the lake: it is only worn down slowly, to 10 or 20 m³/s. A dam that is to burst has to stand too steep from the start, or be held by something that lets go.
@@ -617,6 +634,9 @@ The engine's C# layer passes on where a thing is, and then forgets the thing. It
 - Bindings of the engine often exist twice, for arrays and for spans, and the one for spans has no default values. If a span is refused, write out all arguments. Their order is in `GodotSharp.xml` under `.local/nuget`.
 - Code that runs for the first time in play takes 10 to 30 ms. `Sheet` has everybody draw once unseen while loading, and `Sketch` plays all its scenes then.
 - **Most of that is only so in a development build,** which compiles each piece of code when it is first used. The exported program is compiled ahead. In a fight against six, `sg run` showed one frame of 18 to 21 ms every time, when several things happened for the first time at once, and a first picture of 44 to 60 ms. The exported program did the same without a frame over 13.8 ms. So before repairing such a hitch, look whether it is there with `sg run --exported`.
+- **Before believing that something has become slower, look whether the machine is busy.** The player may use it for other things. In Session 07 something with a dozen processes took all cores for a while, and everything was two to three times slower, `sg bench` as well (256 x 256 with wear takes 0.4 ms if the machine is free). What measures time says CAREFUL then. Never stop what is not yours: do something else first and measure later.
+- **A check has to go in by the same door as whoever plays.** `sg lands --deep` put somebody down from 12 m, half full, and 36 of 500 slid a few metres, which looked like a trifle. In play one falls 62 m with any weight, and there it was half of all lands, and once 57 m. If something starts, falls or loads in a way of its own in a check, ask what that hides.
+- What a bot thinks is no part of the game, and may take 400 ms when it looks for a way. `sg run` leaves it out of the length of a frame and tells it by itself (`FrameLog.Apart`).
 - Slow pictures hide where nobody looks. The pause took 38 ms a picture for a whole session, and only a random run that happened to stay in it showed that. Time every state, not only play.
 - What carries ground away is limited by how much fluid there is, and falls off steeply for thin streams. So a gap in a wall grows by itself only if it is about 1 m deep below the level and 3 m wide from the start, and one that a slam leaves has a rim of its own that shuts it again. A wall that somebody is to open at a moment of their choosing needs a gate (`ToyLand.Gate`), not wear.
 - A test that adds up only the ground after something was beaten into it will miss what went into the fluid as silt. Add both.

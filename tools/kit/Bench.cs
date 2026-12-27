@@ -12,6 +12,7 @@ internal static class Bench
         string? asked = args.FirstOrDefault(a => a.StartsWith("--cells="))?[8..];
         int[] sizes = asked?.Split(',').Select(int.Parse).ToArray() ?? [128, 192, 256, 384, 512];
         Console.WriteLine($"vectors of {Vector<float>.Count} floats, {Environment.ProcessorCount} threads");
+        string? busy = MachineState.Busy();
         // The runtime compiles hot code twice, the second time in the background. Let that finish before timing anything.
         for (int i = 0; i < 4; i++)
         {
@@ -28,6 +29,7 @@ internal static class Bench
             var deep = MeasureDeep(size);
             Console.WriteLine($"{size,4}x{size,-4} {flow.Median,9:F3} ms {wear.Median,11:F3} ms {wear.Slowest,11:F3} ms {ends.Median,12:F3} ms {deep.Median,11:F3} ms in {deep.Parts} part(s)");
         }
+        if (busy != null) Console.WriteLine(busy);
         return 0;
     }
 

@@ -3,6 +3,7 @@ using Godot;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Hands;
+using SecretGame.Core.Lands;
 using SecretGame.Core.Play;
 using SecretGame.Core.Util;
 using SecretGame.Game.World;
@@ -106,11 +107,10 @@ public sealed partial class Player : Node3D
     /// <summary>They come out of the haze, high above the place where they are to land, and see all of the land below them.</summary>
     public void Arrive(Num2 at, float facing)
     {
-        const float high = 62f;
         SeenLand land = _view.Seen;
         (Away, _stood, _haze) = (false, 0f, 1f);
         _safe = _safer = new Num3(at.X, land.GroundAt(at.X, at.Y) + land.DepthAt(at.X, at.Y), at.Y);
-        Appear(_safe + new Num3(0f, high, 0f), new Num3(0f, -Body.Tuning.Fastest.At(Body.Weight), 0f), facing, facing);
+        Appear(_safe + new Num3(0f, Voyage.High, 0f), new Num3(0f, -Body.Tuning.Fastest.At(Body.Weight), 0f), facing, facing);
     }
 
     /// <summary>From one step to the next it is somewhere else.</summary>
