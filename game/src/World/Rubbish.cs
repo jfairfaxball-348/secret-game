@@ -52,18 +52,19 @@ internal static class Rubbish
     /// Clears all the time from now on, except between <see cref="Wait"/> and <see cref="Clear"/>, to find out whether something is let go of while the engine still uses it. What would otherwise
     /// fail in one run of a hundred then fails in the first. Only the exported program lets go of things as early as they can be, so only there does it prove anything.
     /// </summary>
-    public static void AllTheTime() => new Thread(() =>
+    /// <param name="pause">So many milliseconds in between. With 0 a picture takes half a second, which is too slow to get anywhere.</param>
+    /// <param name="now">Whether something goes on that needs it without any pause.</param>
+    public static void AllTheTime(int pause, Func<bool> now) => new Thread(() =>
     {
         while (true)
         {
-            if (_waits) Thread.Sleep(1);
-            else
-                lock (Round)
-                {
-                    if (_waits) continue;
-                    GC.Collect();
-                    GC.WaitForPendingFinalizers();
-                }
+            Thread.Sleep(_waits ? 1 : now() ? 0 : pause);
+            lock (Round)
+            {
+                if (_waits) continue;
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
         }
     }) { IsBackground = true, Name = "rubbish" }.Start();
 }

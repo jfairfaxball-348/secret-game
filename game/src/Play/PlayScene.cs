@@ -65,24 +65,22 @@ public sealed partial class PlayScene : Node3D
     public PlayScene(RunOptions options)
     {
         _options = options;
-        Voyage? voyage = Travels ? new Voyage(options.Seed) : null;
-        _first = Task.Run(() => First(voyage));
-        if (voyage != null) _voyage = voyage;
+        _first = Task.Run(First);
+        if (Travels) Crossing = new Crossing(new Voyage(options.Seed), Heavens.Towards);
         _view = options.Numbers("view");
         _side = options.Numbers("side");
         _near = options.Text("near", "").Split('/', StringSplitOptions.RemoveEmptyEntries)
             .Select(v => v.Split(',').Select(n => float.Parse(n, CultureInfo.InvariantCulture)).ToArray()).ToArray();
     }
 
-    private readonly Voyage? _voyage;
     private string Named => _options.Text("land", "voyage");
     private bool Travels => Named == "voyage" && !_options.Has("load");
     private bool Toys => Named == "toys" && !_options.Has("load");
 
-    /// <summary>Makes the first land. This runs beside everything else that is done while loading.</summary>
-    private (Shard?, Staged) First(Voyage? voyage)
+    /// <summary>Makes what is there first. This runs beside everything else that is done while loading.</summary>
+    private (Shard?, Staged) First()
     {
-        if (voyage != null) return Crossing.Make(voyage[0], Heavens.Towards, false);
+        if (Travels) return (null, Staged.Nowhere(Heavens.Towards));
         FlowSettings settings = new FlowSettings().Changed(_options.Text("set", ""));
         if (_options.Has("load")) return (null, new Staged(LandFile.Read(System.IO.File.ReadAllBytes(_options.Text("load", "")), settings), Heavens.Towards));
         return LandMaker.Named(Named, _options.Seed) is { } shard ? (shard, new Staged(shard.Land, Heavens.Towards, Staged.Falls))
@@ -101,6 +99,10 @@ public sealed partial class PlayScene : Node3D
         AddChild(Heavens = new Heavens(Palette.Half));
         Fray? fray = null;
         Loading.Done("the sky");
+        // All that can do without the land comes before it, for it is still being made.
+        bool empty = _options.Has("nobody") || (_view != null || _options.Has("turn")) && !_options.Has("at");
+        Sketch? sketch = empty ? null : new Sketch();
+        Loading.Done("the little scenes");
         (_shard, Staged staged) = _first.Result;
         Loading.Done("waiting for the land");
         AddChild(View = new LandView(staged, Heavens)
@@ -125,15 +127,12 @@ public sealed partial class PlayScene : Node3D
         Tint();
         Loading.Done("what stands on it");
         AddChild(_camera = new Camera3D { Fov = _options.Number("fov", 42f), Far = 1200f });
-        bool empty = _options.Has("nobody") || (_view != null || _options.Has("turn")) && !_options.Has("at");
-        if (!empty)
+        if (sketch != null)
         {
             var exchange = new Exchange(View.Land, View);
             exchange.Carry(_options.Number("weight", 0.5f));
             fray = new Fray(View.Land, View.Seen, new Somebody(View.Seen, exchange), null, _options.Seed);
             Others(fray);
-            var sketch = new Sketch();
-            Loading.Done("the little scenes");
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
             AddChild(Player = new Player(View, Heavens, Controls, fray, _camera, hints));
             AddChild(_pausing = new Pausing(Controls, sketch, _options.Text("act", "").StartsWith("random:")) { Changed = Follow, Hides = hints });
@@ -154,15 +153,24 @@ public sealed partial class PlayScene : Node3D
                 };
             }
             else if (_view != null || _options.Has("turn")) Player.Filmed = _ => Fixed();
-            float[] at = _options.Numbers("at") ?? [];
-            float Of(int index, float usual) => index < at.Length ? at[index] : usual;
             Player.Travels = Travels;
-            Bot();
-            System.Numerics.Vector2 start = _shard?.Start ?? (Toys ? ToyLand.Start : default);
-            Player.Begin(Of(0, start.X), Of(1, start.Y), Of(2, 45f), at.Length > 3 ? Mathf.DegToRad(at[3]) : _shard?.Facing ?? 0f);
+            if (Travels)
+            {
+                // Close to what is there, so that all of it is in the first picture.
+                Player.Begin(0f, 0f, 4f, 0f);
+                Player.Wait();
+            }
+            else
+            {
+                Bot();
+                Begin();
+            }
         }
-        if (_voyage != null)
-            AddChild(Crossing = new Crossing(_voyage, View, Heavens.Towards, shard =>
+        if (Crossing != null)
+        {
+            (Crossing.View, Crossing.Player, Crossing.Exact) = (View, Player, View.Exact);
+            if (Player == null) Crossing.Stays = _options.Number("stay", 0f);
+            Crossing.Settle = shard =>
             {
                 _shard = shard;
                 Tint();
@@ -172,11 +180,27 @@ public sealed partial class PlayScene : Node3D
                 Others(fray);
                 Player!.Enter();
                 Bot();
-            }) { Player = Player, Stays = Player == null ? _options.Number("stay", 0f) : 0f, Exact = View.Exact });
+            };
+            Crossing.Arrive = shard =>
+            {
+                Player?.Arrive(shard.Start, shard.Facing);
+                if (Player != null && Crossing.Which == 0 && _options.Has("at")) Begin();
+            };
+            AddChild(Crossing);
+        }
         _camera.MakeCurrent();
         PlaceCamera();
         if (_options.Has("quality")) Controls.Preferences.Quality = _options.Text("quality", "high");
         Follow();
+    }
+
+    /// <summary>Puts whoever is played where the land or the options want them.</summary>
+    private void Begin()
+    {
+        float[] at = _options.Numbers("at") ?? [];
+        float Of(int index, float usual) => index < at.Length ? at[index] : usual;
+        System.Numerics.Vector2 start = _shard?.Start ?? (Toys ? ToyLand.Start : default);
+        Player!.Begin(Of(0, start.X), Of(1, start.Y), Of(2, 45f), at.Length > 3 ? Mathf.DegToRad(at[3]) : _shard?.Facing ?? 0f);
     }
 
     /// <summary>Gives the land they are on its own shade of rock.</summary>
@@ -187,7 +211,7 @@ public sealed partial class PlayScene : Node3D
     {
         if (!_options.Has("bot")) return;
         string skill = _options.Text("bot", "average");
-        _bot = new Fighter(skill == "careless" ? Skill.Careless : skill == "skilled" ? Skill.Skilled : Skill.Average, Habit.None, _options.Seed + (ulong)(Crossing?.Which ?? 0)) { Scout = _shard != null ? new Scout(_shard.Land) : null };
+        _bot = new Fighter(skill == "careless" ? Skill.Careless : skill == "skilled" ? Skill.Skilled : Skill.Average, Habit.None, _options.Seed + (ulong)((Crossing?.Which ?? -1) + 1)) { Scout = _shard != null ? new Scout(_shard.Land) : null };
         float stays = _options.Number("stay", 0f);
         int left = (int)(stays / Core.Figure.Body.StepSeconds);
         Fighter bot = _bot;
@@ -207,6 +231,8 @@ public sealed partial class PlayScene : Node3D
         {
             if (Toys) Haunts.Fill(fray);
             else if (_shard != null) foreach (Haunts.Haunt haunt in _shard.Haunts) Haunts.Fill(fray, haunt, _shard.Start);
+            // Before there is any land, one of each, so that whatever draws them has done it once.
+            else if (Travels) Haunts.Fill(fray, new Haunts.Haunt("nowhere", [(Kind.Ewer, -3f, 2f), (Kind.Toller, 0f, 4f), (Kind.Moult, -3f, -2f)]), default);
         }
         foreach (string one in asked.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {

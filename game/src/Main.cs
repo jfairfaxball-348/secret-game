@@ -29,7 +29,7 @@ public sealed partial class Main : Node
                 Slit = options.Numbers("slit") is [var x0, var y0, var x1, var y1] ? [new Vector2I((int)x0, (int)y0), new Vector2I((int)x1, (int)y1)] : null,
             });
         Rubbish.Clear();
-        if (options.Has("collect")) Rubbish.AllTheTime();
+        if (options.Has("collect")) Rubbish.AllTheTime(options.Whole("collect", 0), () => scene.Crossing is { Hands: true });
     }
 
     /// <summary>

@@ -146,7 +146,8 @@ internal static class Sparring
         foreach (var g in all.GroupBy(a => a.Form).OrderBy(g => g.Key).Append(all.GroupBy(_ => (Form)99).First()))
             Console.WriteLine($"{(g.Key == (Form)99 ? "all" : g.Key),-10}{g.Count(a => a.Journey.Beaten == a.Journey.Of),7}/{g.Count(),-3}{100f * g.Sum(a => a.Journey.Beaten) / g.Sum(a => a.Journey.Of),8:F0}%{g.Average(a => a.Journey.Seconds),9:F0}{g.Average(a => a.Journey.First),10:F0}{100f * g.Average(a => a.Journey.Calm),6:F0}%{g.Max(a => a.Journey.Together),9}{g.Average(a => a.Journey.Cast),10:F1}{g.Average(a => a.Journey.Dropped),9:F1}{g.Average(a => a.Journey.Lost),9:F0}");
         foreach (var a in all.Where(a => each || a.Journey.Beaten < a.Journey.Of)) Console.WriteLine($"  {a.Form} {a.Seed}: {a.Journey}");
-        bool good = all.Sum(a => a.Journey.Beaten) >= 0.95f * all.Sum(a => a.Journey.Of) && all.Min(a => a.Journey.First) > 1.5f;
+        // It runs straight at somebody from the first moment. They lie no nearer than Lairs.Clear and wake at 11 m, so it needs a second for that at the very least.
+        bool good = all.Sum(a => a.Journey.Beaten) >= 0.95f * all.Sum(a => a.Journey.Of) && all.Min(a => a.Journey.First) > 1f;
         Console.WriteLine(good ? "Nearly everybody is beaten, and nobody gets up at once." : "Too many are left, or somebody gets up at once.");
         return good ? 0 : 1;
     }

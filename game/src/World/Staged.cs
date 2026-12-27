@@ -32,6 +32,21 @@ public sealed class Staged
     /// <summary>So many steps are enough for whatever falls from it to have got to where one sees it no more.</summary>
     public const int Falls = 160;
 
+    /// <summary>
+    /// What is there before any land is: a small, round piece of rock with one thing that hangs over it. Nobody ever sees it, for the haze before the eye is closed then. But it has one of everything,
+    /// so the graphics driver gets to know all materials in the first picture, and that takes so long that the first land is made meanwhile.
+    /// </summary>
+    public static Staged Nowhere(Vector3 sun)
+    {
+        const int cells = 256;
+        var settings = new FlowSettings { CellSize = 100f / cells };
+        var grid = new FlowGrid(cells, cells, settings, new Brink(cells, cells, settings.CellSize, (x, z) => 8f - MathF.Sqrt(x * x + z * z)));
+        grid.SetGround((_, _) => 10f);
+        var land = new Land(grid);
+        land.Sinkers.Add(3f, 0f, 1.6f, 2.2f, 24f, 0.2f);
+        return new Staged(land, sun);
+    }
+
     /// <param name="sun">Towards the sun.</param>
     /// <param name="before">How many steps it takes before anybody sees it, so that whatever falls from it already does.</param>
     /// <param name="alone">Whether it is made while something else is being played. Then all of it is done by this thread, and nobody else is held up.</param>

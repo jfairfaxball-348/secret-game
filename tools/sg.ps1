@@ -169,14 +169,29 @@ switch ($command) {
             Write-Host "$launch launch: " -NoNewline; Show-Timing "$smoke\report.json"
             if ((Get-Content "$smoke\report.json" -Raw | ConvertFrom-Json).cleared_too_early) { Fail 'the exported program cleared rubbish while it was building the scene' }
         }
-        # Once with everything done in it and rubbish cleared all the time. What we let go of while the engine still uses it fails here, and otherwise only once in a long while.
-        $code = Start-Staged @($ExportExe) (@('--', "--out=$(Join-Path $Captures 'export-smoke-rubbish')", '--play=14', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere) 60 "$BuildDir\smoke.log" @('--bare', '--quiet')
-        if ($code -ne 0) { Fail 'the exported program lets go of something too early (see "Handing things to the engine" in TECH.md)' $code }
-        Write-Host 'Played with rubbish cleared all the time, without an error.'
+        # Twice with rubbish cleared all the time, side by side: with everything done in it, and going over from land to land. What we let go of while the engine still uses it fails here, and otherwise only
+        # once in a long while.
+        $tries = @{ rubbish = @('--play=14', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere; lands = @('--play=24', '--collect=10', '--bot=average', '--stay=1') }
+        $workers = foreach ($try in $tries.Keys) {
+            Start-Job -Name $try -ArgumentList $KitExe, $ExportExe, (Join-Path $Captures "export-smoke-$try"), "$BuildDir\smoke-$try.log", "$StageHome-$try", $tries[$try] {
+                param($kit, $program, $out, $log, $home_, $options)
+                & $kit stage --seconds 80 --strict --quiet --bare --log $log --home $home_ -- $program --audio-driver Dummy --disable-vsync --windowed -- "--out=$out" @options 2>&1 | Out-Null
+                $LASTEXITCODE
+            }
+        }
+        foreach ($worker in $workers) {
+            $code = $worker | Wait-Job | Receive-Job
+            if ($code -ne 0) { Get-Content "$BuildDir\smoke-$($worker.Name).log" -Tail 30; Fail "the exported program lets go of something too early, $($worker.Name) (see `"Handing things to the engine`" in TECH.md)" $code }
+        }
+        $workers | Remove-Job
+        $went = @((Get-Content (Join-Path $Captures 'export-smoke-lands\report.json') -Raw | ConvertFrom-Json).facts.lands).Count
+        if ($went -lt 2) { Fail "nobody got from one land to the next in time ($went)" }
+        Write-Host "Played with rubbish cleared all the time, and went over to $went lands, without an error."
         # And once as it is really used: without any option, on the whole screen, walked about with, paused and left by its own keys.
         # The program ends well only if it heard every one of them, and it has to remember what the player learned.
         $kept = Join-Path $StageHome 'Roaming\secret-game\settings.json'
-        $keys = 'W@8-9.5 SPACE@8.6-8.8 ESCAPE@10-10.1 LEFT@10.5-10.6 ENTER@11-11.1'
+        # A start with everything new takes up to 7 s, and then one falls for 2. Going somewhere counts after half a second on the ground.
+        $keys = 'W@10-11.5 SPACE@10.8-11 ESCAPE@12-12.1 LEFT@12.5-12.6 ENTER@13-13.1'
         $code = Start-Staged @($ExportExe) @() 40 "$BuildDir\smoke.log" @('--bare', '--quiet', '--fresh', '--press', $keys) @()
         if ($code -ne 0) { Fail 'the exported program did not do what its keys say' $code }
         $known = if (Test-Path $kept) { (Get-Content $kept -Raw | ConvertFrom-Json).known } else { @() }
@@ -291,7 +306,7 @@ switch ($command) {
         New-Item -ItemType Directory -Force $Captures | Out-Null
         $driver = Take-Option 'driver' 'vulkan'
         $program = @($Godot, '--path', $GameDir, '--rendering-driver', $driver)
-        exit (Start-Staged $program (@('--', '--prices') + $rest) 180 "$Captures\prices-$driver.txt")
+        exit (Start-Staged $program (@('--', '--land=toys', '--prices') + $rest) 180 "$Captures\prices-$driver.txt")
     }
 
     'swatch' {

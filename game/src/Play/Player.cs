@@ -91,6 +91,9 @@ public sealed partial class Player : Node3D
         Appear(_safe + new Num3(0f, above, 0f), default, yaw, yaw);
     }
 
+    /// <summary>There is no land yet. They are somewhere in the haze until <see cref="Arrive"/>.</summary>
+    public void Wait() => (Away, _haze) = (true, 1f);
+
     /// <summary>Everybody here belongs to another land now. Call it while they are <see cref="Away"/>, once the others are on that one.</summary>
     public void Enter()
     {

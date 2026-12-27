@@ -31,7 +31,8 @@ vec3 rock_at(vec3 world, vec3 facing, float bend, float blur, out float groove) 
 	float steep = smoothstep(0.35, 0.8, 1.0 - abs(facing.y)), to_x = turned_to_x(facing);
 	float wander = textureLod(matter, world.xz * 0.021, 4.0).g - 0.5;
 	float height = world.y + bend + wander * 0.9;
-	float ragged = mix(textureLod(matter, vec2(world.x, height) * 0.045, 2.0).g, textureLod(matter, vec2(world.z, height) * 0.045 + 0.5, 2.0).g, to_x) - 0.5;
+	// The same both ways, however the face turns. On one that runs at a slant to the grid the turn flickers from cell to cell, and the edges of the beds would be saws.
+	float ragged = (textureLod(matter, vec2(world.x, height) * 0.045, 2.0).g + textureLod(matter, vec2(world.z, height) * 0.045 + 0.5, 2.0).g - 1.0) * 0.7;
 	ragged *= mix(0.15, 0.60, steep);
 	vec2 layer = layer_at(height + ragged, blur);
 	float hard = hardness_of(layer.r);

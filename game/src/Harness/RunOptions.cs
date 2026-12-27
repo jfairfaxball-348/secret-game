@@ -27,7 +27,7 @@ public sealed class RunOptions
         "quality",
         // as on a machine that has never started the program
         "unseen",
-        // clears rubbish away all the time while it is played, so that whatever is let go of too early fails at once
+        // clears rubbish away all the time while it is played, or with a pause of so many milliseconds, so that whatever is let go of too early fails at once
         "collect",
     };
 
