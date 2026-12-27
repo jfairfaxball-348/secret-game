@@ -264,6 +264,13 @@ switch ($command) {
         & $KitExe tinker @rest; exit $LASTEXITCODE
     }
 
+    'spar'   {
+        # .\sg spar [--fights=12] [--seed=1] [--only=NAME] [--tell=0]
+        # Lets bots fight, three that do it more or less well and some that do one thing over and over. Fails if better is not clearly better, or if one habit wins everywhere.
+        Build-Kit
+        & $KitExe spar @rest; exit $LASTEXITCODE
+    }
+
     'prices' {
         # Measures what each rendering feature costs on this machine at 1920x1080.
         Build-All
@@ -325,6 +332,7 @@ switch ($command) {
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
   .\sg walk       numbers of moving, and bots         --feel --trips=20 --seed=1,2,3 --worst
   .\sg tinker     let a bot try everything            --seed=2 --each
+  .\sg spar       let bots measure themselves         --fights=12 --only=skilled --tell=0
   .\sg swatch     draw the patterns of all materials
   .\sg state      describe this machine               .\sg check        look for leaks
   .\sg save K     check, commit and push checkpoint K; "save complete" at the end of a session

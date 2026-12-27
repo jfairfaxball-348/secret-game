@@ -61,7 +61,8 @@ public sealed class Bulk
         Impact = 0f;
         bool over = ground.Has(At.X, At.Z);
         float draft = 0.35f + 5f * weight * weight;
-        Floor = over ? Carries(ground, At.X, At.Z, hangs != null ? 0f : draft) : MathF.Min(Floor, At.Y - 0.01f);
+        // Whatever hangs beside the land stays as high up as it was over it.
+        Floor = over ? Carries(ground, At.X, At.Z, hangs != null ? 0f : draft) : hangs != null ? Floor : MathF.Min(Floor, At.Y - 0.01f);
         Depth = over ? MathF.Max(ground.GroundAt(At.X, At.Z) + ground.DepthAt(At.X, At.Z) - At.Y, 0f) : 0f;
         Vector2 level = Level;
         float up = Speed.Y;
@@ -69,8 +70,10 @@ public sealed class Bulk
         if (hangs is { } high)
         {
             OnGround = false;
+            // It never leaves the land by itself, and comes back if it was pushed off.
+            var soon = new Vector2(At.X, At.Z) + 0.4f * level + 0.3f * wish;
+            if (!ground.Has(soon.X, soon.Y)) wish = Vector2.Normalize(new Vector2(-At.X, -At.Z) + new Vector2(1e-3f, 0f)) * MathF.Max(3f, wish.Length());
             level = Toward(level, wish, grip * Dt);
-            // It never leaves the land by itself.
             up += Math.Clamp(18f * (Floor + high - At.Y) - 6.5f * up, -26f, 26f) * Dt;
             Move(level, up);
             return;

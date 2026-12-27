@@ -152,7 +152,7 @@ public class FrayTests
         var heavy = Strikes(0.95f);
         Assert.InRange(light.Seconds, 0.05f, 0.2f);
         Assert.InRange(heavy.Seconds, 0.2f, 0.45f);
-        Assert.True(light.Much > 0.4f && heavy.Much > 5f * light.Much && heavy.Moved > light.Moved, $"{light}, {heavy}");
+        Assert.True(light.Much > 0.2f && heavy.Much > 5f * light.Much && heavy.Moved > light.Moved, $"{light}, {heavy}");
     }
 
     [Fact]

@@ -85,6 +85,9 @@ public abstract class Foe
     /// <summary>Something heavy has come down in this step, at <see cref="Tip"/>.</summary>
     public bool Fell { get; protected set; }
 
+    /// <summary>It is gone because it fell past the land, with whatever it carried.</summary>
+    public bool FellOff { get; private set; }
+
     public bool Awake => Mood is not (Mood.Sleeps or Mood.Cast or Mood.Gone);
     public bool There => Mood is not (Mood.Cast or Mood.Gone);
     /// <summary>The lowest point of it, and its middle.</summary>
@@ -165,7 +168,7 @@ public abstract class Foe
                 break;
         }
         // Whatever it carried falls past the land with it.
-        if (There && Bulk.At.Y < Home.Y - 34f && !Ground.Has(Bulk.At.X, Bulk.At.Z)) { Exchange.LoseAll(Bulk.At, default); Become(Mood.Gone); }
+        if (There && Bulk.At.Y < Home.Y - 34f && !Ground.Has(Bulk.At.X, Bulk.At.Z)) { Exchange.LoseAll(Bulk.At, default); FellOff = true; Become(Mood.Gone); }
         Hold(Dt);
         Want();
     }
@@ -205,7 +208,7 @@ public abstract class Foe
     {
         if (Mood != Mood.Sleeps) return;
         Become(Mood.Rises);
-        Calm = Rng.Range(0.1f, 0.9f);
+        Calm = Rng.Range(0.1f, 0.6f);
         fray.Tell(What.Woke, Which, Fray.Nobody, Bulk.At, Vector3.UnitY, Weight, 0f);
     }
 
@@ -219,7 +222,7 @@ public abstract class Foe
     private void Drift()
     {
         float sway = MathF.Sin(Since * 1.7f + Which);
-        Bulk.Step(new Vector2(MathF.Sin(Since * 0.6f + Which), MathF.Cos(Since * 0.5f)) * 0.35f, Fight.Floats + 0.18f * sway, 3f, 0f, Ground);
+        Bulk.Step(new Vector2(MathF.Sin(Since * 0.6f + Which), MathF.Cos(Since * 0.5f)) * 0.35f, Fight.Floats + 0.18f * sway, 7f, 0f, Ground);
         if (Exchange.Weight > Tuning.Lifts + 0.05f) { _reels = 0.3f; Become(Mood.Reels); return; }
         if (Since > 0.8f && Ground.Has(Bulk.At.X, Bulk.At.Z) && Ground.DepthAt(Bulk.At.X, Bulk.At.Z) > 0.10f) Drinking = 0.16f;
     }
@@ -241,8 +244,17 @@ public abstract class Foe
     /// <summary>It stands still in the middle of whatever it does.</summary>
     public void Halt(float seconds) => Halts = MathF.Max(Halts, seconds);
 
-    /// <summary>Somebody has struck it, and it will not forget that for a while.</summary>
-    internal void Anger() => Angry = Fight.Angry;
+    /// <summary>Somebody has struck it, or one of those near by, and it will not forget that for a while.</summary>
+    internal void Anger(float share = 1f) => Angry = MathF.Max(Angry, Fight.Angry * share);
+
+    /// <summary>Where whoever is played will be when a blow gets there, if they go on as they do. So running is not enough: they have to do something else.</summary>
+    protected Vector3 Soon(Fray fray, float seconds)
+    {
+        Vector3 speed = fray.Who.Body.Speed;
+        var level = new Vector2(speed.X, speed.Z);
+        if (level.Length() is var quick && quick > 9f) level *= 9f / quick;
+        return fray.Who.Body.At + new Vector3(level.X, 0f, level.Y) * (seconds * Fight.Leads);
+    }
 
     /// <summary>It loses its footing, and whatever it was about to do, unless it has only just got over the last time.</summary>
     internal bool Reel(float seconds)
@@ -265,6 +277,7 @@ public abstract class Foe
     internal void Pin(float seconds)
     {
         Pinned = MathF.Max(Pinned, seconds);
+        Steady = MathF.Max(Steady, seconds + 1.6f);
         if (Mood is Mood.Gathers or Mood.Strikes or Mood.Drinks) Become(Mood.Rests);
     }
 
@@ -315,7 +328,7 @@ public abstract class Foe
         switch (Mood)
         {
             case Mood.Gathers:
-                Vector3 at = fray.Who.Body.At + fray.Who.Body.Speed * new Vector3(0.10f, 0f, 0.10f);
+                Vector3 at = Soon(fray, MathF.Max(Gathering - Since, 0f) + 0.8f * Flying);
                 if (Since < locks * Gathering)
                 {
                     Bulk.Turn(new Vector2(at.X - Bulk.At.X, at.Z - Bulk.At.Z), Tuning.Turns.At(Weight) * 0.9f);
@@ -330,7 +343,7 @@ public abstract class Foe
                 break;
             default:
                 Stand();
-                if (Since >= Tuning.Rests.At(Weight)) { Become(Mood.Seeks); Calm = Rng.Range(0.25f, 0.9f); }
+                if (Since >= Tuning.Rests.At(Weight)) { Become(Mood.Seeks); Calm = Rng.Range(0.1f, 0.6f); }
                 break;
         }
     }

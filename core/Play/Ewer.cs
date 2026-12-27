@@ -25,7 +25,7 @@ public sealed class Ewer(int which, Land land, SeenLand seen, FightTuning fight,
         switch (Mood)
         {
             case Mood.Seeks:
-                if ((_looks -= Dt) <= 0f) { _looks = 0.25f; _pool = thirsty ? Pool(Angry > 0f ? 5f : 13f) : null; }
+                if ((_looks -= Dt) <= 0f) { _looks = 0.25f; _pool = thirsty ? Pool(Angry > 0f ? 4f : hunts ? 7f : 13f) : null; }
                 float pool = _pool is { } p ? (p - new Vector2(Bulk.At.X, Bulk.At.Z)).Length() : 99f;
                 if (hunts && far < 0.88f * Tuning.Reach && (Angry > 0f || pool > 4f || far < 1.8f) && Calm <= 0f && Aside(to) < 0.5f && fray.Lets(this)) { Gather(fray); Stand(); break; }
                 if (pool < 90f && (!hunts || Angry <= 0f || pool < 2.5f))

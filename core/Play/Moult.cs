@@ -35,12 +35,12 @@ public sealed class Moult(int which, Land land, SeenLand seen, FightTuning fight
                 _idle = 0f;
                 Vector2 way = to / MathF.Max(far, 0.1f), round = new Vector2(way.Y, -way.X) * (Which % 2 == 0 ? 1f : -1f);
                 Bulk.Turn(way, Tuning.Turns.At(Weight));
-                float keeps = Calm > 0f ? 5f : 3.2f, share = _wafted > 0f ? 0f : 1f;
+                float keeps = Calm > 0f ? (_down ? 3f : 5f) : _down ? 1.5f : 3.2f, share = _wafted > 0f ? 0f : 1f;
                 Vector2 goes = way * Math.Clamp((far - keeps) * 0.8f, -0.8f, 1f) + round * (0.45f * MathF.Sin(Since * 0.9f + Which) + 0.35f);
                 Hover(goes * share, 1.25f + 0.35f * MathF.Sin(Since * 1.4f + 2f * Which));
                 break;
             case Mood.Gathers:
-                Vector3 at = fray.Who.Body.At + fray.Who.Body.Speed * new Vector3(0.12f, 0f, 0.12f);
+                Vector3 at = Soon(fray, MathF.Max(Gathering - Since, 0f) + 0.5f * Flying);
                 if (Since < 0.82f * Gathering)
                 {
                     Bulk.Turn(new Vector2(at.X - Bulk.At.X, at.Z - Bulk.At.Z), Tuning.Turns.At(Weight));
@@ -63,7 +63,7 @@ public sealed class Moult(int which, Land land, SeenLand seen, FightTuning fight
                 break;
             default:
                 Hover(-0.3f * Bulk.Ahead, 1.5f);
-                if (Since >= Tuning.Rests.At(Weight)) { Become(Mood.Seeks); Calm = Rng.Range(0.6f, 1.8f); }
+                if (Since >= Tuning.Rests.At(Weight)) { Become(Mood.Seeks); Calm = Rng.Range(0.3f, 1.1f); }
                 break;
         }
     }

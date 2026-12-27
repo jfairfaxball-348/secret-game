@@ -65,12 +65,12 @@ public sealed record FightTuning
 
     // ---- whoever is played -----------------------------------------------------------------------------
 
-    public SweepTuning Across { get; init; } = new(new(0.055f, 0.10f, 0.21f), new(0.10f, 0.13f, 0.19f), new(0.14f, 0.20f, 0.36f), new(3.0f, 2.75f, 2.5f), new(2.6f, 4.0f, 6.5f), new(3f, 4.5f, 6f), new(0f, 0f, 0f), 0.5f, new(0.035f, 0.055f, 0.085f));
-    public SweepTuning Back { get; init; } = new(new(0.045f, 0.08f, 0.17f), new(0.10f, 0.13f, 0.19f), new(0.14f, 0.20f, 0.36f), new(3.0f, 2.75f, 2.5f), new(2.6f, 4.0f, 6.5f), new(3f, 4.5f, 6f), new(0f, 0f, 0f), 0.5f, new(0.035f, 0.055f, 0.085f));
-    public SweepTuning Round { get; init; } = new(new(0.09f, 0.14f, 0.26f), new(0.19f, 0.24f, 0.32f), new(0.24f, 0.32f, 0.50f), new(3.4f, 3.1f, 2.8f), new(4.2f, 6.5f, 10f), new(6f, 9f, 11f), new(5f, 5.5f, 5f), 0.7f, new(0.06f, 0.085f, 0.12f));
-    public SweepTuning Out { get; init; } = new(new(0.02f, 0.04f, 0.08f), new(0.09f, 0.10f, 0.13f), new(0.18f, 0.24f, 0.36f), new(4.6f, 4.2f, 3.6f), new(3.2f, 5.0f, 8f), new(6f, 8f, 10f), new(1f, 1f, 1f), 0.6f, new(0.045f, 0.065f, 0.095f));
-    public SweepTuning Over { get; init; } = new(new(0.20f, 0.28f, 0.42f), new(0.09f, 0.11f, 0.13f), new(0.24f, 0.32f, 0.48f), new(2.3f, 2.2f, 2.1f), new(5f, 9f, 15f), new(5f, 7f, 8f), new(0f, 0f, 0f), 1f, new(0.06f, 0.09f, 0.14f), Heavy: true);
-    public SweepTuning Wheel { get; init; } = new(new(0.03f, 0.05f, 0.10f), new(0.17f, 0.20f, 0.26f), new(0.10f, 0.13f, 0.2f), new(2.6f, 2.5f, 2.4f), new(2.4f, 3.8f, 6f), new(2.5f, 3.5f, 4.5f), new(4f, 4f, 3f), 0.5f, new(0.035f, 0.055f, 0.08f));
+    public SweepTuning Across { get; init; } = new(new(0.055f, 0.10f, 0.21f), new(0.10f, 0.13f, 0.19f), new(0.14f, 0.20f, 0.36f), new(3.0f, 2.75f, 2.5f), new(1.8f, 2.8f, 4.8f), new(2.4f, 3.4f, 4.6f), new(0f, 0f, 0f), 0.5f, new(0.035f, 0.055f, 0.085f));
+    public SweepTuning Back { get; init; } = new(new(0.045f, 0.08f, 0.17f), new(0.10f, 0.13f, 0.19f), new(0.14f, 0.20f, 0.36f), new(3.0f, 2.75f, 2.5f), new(1.8f, 2.8f, 4.8f), new(2.4f, 3.4f, 4.6f), new(0f, 0f, 0f), 0.5f, new(0.035f, 0.055f, 0.085f));
+    public SweepTuning Round { get; init; } = new(new(0.09f, 0.14f, 0.26f), new(0.19f, 0.24f, 0.32f), new(0.24f, 0.32f, 0.50f), new(3.4f, 3.1f, 2.8f), new(3.0f, 4.8f, 7.8f), new(4.6f, 6.6f, 8.5f), new(4.5f, 5f, 4.5f), 0.7f, new(0.06f, 0.085f, 0.12f));
+    public SweepTuning Out { get; init; } = new(new(0.02f, 0.04f, 0.08f), new(0.09f, 0.10f, 0.13f), new(0.18f, 0.24f, 0.36f), new(4.6f, 4.2f, 3.6f), new(2.4f, 3.8f, 6.2f), new(4.6f, 6f, 7.5f), new(1f, 1f, 1f), 0.6f, new(0.045f, 0.065f, 0.095f));
+    public SweepTuning Over { get; init; } = new(new(0.20f, 0.28f, 0.42f), new(0.09f, 0.11f, 0.13f), new(0.24f, 0.32f, 0.48f), new(2.3f, 2.2f, 2.1f), new(4f, 7.5f, 13f), new(3.5f, 5f, 6f), new(0f, 0f, 0f), 1f, new(0.06f, 0.09f, 0.14f), Heavy: true);
+    public SweepTuning Wheel { get; init; } = new(new(0.03f, 0.05f, 0.10f), new(0.17f, 0.20f, 0.26f), new(0.10f, 0.13f, 0.2f), new(2.6f, 2.5f, 2.4f), new(1.8f, 2.8f, 4.8f), new(2.5f, 3.5f, 4.5f), new(4f, 4f, 3f), 0.5f, new(0.035f, 0.055f, 0.08f));
 
     public SweepTuning Of(Sweep sweep) => sweep switch { Sweep.Across => Across, Sweep.Back => Back, Sweep.Round => Round, Sweep.Out => Out, Sweep.Over => Over, _ => Wheel };
 
@@ -109,8 +109,8 @@ public sealed record FightTuning
     public float Nothing { get; init; } = 0.25f;
 
     /// <summary>How fast they draw out of somebody, as a share of the usual, and from how far away.</summary>
-    public float Drains { get; init; } = 0.72f;
-    public float DrainsFrom { get; init; } = 7f;
+    public float Drains { get; init; } = 0.5f;
+    public float DrainsFrom { get; init; } = 4.8f;
     /// <summary>From how far away they can turn to somebody on purpose, and when they lose them again.</summary>
     public float Heeds { get; init; } = 17f;
     public float Forgets { get; init; } = 24f;
@@ -118,15 +118,17 @@ public sealed record FightTuning
     // ---- the others ------------------------------------------------------------------------------------
 
     /// <summary>Drinks. A jug on legs.</summary>
-    public FoeTuning Ewer { get; init; } = new(24f, 0.34f, 0.04f, 0.62f, 1.75f, new(4.6f, 3.6f, 1.3f), new(5f, 4f, 1.8f), new(0.52f, 0.60f, 0.95f), 0.13f, new(0.55f, 0.7f, 1.1f), 3.5f, new(4.5f, 6f, 9f), new(4f, 5f, 8f), 1.5f, 6f);
+    public FoeTuning Ewer { get; init; } = new(26f, 0.55f, 0.04f, 0.62f, 1.75f, new(4.6f, 3.6f, 1.3f), new(5f, 4f, 1.8f), new(0.50f, 0.58f, 0.90f), 0.13f, new(0.50f, 0.65f, 1.0f), 3.5f, new(5.5f, 7.5f, 11f), new(4f, 5f, 8f), 1.5f, 6f);
     /// <summary>Too heavy. What hangs from its shoulders drags along the ground.</summary>
-    public FoeTuning Toller { get; init; } = new(60f, 0.84f, 0.20f, 0.95f, 3.0f, new(2.9f, 2.3f, 1.25f), new(3.2f, 2.0f, 1.1f), new(0.75f, 0.90f, 1.10f), 0.20f, new(0.8f, 1.1f, 1.5f), 4.2f, new(5f, 9f, 14f), new(6f, 9f, 11f), 4f, 8f, Heavy: true);
+    public FoeTuning Toller { get; init; } = new(80f, 0.85f, 0.20f, 0.95f, 3.0f, new(2.9f, 2.3f, 1.25f), new(3.2f, 2.0f, 1.1f), new(0.75f, 0.90f, 1.10f), 0.20f, new(0.7f, 0.95f, 1.3f), 4.2f, new(6f, 11f, 17f), new(6f, 9f, 11f), 4f, 8f, Heavy: true);
     /// <summary>Almost not there. An empty skin on a thread.</summary>
-    public FoeTuning Moult { get; init; } = new(10f, 0f, 0f, 0.42f, 1.75f, new(5.2f, 1.6f, 0.8f), new(6f, 3f, 2f), new(0.70f, 0.75f, 0.9f), 0.26f, new(0.9f, 1.1f, 1.3f), 3.2f, new(3.2f, 4f, 5f), new(2f, 4f, 5f), 0f, 5f);
+    public FoeTuning Moult { get; init; } = new(12f, 0f, 0f, 0.42f, 1.75f, new(5.2f, 1.6f, 0.8f), new(6f, 3f, 2f), new(0.70f, 0.75f, 0.9f), 0.26f, new(0.8f, 1.0f, 1.2f), 3.2f, new(4.5f, 5.5f, 6.5f), new(2f, 4f, 5f), 0f, 5f);
 
     public FoeTuning Of(Kind kind) => kind switch { Kind.Ewer => Ewer, Kind.Toller => Toller, _ => Moult };
 
-    /// <summary>From how far away weight wakes them, and how far they hear one another get up.</summary>
+    /// <summary>How well they see where somebody will be when their blow gets there, 0 to 1.</summary>
+    public float Leads { get; init; } = 0.8f;
+    /// <summary>From how far away weight wakes them, and how far off they take a blow against another one as one against them.</summary>
     public float Wakes { get; init; } = 11f;
     public float Hears { get; init; } = 7f;
     /// <summary>How long it takes them to get up out of the ground.</summary>
@@ -138,10 +140,10 @@ public sealed record FightTuning
     public float Follow { get; init; } = 26f;
     /// <summary>How many of them may go for the same one at once, and how long after one the next may begin.</summary>
     public int AtOnce { get; init; } = 2;
-    public float After { get; init; } = 0.45f;
+    public float After { get; init; } = 0.3f;
     /// <summary>For how long a blow that goes in makes them reel, and for how long after that nothing can.</summary>
     public float FoeReels { get; init; } = 0.42f;
-    public float Steady { get; init; } = 1.3f;
+    public float Steady { get; init; } = 1.7f;
     /// <summary>How long a heavy blow from above pins them down.</summary>
     public float Pins { get; init; } = 1.1f;
     /// <summary>How high whoever is emptied floats, in metres.</summary>

@@ -1,0 +1,261 @@
+using System.Numerics;
+using SecretGame.Core.Figure;
+using SecretGame.Core.Flow;
+using SecretGame.Core.Play;
+using SecretGame.Core.Util;
+
+namespace SecretGame.Core.Bots;
+
+/// <summary>How well somebody fights.</summary>
+/// <param name="Reacts">Seconds until they answer to anything they see.</param>
+/// <param name="Reads">How often they notice that a blow is coming, 0 to 1.</param>
+/// <param name="Off">By how much they misjudge when it lands, in seconds.</param>
+/// <param name="Knows">How often they do what suits whoever they face, instead of only striking, 0 to 1.</param>
+/// <param name="Fetches">With less in them than this share they go and get some back.</param>
+/// <param name="Hurries">How often in a second they press for a strike.</param>
+public sealed record Skill(string Name, float Reacts, float Reads, float Off, float Knows, float Fetches, float Hurries)
+{
+    public static readonly Skill Careless = new("careless", 0.45f, 0.30f, 0.15f, 0.15f, 0.10f, 2.5f), Average = new("average", 0.28f, 0.65f, 0.08f, 0.60f, 0.22f, 3.5f), Skilled = new("skilled", 0.17f, 0.94f, 0.035f, 1f, 0.35f, 5f);
+}
+
+/// <summary>The one thing that somebody does over and over, whoever they face.</summary>
+public enum Habit
+{
+    /// <summary>None: they do what they think best.</summary>
+    None,
+    Strikes, Heavies,
+    /// <summary>From above, out of a jump.</summary>
+    Slams,
+    /// <summary>First draws everything out of somebody, then strikes.</summary>
+    Drains,
+    /// <summary>First pours on somebody, then strikes from above.</summary>
+    Drenches,
+    /// <summary>Only lets blows go into what is left behind.</summary>
+    Slips,
+    /// <summary>What most people do in most games: strikes, and slips when something comes.</summary>
+    StrikesAndSlips,
+}
+
+/// <summary>
+/// Fights with the hands of whoever plays, and sees no more than they could: who is there, how full they look, and when one of them winds up for a blow. That it learns only after a while,
+/// and sometimes not at all.
+/// </summary>
+public sealed class Fighter(Skill skill, Habit habit, ulong seed)
+{
+    private const float Dt = Body.StepSeconds;
+
+    private Rng _rng = Rng.For(seed, "fighter");
+    private int _steps, _target = -1, _slipFor, _jumpFor;
+    private float _time, _presses, _airborne, _dry, _gaveUp = -99f;
+    /// <summary>For each of the others: what it was about a step ago, and when its blow lands, as far as this one can tell.</summary>
+    private readonly Dictionary<int, (Mood Mood, float Noticed, float Off, bool Reads, bool Done)> _seen = [];
+    private readonly Dictionary<int, bool> _knows = [];
+    private Vector2 _slipWay;
+    private Plan _plan;
+
+    private enum Plan { Wait, Strike, Heavy, Slam, Drain, Drench, Fetch, Shed }
+
+    public Wish Decide(Fray fray)
+    {
+        _time += Dt;
+        _presses -= Dt;
+        Somebody who = fray.Who;
+        Body body = who.Body;
+        if (fray.Lost) return default;
+        Watch(fray);
+        if (Dodge(fray) is { } dodge) return Safe(dodge, who);
+        if (_steps++ % 12 == 0) Choose(fray);
+        return Safe(_target < 0 ? Home(body) : Do(fray, fray.Foes[_target]), who);
+    }
+
+    /// <summary>Nobody runs off the land after somebody who has flown over the rim.</summary>
+    private static Wish Safe(Wish wish, Somebody who)
+    {
+        Vector2 at = new(who.Body.At.X, who.Body.At.Z), soon = at + 0.45f * who.Body.Level + 0.8f * wish.Move;
+        return who.Ground.Has(soon.X, soon.Y) ? wish : wish with { Move = -Vector2.Normalize(at + new Vector2(1e-3f, 0f)), Pressed = wish.Pressed & ~(Deeds.Strike | Deeds.Slip) };
+    }
+
+    private static Vector2 To(Body body, Foe foe) => new(foe.At.X - body.At.X, foe.At.Z - body.At.Z);
+
+    // ---- what comes at them ----------------------------------------------------------------------------
+
+    /// <summary>How long after its tell each blow lands.</summary>
+    private static float Flies(Foe foe, float far) => foe.Kind switch { Kind.Ewer => 0.10f, Kind.Toller => foe.Other ? 0.22f : 0.18f, _ => Math.Clamp(0.05f * far, 0.08f, 0.24f) };
+
+    private void Watch(Fray fray)
+    {
+        foreach (Foe foe in fray.Foes)
+        {
+            Mood before = _seen.TryGetValue(foe.Which, out var had) ? had.Mood : Mood.Sleeps;
+            if (foe.Mood == before) continue;
+            // Off by so much, one way or the other.
+            float off = (_rng.NextFloat() + _rng.NextFloat() - _rng.NextFloat() - _rng.NextFloat()) * 1.2f * skill.Off;
+            _seen[foe.Which] = foe.Mood == Mood.Gathers ? (foe.Mood, _time + skill.Reacts, off, _rng.Chance(skill.Reads), false) : had with { Mood = foe.Mood };
+        }
+    }
+
+    private bool Dodges => habit is Habit.None or Habit.Slips or Habit.StrikesAndSlips;
+
+    /// <summary>When the next blow that they have noticed lands, in seconds, and whose it is.</summary>
+    private float Due(Fray fray, out Foe? whose)
+    {
+        whose = null;
+        float soonest = 9f;
+        foreach (Foe foe in fray.Foes)
+        {
+            if (foe.Mood is not (Mood.Gathers or Mood.Strikes) || !_seen.TryGetValue(foe.Which, out var seen) || !seen.Reads || seen.Done || _time < seen.Noticed) continue;
+            float far = To(fray.Who.Body, foe).Length(), due = foe.Until + Flies(foe, far) + seen.Off - (foe.Mood == Mood.Strikes ? foe.Since : 0f);
+            if (far > foe.Tuning.Reach + 2.6f || due >= soonest) continue;
+            (soonest, whose) = (due, foe);
+        }
+        return soonest;
+    }
+
+    private Wish? Dodge(Fray fray)
+    {
+        Body body = fray.Who.Body;
+        if (_slipFor > 0) { _slipFor--; return new Wish(_slipWay); }
+        if (!Dodges) return null;
+        float due = Due(fray, out Foe? foe);
+        if (foe == null || due > 0.13f) return null;
+        _seen[foe.Which] = _seen[foe.Which] with { Done = true };
+        Vector2 from = -To(body, foe) / MathF.Max(To(body, foe).Length(), 0.1f), side = new(from.Y, -from.X);
+        // To the side on which there is more land.
+        if (Vector2.Dot(side, new Vector2(body.At.X, body.At.Z)) > 0f) side = -side;
+        _slipWay = Vector2.Normalize(side + (foe.Kind == Kind.Toller ? 0.5f : 0.1f) * from);
+        if (!fray.Who.Ground.Has(body.At.X + 6f * _slipWay.X, body.At.Z + 6f * _slipWay.Y)) _slipWay = -Vector2.Normalize(new Vector2(body.At.X, body.At.Z));
+        _slipFor = 14;
+        return new Wish(_slipWay, Deeds.Slip, Deeds.Slip);
+    }
+
+    // ---- what to do ------------------------------------------------------------------------------------
+
+    private void Choose(Fray fray)
+    {
+        Somebody who = fray.Who;
+        Body body = who.Body;
+        float best = float.MaxValue, w = who.Exchange.Weight;
+        int before = _target;
+        _target = -1;
+        foreach (Foe foe in fray.Foes)
+        {
+            if (!foe.There || foe.At.Y - body.At.Y > 9f) continue;
+            float cost = To(body, foe).Length() - (foe.Which == before ? 2f : 0f) + (foe.Mood == Mood.Sleeps ? 25f : 0f) + (who.Ground.Has(foe.At.X, foe.At.Z) ? 0f : 40f);
+            if (skill.Knows > 0.5f) cost -= foe.Mood is Mood.Adrift or Mood.Open or Mood.Reels ? 4f : 0f;
+            if (cost < best) (best, _target) = (cost, foe.Which);
+        }
+        if (_target < 0) { _plan = Plan.Wait; return; }
+        Foe one = fray.Foes[_target];
+        if (!_knows.TryGetValue(_target, out bool knows) || _steps % 480 == 1) _knows[_target] = knows = _rng.Chance(skill.Knows);
+        float full = one.Weight, content = full * one.Tuning.Holds;
+        bool soft = one.Mood is Mood.Open or Mood.Adrift;
+        // Somebody with nothing in them goes and gets some, if there is any.
+        bool dry = habit == Habit.None && _time - _gaveUp > 5f && w < (_plan == Plan.Fetch ? skill.Fetches + 0.25f : skill.Fetches) && Puddle(fray, 11f) != null && !(soft && best < 4f);
+        _plan = habit switch
+        {
+            Habit.Strikes or Habit.StrikesAndSlips => Plan.Strike,
+            Habit.Heavies => Plan.Heavy,
+            Habit.Slams => Plan.Slam,
+            Habit.Drains => content > 1f && !soft ? w > 0.97f ? Plan.Strike : Plan.Drain : Plan.Strike,
+            Habit.Drenches => full < 0.93f && w > 0.04f ? Plan.Drench : Plan.Heavy,
+            Habit.Slips => Plan.Wait,
+            _ when dry => Plan.Fetch,
+            _ when !knows => Plan.Strike,
+            _ => one.Kind switch
+            {
+                // What does it take?
+                Kind.Ewer => full > fray.Tuning.Brimful - 0.02f ? Plan.Heavy : Plan.Strike,
+                Kind.Toller when soft => w > 0.6f && one.Mood == Mood.Open ? Plan.Heavy : Plan.Strike,
+                Kind.Toller => w > (_plan == Plan.Heavy ? 0.6f : 0.94f) ? Plan.Heavy : Plan.Drain,
+                _ => content < (_plan == Plan.Drench ? 5f : 1.8f) && w > 0.06f ? Plan.Drench : Plan.Strike,
+            },
+        };
+    }
+
+    /// <summary>Where the most lies near by, if it is worth going there.</summary>
+    private static Vector2? Puddle(Fray fray, float within)
+    {
+        Body body = fray.Who.Body;
+        SeenLand land = fray.Who.Ground.Land;
+        Vector2? where = null;
+        float most = 0.12f;
+        for (int i = 0; i < 48; i++)
+        {
+            float r = within * MathF.Sqrt((i + 0.5f) / 48f);
+            var (sin, cos) = MathF.SinCos(i * 2.39996f);
+            float x = body.At.X + r * cos, z = body.At.Z + r * sin;
+            if (!land.Has(x, z)) continue;
+            float good = MathF.Min(land.DepthAt(x, z), 1f) * (1f - 0.5f * r / within);
+            if (good > most) (most, where) = (good, new Vector2(x, z));
+        }
+        return where;
+    }
+
+    // ---- doing it --------------------------------------------------------------------------------------
+
+    /// <summary>Back to the middle, where there is room.</summary>
+    private static Wish Home(Body body)
+    {
+        var at = new Vector2(body.At.X, body.At.Z);
+        return at.Length() > 3f ? new Wish(Vector2.Normalize(-at) * 0.7f) : default;
+    }
+
+    private bool Presses()
+    {
+        if (_presses > 0f) return false;
+        _presses = _rng.Range(0.7f, 1.3f) / skill.Hurries;
+        return true;
+    }
+
+    private Wish Do(Fray fray, Foe foe)
+    {
+        Somebody who = fray.Who;
+        Body body = who.Body;
+        Vector2 to = To(body, foe), at = new(body.At.X, body.At.Z);
+        float far = MathF.Max(to.Length(), 0.05f), w = body.Weight, due = Dodges ? Due(fray, out _) : 9f;
+        Vector2 way = to / far, round = new(way.Y, -way.X);
+        if (Vector2.Dot(round, at) > 0f) round = -round;
+        // Whoever knows that something comes does not begin anything long.
+        bool hurry = due < 0.45f;
+        switch (_plan)
+        {
+            case Plan.Strike:
+                float reach = fray.Tuning.Across.Reach.At(w) + foe.Wide;
+                bool over = foe.At.Y - body.At.Y > 1.9f;
+                if (far < reach + 0.9f && !over && !(hurry && due < 0.25f) && Presses()) return new Wish(way * MathF.Min(far, 1f), Deeds.Strike, Deeds.Strike);
+                if (over && far < 2.5f && body.OnGround && Presses()) return new Wish(way * 0.5f, Deeds.Jump, Deeds.Jump);
+                return new Wish(far > 0.75f * reach ? way : way * 0.15f, body.OnGround ? Deeds.None : Deeds.Jump);
+            case Plan.Heavy:
+                if (far < 2.2f + foe.Wide && !hurry && Presses()) return new Wish(way * 0.3f, Deeds.Heavy, Deeds.Heavy);
+                return new Wish(far > 1.6f + 0.5f * foe.Wide ? way : way * 0.1f);
+            case Plan.Slam:
+                _airborne = body.OnGround ? 0f : _airborne + Dt;
+                if (body.OnGround && body.Down <= 0f && far < 4.5f && Presses()) { _jumpFor = 40; return new Wish(way, Deeds.Jump, Deeds.Jump); }
+                if (_jumpFor > 0) _jumpFor--;
+                if (_airborne > 0.22f && body.Stance == Stance.Air && Presses()) return new Wish(way, Deeds.Heavy, Deeds.Heavy);
+                return new Wish(way * MathF.Min(1f, far), _jumpFor > 0 ? Deeds.Jump : Deeds.None);
+            case Plan.Drain:
+                float keeps = foe.Wide + 0.8f * fray.Tuning.DrainsFrom;
+                if (w > 0.97f) goto case Plan.Shed;
+                if (far > keeps) return new Wish(way);
+                return new Wish(way * 0.13f, Draw: 1f);
+            case Plan.Shed:
+                // Not at it, but to the other side.
+                return new Wish(-way * 0.15f, Pour: 1f);
+            case Plan.Drench:
+                if (far > 5.5f) return new Wish(way);
+                return new Wish(way * 0.13f, Pour: 1f);
+            case Plan.Fetch:
+                if (Puddle(fray, 11f) is not { } there) return new Wish(way);
+                Vector2 off = there - at;
+                if (off.Length() >= 2.2f) return new Wish(Vector2.Normalize(off));
+                // Nothing comes any more.
+                _dry = who.Drawing > 0f && who.Exchange.Came < 0.2f ? _dry + Dt : 0f;
+                if (_dry > 0.5f) (_dry, _gaveUp) = (0f, _time);
+                return new Wish(off * 0.05f, Draw: 1f);
+            default:
+                // Stays near enough to be struck at.
+                return far > 3.2f ? new Wish(way * 0.7f) : new Wish(round * 0.12f);
+        }
+    }
+}

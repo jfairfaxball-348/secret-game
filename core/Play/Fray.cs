@@ -349,7 +349,11 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
     /// <summary>A blow finds one of the others. Returns how much of it went in, 0 to 1, or less than 0 if there was nothing to go into.</summary>
     private float Strike(Foe foe, in Blow blow, int by, Vector3 at)
     {
-        if (by == Player) foe.Anger();
+        if (by == Player)
+        {
+            foe.Anger();
+            foreach (Foe near in Foes) if (near != foe && near.Awake && (near.At - foe.At).Length() < _t.Hears) near.Anger(0.6f);
+        }
         if (foe.Mood == Mood.Sleeps) foe.Wake(this);
         float content = foe.Exchange.Content, full = foe.Exchange.Weight;
         if (foe is Moult moult && foe.Slight)
@@ -358,7 +362,8 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
             Tell(What.Wafted, foe.Which, by, at, blow.Way, 0.3f, 0f);
             return -1f;
         }
-        float bites = _t.Bites(blow.Behind, content), hard = MathF.Min(1f, blow.Loss * bites / 14f);
+        // Whoever stands open, or hangs there with no hold, takes all of it.
+        float bites = foe.Mood is Mood.Open or Mood.Adrift ? 1f : _t.Bites(blow.Behind, content), hard = MathF.Min(1f, blow.Loss * bites / 14f);
         Vector3 inside = foe.At with { Y = at.Y };
         if (blow.Heavy && full > _t.Brimful && blow.Behind >= _t.Breaks * content)
         {
@@ -380,15 +385,13 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
             return 1f;
         }
         Burst(foe.Exchange, inside, blow.Way, loss, loss > 5f ? 4 : 2, 3.5f + 3f * hard, foe.Wide);
-        float thrown = _t.Thrown(content) * MathF.Sqrt(bites);
+        // Nobody wants to run after them across the whole land.
+        float thrown = MathF.Min(_t.Thrown(content), foe.Mood == Mood.Adrift ? 0.7f : 1.7f) * MathF.Sqrt(bites);
         bool above = by == Player && blow.Heavy;
         foe.Bulk.Shove(blow.Way * (blow.Push * thrown) + new Vector3(0f, foe.Pinned > 0f || above ? 0f : blow.Lift * MathF.Min(thrown, 1.2f), 0f));
         foe.Halt(blow.Stops);
-        if (bites >= _t.Rings)
-        {
-            if (above) foe.Pin(_t.Pins);
-            foe.Reel(_t.FoeReels);
-        }
+        // Nobody can be held down for good.
+        if (bites >= _t.Rings && foe.Reel(_t.FoeReels) && above) foe.Pin(_t.Pins);
         Tell(bites < _t.Rings ? What.Rang : What.Struck, foe.Which, by, at, blow.Way, hard, loss);
         return bites;
     }
