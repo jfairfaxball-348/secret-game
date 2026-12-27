@@ -36,6 +36,8 @@ public sealed class Moult(int which, Land land, SeenLand seen, FightTuning fight
                 Vector2 way = to / MathF.Max(far, 0.1f), round = new Vector2(way.Y, -way.X) * (Which % 2 == 0 ? 1f : -1f);
                 Bulk.Turn(way, Tuning.Turns.At(Weight));
                 float keeps = Calm > 0f ? (_down ? 3f : 5f) : _down ? 1.5f : 3.2f, share = _wafted > 0f ? 0f : 1f;
+                // Whoever is down in a gorge is not waited for up at its edge, right before the eye. It comes down to them.
+                if (Bulk.Floor - fray.Who.Body.At.Y > 2f) keeps *= 0.35f;
                 Vector2 goes = way * Math.Clamp((far - keeps) * 0.8f, -0.8f, 1f) + round * (0.45f * MathF.Sin(Since * 0.9f + Which) + 0.35f);
                 Hover(goes * share, 1.25f + 0.35f * MathF.Sin(Since * 1.4f + 2f * Which));
                 break;

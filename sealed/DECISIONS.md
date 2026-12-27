@@ -74,6 +74,22 @@ Tried in S04 and dropped: the engine's own calls for drawing lines (13 microseco
 
 Tried in S05 and dropped: a wall of loose matter in place of the gate (it held through every way of breaking it that a bot has), breaking the edge of a basin as one of the bot's changes (silt closes the gap again), pouring straight down to stay in the air (see 53), and starting `Ahead` even before the engine calls us (no gain).
 
+63. **S06. One rule for every blow:** how much is behind it against how much there is in whoever it finds. It holds for whoever is played, for foes, for foes among themselves, and for a sinker that comes down. What it knocks out is real fluid that anybody can take. So weight is health, strength, slowness and what one fights about, and no second number is needed. All numbers are in `FightTuning`.
+64. **S06. Anybody can be ended in two ways:** emptied, they fall upwards (cast off), and brimful, something heavy breaks them. So pour and draw are weapons, and each foe is weak to one of the two and strong against the other.
+65. **S06. No blade anywhere.** One strikes with the plumb bob that hung at the hip from Session 04 on. Weight runs down the line into it, so a light one strikes small, quick and far, and a heavy one large, slow and near, and cracks the land.
+66. **S06. They want weight, not blood.** Whoever carries next to nothing is let be, and when somebody is cast off all is forgotten. So coming back empty is no punishment, and going in empty is a way past them.
+67. **S06. A slip is paid for with weight, and leaves it standing there.** A blow that comes at once goes into that, and whoever struck stands open. So it is no matter of being untouchable for some pictures, but of giving them what they want.
+68. **S06. Foes are not `Somebody`,** which changes decision 50. They hang, sink, are thrown and drift, and never jump or slip. They have a small way of moving of their own (`Bulk`) and share everything else: `Exchange`, `Footing` and every rule.
+69. **S06. What strikes is worked out in `core`, and drawn where it is.** No movement is only for the eye, so a blow that seems to miss does miss. What is about to happen shows in posture and in the silver that stirs in the cracks, for at least half a second.
+70. **S06. No marker, no bar, no numbers.** Whoever turns to somebody on purpose sees it by where the eye goes and how they stand. How full a foe is shows in its clay.
+71. **S06. Whoever is played is told from others by darker edges, not by a colour.** Colour is kept for the end (`BRIEF.md`: After is the first full colour in the game).
+72. **S06. `sg spar` judges by what a fight costs,** not only by who wins. The average bot and the skilled one both win nearly always, but the skilled one needs less than 70% of the weight and 85% of the time. Making the average one lose more often would have made the game unfair to people for the sake of a number.
+73. **S06. Whoever is hit in the air is lifted by the cord,** because they lose weight there (see 53). It was a side effect, and is wanted: it is how one keeps somebody in the air here without a rule of its own.
+74. **S06. Being cast off costs what one carried and 2.3 s,** and nothing else, until Session 09 decides what stays behind.
+75. **S06. `Showing` moved from `core/Figure` to `core/Play`,** because the scenes with two figures are played by `Playing` with a real foe in the way.
+
+Tried in S06 and dropped: having foes practise while loading, so that the first picture is quicker (it was not, and loading was no shorter); bells that turn in one step; draining the heavy one from any distance, which beat it without danger; foes that are thrown as far as the rule says, because the player only ran after them.
+
 ## Tools installed
 
 All of these are portable copies inside `.local/`. `.\sg setup` fetches the first three; the build fetches the rest.

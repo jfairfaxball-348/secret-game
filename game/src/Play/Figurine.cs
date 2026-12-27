@@ -19,6 +19,9 @@ public sealed partial class Figurine : MeshInstance3D
 
     public Build Build { get; }
 
+    /// <summary>How much darker its edges are than those of others, 0 to 1. Among many of the same clay, and before bright fluid, it is what tells one from the rest.</summary>
+    public float Inked { init => _material.SetShaderParameter("inked", value); }
+
     public Figurine(Build build, Heavens heavens, LandView land)
     {
         Build = build;

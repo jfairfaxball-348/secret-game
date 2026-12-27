@@ -95,7 +95,7 @@ public sealed class OnlookerTests
                     if (!Sees(land, eye.Eye, body.At + new Vector3(0f, 1.2f, 0f))) hidden++;
                 }
             }
-            Assert.True(hidden < 0.02f * looked, $"hidden in {hidden} of {looked} looks at weight {weight}");
+            Assert.True(hidden < 0.005f * looked, $"hidden in {hidden} of {looked} looks at weight {weight}");
         }
     }
 
@@ -107,6 +107,33 @@ public sealed class OnlookerTests
         var (body, eye) = Begin(wall);
         for (int i = 0; i < 480; i++) { body.Step(default, wall); eye.Step(body, wall); }
         Assert.True(Sees(wall, eye.Eye, body.At + new Vector3(0f, 1.2f, 0f)));
+    }
+
+    /// <summary>A gorge along x, 5 m wide at the bottom and 13 m deep. Whoever stands close to one of its walls is seen from three sides of four at the most.</summary>
+    [Fact]
+    public void Down_in_a_gorge_it_goes_round_to_where_the_body_can_be_seen()
+    {
+        var gorge = new Place((_, z) => -13f * (1f - Math.Clamp((MathF.Abs(z) - 2.5f) / 1.2f, 0f, 1f)));
+        var worst = (Seconds: 0f, Where: "");
+        foreach (float weight in new[] { 0.2f, 0.9f })
+            foreach (float z in new[] { -2f, 0f, 2f })
+                for (int side = 0; side < 8; side++)
+                {
+                    var body = new Body { Weight = weight };
+                    body.Drop(new Vector3(0f, -12.99f, z));
+                    for (int i = 0; i < 30; i++) body.Step(default, gorge);
+                    var eye = new Onlooker(Sun);
+                    eye.Begin(body, side * MathF.Tau / 8f);
+                    int hidden = 0;
+                    for (int i = 0; i < 600; i++)
+                    {
+                        body.Step(default, gorge);
+                        eye.Step(body, gorge);
+                        if (!Sees(gorge, eye.Eye, body.At + new Vector3(0f, 1.2f, 0f))) hidden = i;
+                    }
+                    if (hidden * Body.StepSeconds > worst.Seconds) worst = (hidden * Body.StepSeconds, $"at z {z}, weight {weight}, looking from side {side}");
+                }
+        Assert.True(worst.Seconds < 0.8f, $"hidden until {worst.Seconds:F2} s {worst.Where}");
     }
 
     [Fact]

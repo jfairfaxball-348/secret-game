@@ -11,14 +11,15 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 | `.\sg setup` | Fetches the pinned engine, SDK and export templates into `.local\tools`, checked by SHA-512. Once per clone. | 2 to 3 min |
 | `.\sg build` | Compiles everything, and prepares assets if any changed | 2 to 8 s |
 | `.\sg test` | Runs every test. `.\sg test Deep` runs those whose full name contains the word | 13 s |
-| `.\sg run` | Plays in real time on a private desktop and prints how smooth it was, where the time went, its slowest frames, how long each part of loading took, and what was drawn for the first time too late. `--seconds=15` | that + 5 s |
+| `.\sg run` | Plays in real time on a private desktop and prints how smooth it was, where the time went, its slowest frames, how long each part of loading took, and what was drawn for the first time too late. `--seconds=15`. `--exported` plays the program that `sg export` has made: see "Traps", on code that runs for the first time | that + 5 s |
 | `.\sg capture NAME` | Saves chosen frames, one contact sheet and a report in `captures\NAME` | 5 to 15 s |
 | `.\sg export` | Builds the Windows program into `build\secret-game`, then proves four starts with no developer tools on the path: one as on a machine that has never seen the program, a second one, one in which every act is done while rubbish is cleared all the time (see "Handing things to the engine"), and one without any option, in full screen, that is walked about in, paused and left by real key messages. Afterwards its settings must remember what was done | 60 s |
 | `.\sg starts` | Starts the exported program again and again, three side by side, and says how many went wrong. For what shows once in a hundred starts. `--count=45`, and any option of the program. Run `sg export` first | 80 s |
 | `.\sg walk` | Prints how moving feels as a table of numbers, then lets bots cross worn lands at five weights. Fails if one never arrives. `--feel` for the table only, `--worst` lists the slowest trips and the longest times the body was hidden, `--trips=100 --seed=4,5,6 --worn=900` is the hard version (1 min). The worn lands are kept in `captures\worn`: delete them after any change to the fluid | 3 s, 19 s when it has to make them |
 | `.\sg tinker` | Lets a bot change the toy land in eight ways, with the hands and feet of whoever plays, and sets each next to the same land left alone. Then saves and loads all of it. Fails if a change does not show, or if the loaded land is not the same to the last bit. Below the table is what the bot did and when. `--each` gives every change a land of its own, to see what goes wrong, `--seed=2` takes another land. **Run it after every change to moving, pouring or the land** | 10 s |
+| `.\sg spar` | Lets bots fight: three of different skill, and seven that do one thing over and over, against five sets of foes, 12 times each. Fails unless the better one is clearly better, and unless everything done over and over loses somewhere. `--seed=101`, `--only=skilled` for one bot, `--each` says how every fight ended that was not won, `--tell=3` tells one fight blow by blow. `--toys` has them visit the seven places of the toy land where somebody lies instead (1 min). **Run it after every change to `FightTuning`, to a foe, or to how anybody moves** | 35 s |
 | `.\sg react` | Presses real keys at random moments and times them to the finished picture | 45 s |
-| `.\sg hands` | Plays one script with keys alone and with a controller alone. Fails unless every act was done and all pictures are the same to the last bit. **Add new acts to `$EveryAct` in `sg.ps1`, which `sg export` uses as well, and to the list of what must have been done** | 30 s |
+| `.\sg hands` | Plays one script with keys alone and with a controller alone. Fails unless every act was done and all pictures are the same to the last bit. Three foes stand about for it. **Add new acts to `$EveryAct` in `sg.ps1`, which `sg export` uses as well, and to the list of what must have been done** | 30 s |
 | `.\sg bench` | Times the simulation. `--cells=192,256` for some sizes only | 15 s |
 | `.\sg lab NAME` | Runs one land many ways at once, without the engine, and draws maps seen from above in `captures\NAME.png` | 1 s for every 30 s of a land's time |
 | `.\sg prices` | Times each rendering feature on this graphics chip. `--only=shadow` for some of them, `--only=our` for the parts of our own picture | 35 s |
@@ -57,6 +58,9 @@ More options, for `capture` and `run`:
 | `--act="move:0,1@0.5-3; jump@1.2-1.6; pour:0.5@2-4"` | Plays by a script, see below |
 | `--by=keys` or `pad`, `--pad="Xbox Series"` | With which device, and what the controller calls itself |
 | `--side=turn,distance,rise` | Films whoever is played from one side, for looking at movement. `--side=90,5.2,6 --fov=32` fills the picture |
+| `--film=0` | Together with `--side`: films the foe with this number, and not whoever is played |
+| `--foes="ewer:x,z,full,awake,turn;toller:..."` | Who else is there: `ewer`, `toller` or `moult`, where, how full from 0 to 1 (-1 for the usual), whether awake (1), and turned which way in degrees. `none` for nobody. Without it the toy land has the 14 of `Haunts`, and all other lands have nobody |
+| `--bot=average`, `careless` or `skilled` | A bot fights in place of the player, with everything drawn. It goes past the hands |
 | `--hints` | Shows the hints in pictures too. They are off there, and on in `sg run` |
 | `--near=x,z,turn,distance,rise/...` | The distance the game is played at: looks at that place on the ground from that direction (degrees), with the figure standing there. Several places take turns of half a second. `--nobody` leaves the figure out |
 | `--do="pour:x,z,radius,m³/s@from-to; draw:x,z,reach,m³/s@from-to; press:x,z,radius,metres@from-to"` | Timed actions, in seconds of the land's own clock |
@@ -71,13 +75,15 @@ More options, for `capture` and `run`:
 | `--crop=left,top,width,height` | Keeps only that part of each picture |
 | `--slit=x0,y0,x1,y1` | Stacks this one line of every frame into `slit.png`, time going down. The only way to see motion in a still: what glides is a smooth line, what hops is a staircase, what stands still is upright, and every pulse is a stripe |
 
-**Playing by a script** (`Fingers.cs`). It sends the engine the same events that a keyboard or a controller would, so whatever works for it works for hands. Entries are parted by `;`, times are seconds since the start, and the names are those of `Act`: `move:right,up`, `eye:right,up`, `jump`, `slip`, `heavy`, `pour`, `draw`, `pause`. How hard goes after a colon. `key:P`, `button:3` and `axis:5+` press something that is not bound to anything. Windows allows 8191 characters on a command line: a longer script goes in a file, `--act=@C:/whole/path`. `--act=random:7` does whatever comes to mind for ten minutes, always the same for the same number, and presses things in the pause as well. It never chooses to leave. **Run it on three lands after every larger change** (25 s):
+**Playing by a script** (`Fingers.cs`). It sends the engine the same events that a keyboard or a controller would, so whatever works for it works for hands. Entries are parted by `;`, times are seconds since the start, and the names are those of `Act`: `move:right,up`, `eye:right,up`, `jump`, `slip`, `strike`, `heavy`, `focus`, `pour`, `draw`, `pause`. How hard goes after a colon. `key:P`, `button:3` and `axis:5+` press something that is not bound to anything. Windows allows 8191 characters on a command line: a longer script goes in a file, `--act=@C:/whole/path`. `--act=random:7` does whatever comes to mind for ten minutes, always the same for the same number, and presses things in the pause as well. It never chooses to leave. **Run it on three lands after every larger change** (25 s):
 
 ```
 for i in 1 2 3; do set -- toys hollow dam; ./sg.cmd capture soak-$i --built --land=${!i} --hints --act=random:$i --by=$([ $i = 2 ] && echo pad || echo keys) --size=960x540 --columns=6 --frames=600:330:18 & done; wait
 ```
 
-`report.json` of a capture holds `facts`: what was done, whether it is paused, where the body is, its weight, which way the eye looks.
+`report.json` of a capture holds `facts`: what was done, whether it is paused, where the body is, its weight, which way the eye looks, and for each foe what it is about and how full it is.
+
+**To look at how a foe winds up,** stand it awake before whoever is played, and take a picture every six frames at the distance of play: `--at=-3,-16,0.1,0 "--foes=ewer:-3,-12.8,0.55,1,180" --frames=60:6:16 --size=1920x1080 --crop=560,240,800,600`. For the second blow of the Toller let it stand with its back to them: `"--foes=toller:-3,-13.6,0.85,1,0" --frames=30:9:20`.
 
 **Nothing that moves is judged by stills alone.** Fronts that hopped from cell to cell looked perfect in every single picture of Session 03, and showed at once in a slit.
 
@@ -105,10 +111,10 @@ Views that show what matters, on a land with ten minutes of history. `.\sg lab o
 
 | Folder | Holds |
 |---|---|
-| `core/` | The simulation and rules. Plain .NET, no engine types. `Flow/` is the fluid, the ground, their files and what is to be drawn of them. `Figure/` is whoever moves about: body, eye, posture. `Play/` is what somebody does to a land, whether played or a bot. `Hands/` is what keys and controllers mean, the hints and the pause. `Bots/` plays. `Look/` makes patterns, shapes and letters for the eye. `Util/` is seeded randomness, noise, checksums, the helper thread and a stopwatch |
+| `core/` | The simulation and rules. Plain .NET, no engine types. `Flow/` is the fluid, the ground, their files and what is to be drawn of them. `Figure/` is whoever moves about: body, eye, posture. `Play/` is what somebody does to a land, whether played or a bot, and what they do to each other. `Hands/` is what keys and controllers mean, the hints and the pause. `Bots/` plays and fights. `Look/` makes patterns, shapes and letters for the eye. `Util/` is seeded randomness, noise, checksums, the helper thread and a stopwatch |
 | `game/` | The engine project. `src/Harness/` unattended runs and measuring, `src/World/` the land and the sky, `src/Play/` whoever is played and all that is drawn flat, `shaders/`. The first lines of every shader say what it is and what to include before it |
 | `tests/` | xUnit tests for `core`. `data/` holds files written by older versions, which must open for ever |
-| `tools/` | `sg.ps1` all commands, `setup.ps1`, `env.ps1` paths and versions, `check.ps1`, `kit/` the private stage and its typist, machine state, benchmark, lab, walk, tinker |
+| `tools/` | `sg.ps1` all commands, `setup.ps1`, `env.ps1` paths and versions, `check.ps1`, `kit/` the private stage and its typist, machine state, benchmark, lab, walk, tinker, spar |
 | `.local/` | Ignored. Tools, package cache, settings and saves of staged runs |
 | `captures/`, `build/` | Ignored. Pictures and reports, the exported program |
 
@@ -399,7 +405,7 @@ The fluid knows of the body through one small picture (`Likeness`, `likeness.gds
 
 ### Somebody and the land (`core/Play`)
 
-Whoever is played and every bot are a `Somebody`, with the same hands, reach and mistakes. Enemies and others are meant to be one as well.
+Whoever is played and every bot are a `Somebody`, with the same hands, reach and mistakes. Foes are not: see "Fighting".
 
 | File | Does |
 |---|---|
@@ -407,12 +413,67 @@ Whoever is played and every bot are a `Somebody`, with the same hands, reach and
 | `Footing.cs` | The ground as this one knows it: the land, and the tops of all sinkers no more than half a metre above their feet. Everybody needs one of their own |
 | `Aim.cs` | Where a pour goes and what a draw comes from |
 | `Exchange.cs` | What they want of the land. The land runs on its own thread, so wishes are set down (`Want`, `Press`, `Dent`, `Push`, `Splash`), handed over between two steps (`HandOver`), and carried out before each (`Act`). What they carry is counted in the land's own units, so nothing is lost on the way |
+| `Fray.cs` and what belongs to it | Everybody else. See "Fighting" |
 | `IShows.cs` | What an `Exchange` tells whoever draws: ropes and splashes. `LandView` is one, and bots have none |
-| `Playing.cs` | A land with somebody on it and no engine, for bots and tests. `Everything` changes only by springs, drains and rims |
+| `Playing.cs` | A land with somebody on it and no engine, for bots and tests. Foes are added to its `Fray`. `Everything` changes only by springs, drains and rims |
 
 - **Nobody aims.** How hard is how far, 2.6 to 10.5 m. A key is either down or not, so a pour begins at 0.35 of its strength and swells for 0.8 s. It goes into the sinker that is most in front if there is one, and else 2.5 m beyond a crest that is near, or it would run back round one's feet. Drawing takes the sinker in front, or the deepest fluid within 8 m.
 - **Everybody hangs from above.** Whoever lets go of weight in the air is hoisted, the more the less is left of them, and whoever takes some on is dragged down (`Hang`). While something runs out of a sinker into somebody's hands, the two are drawn together, and the lighter one comes (`Tie`).
 - **Bots:** `Crosser` finds a way to a place, and `Tinker` goes about and does things: `Go`, `Face`, `Pour`, `Draw`, `Slam`, `Glide`, `Push`, `Leap`. It keeps a diary of where it was and when. One more thing to do on the toy land is one more `Change` in `Tinker.Changes`.
+
+## Fighting
+
+One rule for everybody, whoever is played included. What a blow does goes by how much is behind it, against how much there is in whoever it finds (`FightTuning.Bites`). What it knocks out is real fluid that flies and lies there for anybody. Whoever is light is thrown, whoever is heavy hardly notices. Whoever has nothing left is **cast off** and falls upwards. Whoever is over 0.92 full when something heavy finds them **breaks**, and all of it runs out. So everything can be ended by emptying and by filling, and pour and draw are both weapons.
+
+### In `core/Play`
+
+| File | Does |
+|---|---|
+| `FightTuning.cs` | Every number of it, in one place, and the only place. What goes by weight has three values: empty, half full, full |
+| `Fray.cs` | Everybody on a land, one step after the other, and what they do to each other. `News` (`Tale`, `What`) says what happened in the last step, for whoever shows it. Number -1 is whoever is played, -2 is nobody or a sinker, and foes count from 0. With no foe on the land it does nothing of its own |
+| `Swing.cs` | The bob on its line, when somebody strikes with it: `Sweep` says which way, `Stage` how far. Where the bob is decides whom it finds |
+| `Foe.cs` | What all foes have in common: `Mood`, getting up, being struck, hanging helplessly, falling off. `Think` is what one kind does, `Hold` where that is with which it strikes (`Tip`) |
+| `Ewer.cs`, `Toller.cs`, `Moult.cs` | The three kinds. Each says in its first lines what it teaches |
+| `Bulk.cs` | How a foe moves. Foes neither jump nor slip, so they are no `Body` and no `Somebody`, but they share `Exchange`, `Footing` and all rules |
+| `Other.cs` | All that `Aim` and a strike have to know of somebody |
+| `Haunts.cs` | Who lies where on the toy land: seven places, 14 foes. Goes when the toy land goes |
+
+- **Order of a step:** whoever is played is told who is there; they step; the foes step; whoever is drained is tied to whoever drains them (`Tie`); nobody stands in anybody (`Apart`); sweeps and slams; what the foes strike with; sinkers that come down.
+- **On the land's thread** the `Exchange`s of all take their turns in the same order every time, so what goes from one to another is never lost, and a fight is the same to the last bit every time.
+- **What was asked for while everything stands still counts afterwards** (`Somebody.Halts`, `_kept`). A press still answers in the step in which it is heard.
+- **A slip leaves 0.6 m³ behind.** A blow that comes within 0.22 s goes into that, and whoever struck stands open for 1.5 s and loses some. While somebody stands open or hangs helplessly, all of any blow goes in, however heavy they are.
+- **They want weight, not blood.** Whoever carries under 5% is let be, unless they strike. When whoever is played is cast off, all is forgotten, so whoever comes back empty has a chance.
+- Not more than two wind up at once, and 0.3 s apart. Their blows find each other too.
+- **What is seen is what is so.** What strikes is worked out in `core` and drawn there. Do not add a movement for the eye that is not in `Tip` or `Swing.Bob`.
+
+### What they look like
+
+`core/Look/Guise.cs` turns what a foe says about itself into joints, 120 times a second, without the engine. `Mould` is what a kind is made in: pose at rest, bones, shape, and how far from its feet any part of it may ever be (`Around`). That is the box for the engine, and `GuiseTests` holds the shapes to it. `EwerGuise`, `TollerGuise` and `MoultGuise` are the three. `FoeView` draws all of them with `figure.gdshader`, from one picture with three numbers for each bone of everybody.
+
+| In `game/src/Play` | Shows |
+|---|---|
+| `Wakes.cs`, `wake.gdshader` | the way that what strikes has just gone, for a sixth of a second |
+| `Drops.cs` | what was knocked out of somebody, while it flies |
+| `Clods.cs` | pieces of clay when somebody breaks |
+| `Traces.cs` | everything else that follows from `Fray.News`: shaking, rumbling, dust, prints |
+| `Player.cs` | `Minds` tells the eye whom to have in the picture, and how much goes on. `_husk` is what a slip leaves behind |
+
+- Whoever is played has darker edges than all others (`inked`), or a pale body would be lost among pale ones and before bright fluid.
+- **Nothing marks a foe,** and there is no bar. How full one is shows in its clay, as on whoever is played. What is about to happen shows in its posture for 0.5 to 1.1 s, and in the silver that stirs in its cracks.
+- The eye stays further away and looks down more, the more goes on (`Onlooker.Throng`). If somebody has turned to one foe, it goes round until both are in the picture (`Holds`).
+
+### A new foe
+
+1. A `Kind`, a `FoeTuning`, a class with `Think` and `Hold`, and its entry in `Fray.Add`.
+2. A `Guise` with its `Mould`, and entries in `Guise.Of`, `Mould.Of` and `Ahead`. Its shape is made once while loading, 0.1 s on another thread. Dress it in `figure`.
+3. Rows in `GuiseTests`, `FrayTests` (everybody can see its blow coming for half a second) and `Bout.Encounters`. Then `sg spar`.
+4. Look at every way in which it strikes, at the distance of play. See "Taking pictures".
+
+It should teach one idea about weight, have one thing about it that is wrong, and there should be something that does not work on it.
+
+### Bots that fight
+
+`core/Bots/Fighter.cs` sees no more than a person could, and learns of a blow only after a while (`Skill`). `Habit` makes it do one thing over and over. `Bout` sets up and judges one fight. A bot walks straight at whoever it means and knows no way round anything, so it is no judge of a place with walls in it.
 
 ## Hands, hints and the pause
 
@@ -422,12 +483,14 @@ Whoever is played and every bot are a `Somebody`, with the same hands, reach and
 | `core/Hands/Holding.cs`, `game/src/Play/Controls.cs` | What is held now. It does not use the engine's input map. A tap that is over before the next picture still counts, and what was used last is known |
 | `core/Hands/Hinting.cs`, `Hints.cs` | Which act to hint at, and when: only what the player has not done of their own accord for a while though they could have. What was done once is never hinted at again (`Preferences.Known`) |
 | `core/Hands/Choosing.cs`, `Pausing.cs` | The pause: a row of figures that each do one act over its button, where buttons are changed, and a row of six words. Arrows, enter and escape, and their like on a controller, always work there |
-| `core/Figure/Showing.cs`, `Sketch.cs` | The little figures. They are the real body, played on a small level place while loading, 30 pictures a second |
+| `core/Play/Showing.cs`, `Sketch.cs` | The little figures. They are the real body, played on a small level place while loading, 30 pictures a second. `Alone` is for acts that need nobody else, `Meet` has a second one in the picture. `Presses` says when the button goes down in it |
 | `core/Look/Letters.cs`, `Signs.cs` | Our own letters, and the keys and buttons of each make of controller. There is no font in the game |
 | `Pen.cs`, `Ink.cs`, `Sheet.cs` | Strokes, first with a dark edge and then with chalk, so that they can be read on anything. `Ink` hands all of them to the engine at once. **Never draw with the engine's own calls for lines there:** each takes 13 microseconds, and a page of them took 40 to 60 ms |
 | `core/Hands/Preferences.cs` | Shake, rumble, quality, bindings, what is known. One small `settings.json` in the player's folder. Nothing is read or written in staged runs |
 
-**To add an act that works:** give it a scene in `Showing` and `Sketch`, a column in `Choosing.Deeds`, a place in `Hinting.Told` if it needs a hint, and an entry in the script and the list of `sg hands`. `Strike`, `Focus`, `Gear` and `Depths` have their buttons already and are hidden until then.
+**To add an act that works:** give it a scene in `Showing` (and `Presses`) and `Sketch`, a column in `Choosing.Deeds`, a place in `Hinting.Told` with a `Could` and a `Patience` if it needs a hint, a line in `Hints.Watch` that learns it, and an entry in `$EveryAct` and `$must` in `sg.ps1`. `Gear` and `Depths` have their buttons already and are hidden until then. The pause has room for one or two more columns.
+
+**Hints when somebody is near** (`Doings.Near`): with a foe within 9 m only what helps against it is shown, and any other hint goes at once. `Focus` comes last, after 7 s near somebody, and only to those who have struck and slipped.
 
 **How soon a press shows** (`sg react`): 12 to 13 ms after the key message until a finished picture shows it at 60 pictures a second, 21 to 23 at worst, and 5 more for the graphics chip. At 30 pictures a second 28, 44 to 48, and 10 more. The way to the screen comes on top and cannot be measured on a private desktop: with display sync at 60 Hz it is at most two pictures that wait and one that is being shown.
 
@@ -497,6 +560,7 @@ The engine's C# layer passes on where a thing is, and then forgets the thing. It
 - What is drawn at least so many pixels wide throws a giant shadow, because the picture for the shadow has another scale. `cord.gdshader` knows that picture by its projection, which has no depth to it (`PROJECTION_MATRIX[3][3] > 0.5`).
 - Bindings of the engine often exist twice, for arrays and for spans, and the one for spans has no default values. If a span is refused, write out all arguments. Their order is in `GodotSharp.xml` under `.local/nuget`.
 - Code that runs for the first time in play takes 10 to 30 ms. `Sheet` has everybody draw once unseen while loading, and `Sketch` plays all its scenes then.
+- **Most of that is only so in a development build,** which compiles each piece of code when it is first used. The exported program is compiled ahead. In a fight against six, `sg run` showed one frame of 18 to 21 ms every time, when several things happened for the first time at once, and a first picture of 44 to 60 ms. The exported program did the same without a frame over 13.8 ms. So before repairing such a hitch, look whether it is there with `sg run --exported`.
 - Slow pictures hide where nobody looks. The pause took 38 ms a picture for a whole session, and only a random run that happened to stay in it showed that. Time every state, not only play.
 - What carries ground away is limited by how much fluid there is, and falls off steeply for thin streams. So a gap in a wall grows by itself only if it is about 1 m deep below the level and 3 m wide from the start, and one that a slam leaves has a rim of its own that shuts it again. A wall that somebody is to open at a moment of their choosing needs a gate (`ToyLand.Gate`), not wear.
 - A test that adds up only the ground after something was beaten into it will miss what went into the fluid as silt. Add both.

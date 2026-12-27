@@ -20,6 +20,8 @@ public sealed class Onlooker
     /// <summary>It looks at a place this high above the feet.</summary>
     private const float Chest = 1.25f;
     private const float Lowest = 11f, Steepest = 72f;
+    /// <summary>If it had to look down more steeply than this, it goes round to another side.</summary>
+    private const float Blind = 64f;
     private static readonly float[] Shares = [1f, 0.78f, 0.6f, 0.45f];
 
     /// <summary>Where the light comes from, seen from above.</summary>
@@ -27,6 +29,8 @@ public sealed class Onlooker
     private Vector3 _focus, _focusSpeed;
     private Vector2 _lead;
     private float _yaw, _pitch = Slant, _distance = Usual, _turn, _still, _shake, _shakeTime, _raised, _fov = Wide;
+    /// <summary>Where it goes round to because from here it cannot see the body at all, and for how much longer it keeps to that.</summary>
+    private float _side, _sides, _unseen;
 
     /// <summary>Where the eye is, what it looks at, and how wide it sees from top to bottom, in degrees.</summary>
     public Vector3 Eye { get; private set; }
@@ -57,7 +61,7 @@ public sealed class Onlooker
     /// <summary>Begins anew, looking in this direction, in radians from z towards x.</summary>
     public void Begin(Body body, float yaw)
     {
-        (_yaw, _pitch, _distance, _turn, _still, _shake, _raised, _fov) = (yaw, Slant, Usual, 0f, 0f, 0f, 0f, Wide);
+        (_yaw, _pitch, _distance, _turn, _still, _shake, _raised, _fov, _sides, _unseen) = (yaw, Slant, Usual, 0f, 0f, 0f, 0f, Wide, 0f, 0f);
         (_focus, _focusSpeed, _lead) = (body.At + new Vector3(0f, Chest, 0f), Vector3.Zero, Vector2.Zero);
         Place();
     }
@@ -115,8 +119,19 @@ public sealed class Onlooker
             if (MathF.Abs(a) < 0.42f) drift = (best - a) * 1.8f * (1f - Smooth(speed, 4f));
             else if (Holds && MathF.Abs(a) > 0.6f) drift = -(a - MathF.Sign(a) * 0.6f) * 2f;
         }
-        float nudged = -nudge.X * 1.9f;
-        _turn += (Math.Clamp(pull + room + drift, -1.1f, 1.1f) + nudged - _turn) * Share(nudge.X != 0f ? 0.10f : 0.22f);
+        // Right under a wall it is no better a little further round, on neither side. So it looks all round for the nearest place from which there is a view.
+        // What counts is whether the body itself is seen, for what the eye looks at may be further out, where there is a better view.
+        Vector3 chest = body.At + new Vector3(0f, Chest, 0f);
+        _unseen = Clear(ground, Eye, chest) ? 0f : _unseen + Dt;
+        if ((here > Blind || _unseen > 0.12f) && _sides <= 0f) (_side, _sides) = (Best(ground, next, chest), 0.5f);
+        if (_sides > 0f)
+        {
+            _sides -= Dt;
+            (room, drift) = (Math.Clamp(MathF.IEEERemainder(_side - _yaw, MathF.Tau) * 3f, -2f, 2f), 0f);
+        }
+        // Whoever turns to somebody wants to see them now.
+        float nudged = -nudge.X * 1.9f, most = Holds ? 2.1f : _sides > 0f ? 1.6f : 1.1f;
+        _turn += (Math.Clamp(pull + room + drift, -most, most) + nudged - _turn) * Share(nudge.X != 0f ? 0.10f : 0.22f);
         _yaw = MathF.IEEERemainder(_yaw + _turn * Dt, MathF.Tau);
 
         // How far the land ahead falls away or rises.
@@ -135,7 +150,7 @@ public sealed class Onlooker
         float far = Usual + 3.5f * _throng + Math.Clamp((speed - 8f) * 0.35f, 0f, 4f) + Math.Clamp((above - 4f) * 0.35f, 0f, 9f) + 2.5f * Smooth(_still - 3f, 5f), least = Steepest;
         foreach (float share in Shares)
         {
-            least = MathF.Max(Need(ground, _focus, _yaw, far * share), Need(ground, next, _yaw, far * share));
+            least = MathF.Max(Need(ground, chest, _yaw, far * share), MathF.Max(Need(ground, _focus, _yaw, far * share), Need(ground, next, _yaw, far * share)));
             if (least < 54f || share == Shares[^1]) { far *= share; break; }
         }
         _distance += (far - _distance) * Share(far < _distance ? 0.28f : 0.9f);
@@ -185,6 +200,18 @@ public sealed class Onlooker
         Eye = _focus + from * _distance + shaken * 0.6f;
     }
 
+    /// <summary>The nearest direction to look in, from which it need not look down too steeply. It rather goes on the way it is going already.</summary>
+    private float Best(IGround ground, Vector3 focus, Vector3 chest)
+    {
+        float best = _yaw, least = float.MaxValue;
+        for (int i = -8; i <= 8; i++)
+        {
+            float off = i * MathF.PI / 8f, cost = MathF.Max(MathF.Max(Need(ground, focus, _yaw + off, _distance), Need(ground, chest, _yaw + off, _distance)), 46f) + 7f * MathF.Abs(off) + (_turn * off < -0.1f ? 8f : 0f);
+            if (cost < least) (least, best) = (cost, _yaw + off);
+        }
+        return best;
+    }
+
     /// <summary>How steeply it has to look down from this side and this far away, in degrees, so that nothing is in between.</summary>
     private float Need(IGround ground, Vector3 focus, float yaw, float distance)
     {
@@ -196,6 +223,19 @@ public sealed class Onlooker
             most = MathF.Max(most, over / away);
         }
         return MathF.Atan(most) / Degree;
+    }
+
+    /// <summary>Whether nothing of the land is in between.</summary>
+    private static bool Clear(IGround ground, Vector3 from, Vector3 to)
+    {
+        // Nothing is ever in the way right before the eye, or right at the body.
+        const int parts = 24;
+        for (int i = 1; i < parts; i++)
+        {
+            Vector3 at = Vector3.Lerp(from, to, i / (float)parts);
+            if (ground.Has(at.X, at.Z) && ground.GroundAt(at.X, at.Z) > at.Y) return false;
+        }
+        return true;
     }
 
     /// <summary>How high the land stands at a place, with the fluid on it. Far below where there is none.</summary>

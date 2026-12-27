@@ -110,13 +110,16 @@ switch ($command) {
 
     'run'    {
         # Plays in real time. On the private stage unless --visible, which would show the game on the player's screen.
+        # --exported takes the program that .\sg export has made, which is compiled ahead: what holds up a frame only there is what a player would notice.
         $visible = Take-Option 'visible' ''
+        $exported = Take-Option 'exported' ''
         Resolve-Load
         $seconds = [int](Take-Option 'seconds' '15')
-        Build-All
+        if ($exported) { Build-Kit; if (-not (Test-Path $ExportExe)) { Fail 'there is no exported program yet. Run .\sg export first' 2 } } else { Build-All }
         if ($visible) { & $Godot --path $GameDir -- @rest; exit $LASTEXITCODE }
         New-Item -ItemType Directory -Force $Captures | Out-Null
-        $code = Start-Staged @($Godot, '--path', $GameDir) (@('--', "--out=$Captures\run", "--play=$seconds") + $rest) ($seconds + 60) "$Captures\run.log"
+        $program = if ($exported) { @($ExportExe) } else { @($Godot, '--path', $GameDir) }
+        $code = Start-Staged $program (@('--', "--out=$Captures\run", "--play=$seconds") + $rest) ($seconds + 60) "$Captures\run.log" @(if ($exported) { '--bare', '--quiet' })
         if ($code -ne 0) { Fail 'run' $code }
         Show-Timing "$Captures\run\report.json"
     }

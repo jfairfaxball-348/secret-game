@@ -68,7 +68,7 @@ public sealed partial class Player : Node3D
         AddChild(_hints = hints);
         Eye = new Onlooker(heavens.Towards.In());
         _meant = Eye.Meant;
-        AddChild(_figure = new Figurine(Build.Default, heavens, view));
+        AddChild(_figure = new Figurine(Build.Default, heavens, view) { Inked = 1f });
         AddChild(_tether = new Tether(heavens, view));
         AddChild(_husk = new Figurine(_figure, heavens, view));
         AddChild(_foes = new FoeView(fray, view, heavens));

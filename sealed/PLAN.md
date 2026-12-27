@@ -145,6 +145,16 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
   - Nothing may hang higher than 5 m above the ground, for the eye shows nothing up there.
   - A gorge with a river in it and walls of 5 m holds a full body for half a minute if it falls short. Give the far side a way up.
   - The land's step takes 1.1 to 1.2 ms on the toy land, against a usual budget of 1.
+- *From Session 06:* foes lie in the ground asleep until weight comes within 11 m of them or fluid runs over them. `Haunts` puts 14 of them in seven places on the toy land. What made those places work, and could be the generator's rules (`HauntTests` checks the first four):
+  1. Dry ground, no more than 1.7 m uneven within 1.6 m of anybody.
+  2. 16.5 m from anybody in one place to anybody in the next, so that nobody wakes two places at once.
+  3. Nobody within 12.5 m of where one comes down.
+  4. The nearest is alone, and an `Ewer`: it is beaten in 4 s, and shows what being struck and being drunk from means.
+  5. One idea for each place: whoever is almost not there where nothing lies about to give them, whoever drinks beside a pond, whoever is too heavy where weight is. All three together only at the far end.
+  - Let the first ones come late. The brief wants a quiet land where something gets up at last, and now it takes a quarter of a minute.
+  - `sg spar --toys` lets bots visit every place, and says which ones they do not win. The same for every generated land would tell too hard from too easy. But `Fighter` knows no way round anything: join it to `Crosser` first.
+  - `FoeView` and `Wakes` are made for the foes that are there when they are made. Another land needs new ones, between `Rubbish.Wait` and `Rubbish.Clear`.
+  - A `Moult` over a gorge hangs near the eye. It comes down to whoever is below it, but narrow places are hard on the eye in any case.
 
 **Done when**
 
@@ -175,6 +185,9 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - *From Session 02:* `LandFile` saves a land exactly, with a version and a checksum. It takes 18 ms, so copy the arrays on the main thread and pack them on another. `Version_1_still_opens` in the tests is the pattern for every later format.
 - *From Session 04:* the settings are a small file of their own (`Preferences`), written when the pause closes and when the program ends. They must stay readable when saves change.
 - *From Session 05:* a land's file is version 2 and holds sinkers and fluid in the air, 320 KB for the toy land. Whoever is played is in no file yet: what they carry (`Exchange.Carried`), body, posture, eye.
+- *From Session 06:* whoever is struck with nothing left is **cast off**: they fall *upwards* into haze, and come back out of it above the last place where they stood well, 2.3 s later and empty. The brief says that the body stays where it fell, heavy as stone. Both can be true if what rises is whoever was in it, and what stays is the clay: `Player._husk` already stands there for a moment after every slip, in the pose of that moment, and `Clods` can break it. Settle this first, for everything else about dying hangs on it.
+  - At that moment all is spilled already, blow by blow, so there is little left that could carve the land. Perhaps the clay goes on giving.
+  - Foes are in no file yet either: kind, home, where, mood, what they carry, and that they are gone. What they carry belongs to the books of the land (`Fray.Carried`).
 
 **Done when**
 
@@ -190,6 +203,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Rewrite sessions 11 to 14 if the evidence calls for it.
 - *From Session 04:* `sg walk --feel` prints how moving feels as a table. Compare with the one in the log of Session 04 before changing anything. For the 30 minutes, `--act=random:N` plays by itself, in the pause too.
 - *From Session 05:* a random run never leaves any more, so 30 minutes of one are possible. Three questions to begin with: does anybody find out that a sinker can be ridden or filled, does a pour go where one meant it to, and is there a reason to do any of it?
+- *From Session 06:* there is a reason now, but nobody's hands have felt a fight. Bots with one habit show that no single one wins everywhere, not that changing between them is fun. Look at these first: does anybody think of pouring on a foe without being told? Is it a pleasure to drain a `Toller`, or a wait? Is `Focus` ever needed? `--bot=average` with `sg capture` shows whole fights as pictures.
 
 **Done when**
 
@@ -206,6 +220,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - First landing, and first pour taught without a tutorial.
 - The turn: something gets up.
 - *From Session 04:* the program already starts with a fall, without a menu, and hints without words exist (`Hinting`, `Hints`). They cost nothing of the ten words. The body is made from measures (`Build`) and given its skin while loading (`Idol`, about 0.3 s each, so make it on another thread). The pause shows its six words only to whoever opens it.
+- *From Session 06:* getting up out of the ground is there (`Mood.Rises`, 1.25 s), with earth that flies and a shake that can be felt. The first one to do so should have the whole picture to itself. On the toy land one may be looking elsewhere.
 
 **Done when**
 
@@ -219,6 +234,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Three gear slots, twelve distinct pieces, growth through use, changes of form at milestones.
 - Fit or absorb on the spot. No inventory.
 - *From Session 04:* small signs on the body are cheap through `figure.gdshader`, which knows for every point of the skin where it lies on the resting body and how full it is. Other measures (`Build`) are other bodies with the same movements.
+- *From Session 06:* a piece for the hand can be another set of `SweepTuning`s, and what grows a changed copy of `FightTuning` (`with { ... }`): every `Fray` takes one. `sg spar` then says at once whether it makes any habit win everywhere.
 
 **Done when**
 
@@ -244,6 +260,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Build the guardian of Half: three phases, played on land that the fight reshapes.
 - Its arena, arrival, sound and silence, and what happens to the place afterwards.
 - The way down to Quarter.
+- *From Session 06:* "A new foe" in `TECH.md` lists what one consists of. All of them are one mesh on bones, dressed in `figure`. Something ten times as large needs feet that are ground to stand on (`Footing` knows the tops of sinkers, which is the pattern), and its shape takes longer than 0.1 s to make. Weight is what decides fights here, so its phases could be how full it is.
 
 **Done when**
 
@@ -260,6 +277,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Structures grown from simple parts, which change how a land plays.
 - They imitate things the player has done there.
 - *From Session 05:* a `Somebody` takes about 0.05 ms a step, and there are 120 steps a second. Ten or twenty can be that, hundreds cannot. Most Silts need something much simpler that only looks the same, and becomes a `Somebody` when the player comes near.
+- *From Session 06:* a foe is simpler than a `Somebody` (`Bulk` instead of `Body`), and `FoeView` draws everybody from one picture of bones. A crowd wants one mesh drawn many times instead, but the picture of bones can stay.
 
 **Done when**
 
@@ -353,6 +371,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Full sound pass on weight, body, land, creatures and Silts. Mix and volume settings.
 - *From Session 04:* nothing sounds yet. `Traces` is the one place that hears of every step, landing, slam, skid and splash, with how hard it was, and it already asks for shaking and rumbling there. The volume becomes another word in the pause (`Choosing.Words`).
 - *From Session 05:* `Sinkers.News` and `Flights.News` say what came down where and how hard, and `Exchange.Came` how much is being drawn.
+- *From Session 06:* `Fray.News` says everything that happens in a fight, with how hard it was. The brief wants every blow that is coming to be heard as well: `Foe.Mood` becomes `Gathers` when one begins, and `Foe.Tell` says how far it is.
 
 **Done when**
 
