@@ -10,7 +10,7 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 |---|---|---|
 | `.\sg setup` | Fetches the pinned engine, SDK and export templates into `.local\tools`, checked by SHA-512. Once per clone. | 2 to 3 min |
 | `.\sg build` | Compiles everything, and prepares assets if any changed | 2 to 8 s |
-| `.\sg test` | Runs every test. `.\sg test Deep` runs those whose full name contains the word | 13 s |
+| `.\sg test` | Runs every test. `.\sg test Deep` runs those whose full name contains the word | 19 s |
 | `.\sg run` | Plays in real time on a private desktop and prints how smooth it was, where the time went, its slowest frames, how long each part of loading took, and what was drawn for the first time too late. `--seconds=15`. `--exported` plays the program that `sg export` has made: see "Traps", on code that runs for the first time | that + 5 s |
 | `.\sg capture NAME` | Saves chosen frames, one contact sheet and a report in `captures\NAME` | 5 to 15 s |
 | `.\sg export` | Builds the Windows program into `build\secret-game`, then proves four starts with no developer tools on the path: one as on a machine that has never seen the program, a second one, one in which every act is done while rubbish is cleared all the time (see "Handing things to the engine"), and one without any option, in full screen, that is walked about in, paused and left by real key messages. Afterwards its settings must remember what was done | 60 s |
@@ -153,19 +153,19 @@ Proven in Session 01 with the **lid closed and the display off**, on both graphi
 
 Target: 60 frames a second at 1920x1080, which is 16.7 ms.
 
-| | Budget | Session 02 | Session 03 | Session 04 | Session 05 |
-|---|---|---|---|---|---|
-| Graphics chip, usual | 10 ms | 4.1 ms | 4.0 to 5.7 ms | 3.1 to 5.2 ms in play | 6.1 to 6.3 ms on the toy land |
-| Graphics chip, worst scene | 13 ms | | 7.3 ms, close to a pour that goes over the rim | not measured again | not measured again |
-| Simulation, usual | 1 ms a step | 0.41 ms at 256x256 | 0.45 ms, on a thread of its own | 0.4 to 0.9 ms | 1.1 to 1.2 ms on the toy land |
-| Simulation, worst | 3 ms a step | 1.6 ms with every cell 30 m deep | 1.8 ms | not measured again | not measured again |
-| What follows the land for the eye, on the same thread | 10 ms a step | | 1.3 to 1.6 ms, and 2.5 to 4 ms to write its pictures | 1.1 to 1.5 ms, and 3.4 to 4 ms | 1.5 ms, and 3.1 to 3.3 ms |
-| Everything else on the main thread | 5 ms | under 0.5 ms | 0.5 to 1.5 ms | 0.5 to 2 ms, of which whoever is played takes 0.07 | whoever is played takes 0.08 |
-| Whole frame, 99 in 100, and the slowest | 16.7 ms | | about 10 ms, and 15 ms | 9.4 to 9.8 ms, and 10 to 14 ms after the very first (15 to 27 ms) | 10.0 to 10.2 ms, and 11 to 20 ms after the very first (29 to 35 ms). Once 44 |
-| Process memory | 3 GB | 0.7 GB | 0.9 GB | 0.9 to 1.0 GB | 0.94 GB, 1.0 to 1.15 as exported |
-| Video memory | 2.5 GB of 4 | 0.2 GB | 0.33 GB | 0.31 GB | 0.29 to 0.31 GB |
-| Launch to first picture | 10 s to playing | 3.5 to 5.7 s first ever, 2.0 to 2.5 s after | 8.0 s if the graphics driver has never seen the program, 1.9 to 2.6 s after | 8.8 to 9.0 s if the graphics driver has never seen the program, 2.7 to 3.3 s after | 8.4 to 8.9 s if the graphics driver has never seen the program, 3.3 to 4.7 s after |
-| Managed rubbish per frame | near 0 | 1.5 KB | 0.3 KB | 0.4 KB | 0.4 KB, 1.45 in random play |
+| | Budget | Session 02 | Session 03 | Session 04 | Session 05 | Session 06 |
+|---|---|---|---|---|---|---|
+| Graphics chip, usual | 10 ms | 4.1 ms | 4.0 to 5.7 ms | 3.1 to 5.2 ms in play | 6.1 to 6.3 ms on the toy land | 6.4 to 7.0 ms on the toy land, 7.4 as exported. 14 foes asleep are 0.5 of it |
+| Graphics chip, worst scene | 13 ms | | 7.3 ms, close to a pour that goes over the rim | not measured again | not measured again | not measured again |
+| Simulation, usual | 1 ms a step | 0.41 ms at 256x256 | 0.45 ms, on a thread of its own | 0.4 to 0.9 ms | 1.1 to 1.2 ms on the toy land | 1.1 to 1.2 ms on the toy land |
+| Simulation, worst | 3 ms a step | 1.6 ms with every cell 30 m deep | 1.8 ms | not measured again | not measured again | not measured again |
+| What follows the land for the eye, on the same thread | 10 ms a step | | 1.3 to 1.6 ms, and 2.5 to 4 ms to write its pictures | 1.1 to 1.5 ms, and 3.4 to 4 ms | 1.5 ms, and 3.1 to 3.3 ms | 1.5 to 1.6 ms, and 2.9 to 3.3 ms |
+| Everything else on the main thread | 5 ms | under 0.5 ms | 0.5 to 1.5 ms | 0.5 to 2 ms, of which whoever is played takes 0.07 | whoever is played takes 0.08 | whoever is played and 14 foes take 0.25 to 0.28, and in a fight with six 0.22 |
+| Whole frame, 99 in 100, and the slowest | 16.7 ms | | about 10 ms, and 15 ms | 9.4 to 9.8 ms, and 10 to 14 ms after the very first (15 to 27 ms) | 10.0 to 10.2 ms, and 11 to 20 ms after the very first (29 to 35 ms). Once 44 | 10.0 to 11.9 ms, and 14 to 21 ms after the very first (25 to 60 ms). As exported 9.8 to 13.3, and 11 to 15 (11 to 22). See "Traps" on the first time |
+| Process memory | 3 GB | 0.7 GB | 0.9 GB | 0.9 to 1.0 GB | 0.94 GB, 1.0 to 1.15 as exported | 0.91 to 0.94 GB, 0.9 to 1.13 as exported |
+| Video memory | 2.5 GB of 4 | 0.2 GB | 0.33 GB | 0.31 GB | 0.29 to 0.31 GB | 0.31 GB |
+| Launch to first picture | 10 s to playing | 3.5 to 5.7 s first ever, 2.0 to 2.5 s after | 8.0 s if the graphics driver has never seen the program, 1.9 to 2.6 s after | 8.8 to 9.0 s if the graphics driver has never seen the program, 2.7 to 3.3 s after | 8.4 to 8.9 s if the graphics driver has never seen the program, 3.3 to 4.7 s after | 8.1 to 9.3 s if the graphics driver has never seen the program, 2.5 to 5.7 s after |
+| Managed rubbish per frame | near 0 | 1.5 KB | 0.3 KB | 0.4 KB | 0.4 KB, 1.45 in random play | 0.4 KB, 1.4 to 1.7 in random play |
 
 The slowest steps are not slow work. They come in bursts of a few milliseconds, at different steps every time, while the thread runs without a break: Windows has moved it to a core that is still at a low clock. Expect any code to take five times as long now and then. On a thread that wakes thirty times a second this happens to about one step in a hundred, which then takes 10 to 20 ms. That is why the land has a thread of its own.
 
@@ -387,7 +387,7 @@ One step, in `Player._Process`: the hands' `Wish`, then `Somebody.Step`, which b
 
 ### The eye (`Onlooker.cs`)
 
-It never has to be aimed. It is pulled round behind whoever goes sideways, looks lower where the land rises and steeper where it falls away, climbs over whatever would hide the body before it does, and goes round to where there is more room. It never enters the ground (0.7 m at least). `sg walk` measures how long the body was hidden and how fast it turned. Up on the stick is away from the eye, and stays so while the stick is held still (`Meant`).
+It never has to be aimed. It is pulled round behind whoever goes sideways, looks lower where the land rises and steeper where it falls away, climbs over whatever would hide the body before it does, and goes round to where there is more room. If it cannot see the body at all, as right under the wall of a gorge, it looks for the nearest side from which it can (`Best`), and goes there within a second. It never enters the ground (0.7 m at least). `sg walk` measures how long the body was hidden and how fast it turned. Up on the stick is away from the eye, and stays so while the stick is held still (`Meant`).
 
 ### Posture (`Bearing.cs`, `Cord.cs`, `Plumb.cs`)
 
@@ -423,7 +423,7 @@ Whoever is played and every bot are a `Somebody`, with the same hands, reach and
 
 ## Fighting
 
-One rule for everybody, whoever is played included. What a blow does goes by how much is behind it, against how much there is in whoever it finds (`FightTuning.Bites`). What it knocks out is real fluid that flies and lies there for anybody. Whoever is light is thrown, whoever is heavy hardly notices. Whoever has nothing left is **cast off** and falls upwards. Whoever is over 0.92 full when something heavy finds them **breaks**, and all of it runs out. So everything can be ended by emptying and by filling, and pour and draw are both weapons.
+One rule for everybody, whoever is played included. What a blow does goes by how much is behind it, against how much there is in whoever it finds (`FightTuning.Bites`). What it knocks out is real fluid that flies and lies there for anybody. Whoever is light is thrown, whoever is heavy hardly notices. Whoever has nothing left is **cast off** and falls upwards. Whoever is over 0.92 full when something heavy finds them **breaks**, if 0.7 of what they hold is behind it, and all of it runs out. So everything can be ended by emptying and by filling, and pour and draw are both weapons.
 
 ### In `core/Play`
 
@@ -471,6 +471,8 @@ One rule for everybody, whoever is played included. What a blow does goes by how
 
 It should teach one idea about weight, have one thing about it that is wrong, and there should be something that does not work on it.
 
+**What they cost:** 14 that only lie there take 0.5 ms on the graphics chip, 0.3 to prepare for it and 0.12 of our own. Their shapes have 24 (`Moult`), 40 (`Ewer`) and 48 (`Toller`) thousand triangles, and are drawn three times, twice of that for shadows. Leaving out the work for those who lie still was tried, and saved 0.05 ms. A coarser second shape for afar would save the most, and has not been tried.
+
 ### Bots that fight
 
 `core/Bots/Fighter.cs` sees no more than a person could, and learns of a blow only after a while (`Skill`). `Habit` makes it do one thing over and over. `Bout` sets up and judges one fight. A bot walks straight at whoever it means and knows no way round anything, so it is no judge of a place with walls in it.
@@ -492,19 +494,21 @@ It should teach one idea about weight, have one thing about it that is wrong, an
 
 **Hints when somebody is near** (`Doings.Near`): with a foe within 9 m only what helps against it is shown, and any other hint goes at once. `Focus` comes last, after 7 s near somebody, and only to those who have struck and slipped.
 
-**How soon a press shows** (`sg react`): 12 to 13 ms after the key message until a finished picture shows it at 60 pictures a second, 21 to 23 at worst, and 5 more for the graphics chip. At 30 pictures a second 28, 44 to 48, and 10 more. The way to the screen comes on top and cannot be measured on a private desktop: with display sync at 60 Hz it is at most two pictures that wait and one that is being shown.
+**How soon a press shows** (`sg react`): 14 to 16 ms after the key message until a finished picture shows it at 60 pictures a second, 25 at worst in 20 presses, and 6 more for the graphics chip. At 30 pictures a second 31 to 33, 48, and 10 more. About 8 (16) of that is waiting for the next picture to begin. It was 2 to 3 less in Session 05. 14 foes who only lie there are 1 to 1.7 of that, because at 60 pictures a second the processor runs at a low clock. The numbers of two runs differ by up to 1.5 ms. The way to the screen comes on top and cannot be measured on a private desktop: with display sync at 60 Hz it is at most two pictures that wait and one that is being shown.
 
 ## Starting and ending
 
-`sg run` and `sg export` print what each part of loading took (`Loading.Done("...")` ends one). In seconds, at the end of Session 05:
+`sg run` and `sg export` print what each part of loading took (`Loading.Done("...")` ends one). In seconds, at the end of Session 06:
 
 | | The engine | The land | The sky | Its look | What stands on it | The little scenes | Whoever is played | The first picture | All |
 |---|---|---|---|---|---|---|---|---|---|
-| Usual | 1.7 to 2.9 | 0.2 | 0.5 | 0.4 | 0.1 | 0.1 | 0.3 to 0.5 | 0.2 | 3.4 to 4.7 |
-| With `--unseen` | 1.8 | 0.2 | 0.5 | 0.5 | 0.1 | 0.1 | 0.1 | 4.0 | 7.2 |
-| First start of the exported program | 2.5 to 3.2 | 0.1 | 0.4 | 0.4 | 0.1 | 0.1 | 0.1 | 4.1 to 4.7 | 7.8 to 8.9 |
+| Usual | 1.8 to 2.5 | 0.2 | 0.6 to 0.7 | 0.4 | 0.1 | 0.2 | 0.1 to 0.5 | 0.3 | 3.6 to 4.7 |
+| With `--unseen` | 2.6 | 0.2 | 0.7 | 0.6 | 0.1 | 0.2 | 0.3 | 4.4 | 9.0 |
+| First start of the exported program | 2.5 to 3.1 | 0.1 | 0.5 | 0.4 | 0.1 | 0.1 | 0.1 to 0.5 | 4.3 to 4.6 | 8.1 to 9.3 |
+| A later one | 1.1 to 2.3 | 0.1 | 0.5 | 0.3 to 0.4 | 0.1 | 0.1 | 0.1 to 0.5 | 0.2, but 2.0 to 2.2 at the second start | 2.5 to 5.7 |
 
 - **At a first start the graphics driver prepares every material, and that is the first picture.** One that the engine lights takes it 1.5 s if it is the only new one, and an `unshaded` one 0.2 to 0.4 s. They are prepared side by side, so they do not simply add up: seven that went over from one kind to the other saved 3 s. Only `land`, `land_side`, `fluid`, `figure` and `clay` are still lit by the engine. They are large, and have to receive the shadows of things.
+- **The engine's own help with that does not help here.** Its "shader baker" was tried in Session 06. It only works if the export runs without `--headless`, and only finds a shader of ours if a material file in the project uses it. With all of that a first start took 7.7 and 8.0 s instead of 8.1 and 8.2, for 12 MB more. The first picture did not come a tenth of a second sooner: that time is the driver's, and the baker saves the engine's.
 - **What needs nothing of the engine begins at once, side by side,** in `Ahead.cs`: patterns, shapes, practice. Whoever needs one asks for its `Result`. Put new slow things there.
 - Code that runs tens of millions of times while loading, and never again, gains from `[MethodImpl(MethodImplOptions.AggressiveOptimization)]`: it is compiled well the first time (`Noise.cs`, a third faster). It has not been tried for code that runs in play.
 - **The engine never ends if it is told to stop while more materials wait than it prepares at a time.** That happens in the first seconds of a first start, and the window stays there for ever. So `Main._ExitTree` puts a task of its own at the end of the engine's queue and waits for it. If that takes longer than 50 ms, the window is minimised meanwhile. Do not take it out. To test it: `.\sg run --built --unseen --seconds=1`.

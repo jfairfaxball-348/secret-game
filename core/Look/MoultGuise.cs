@@ -90,7 +90,7 @@ public sealed class MoultGuise : Guise
             // It draws back before it comes, and then the arms come first.
             case Mood.Gathers when !stands: to += ahead * (1.35f * Smooth(0f, 0.75f, t)) + left * (0.05f * MathF.Sin(Time * 55f) * Smooth(0.7f, 1f, t)); break;
             case Mood.Strikes when !stands: to -= Unit(bulk.Speed, ahead) * 1.25f; break;
-            case Mood.Gathers: to -= ahead * (0.45f * Smooth(0f, 0.8f, t)); break;
+            case Mood.Gathers: to -= ahead * (1.0f * Smooth(0f, 0.8f, t)); break;
             case Mood.Strikes: to += ahead * 0.55f; break;
             case Mood.Reels or Mood.Open: to += ahead * (0.5f * MathF.Sin(Time * 6f)) + left * (0.4f * MathF.Cos(Time * 7f)); break;
             default: to -= new Vector3(bulk.Speed.X, 0f, bulk.Speed.Z) * 0.13f; break;

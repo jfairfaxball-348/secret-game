@@ -53,7 +53,7 @@ public sealed record FightTuning
     public float Rings { get; init; } = 0.3f;
     /// <summary>Whoever is fuller than this breaks when something heavy finds them, if as much of what is in them is behind it as that.</summary>
     public float Brimful { get; init; } = 0.92f;
-    public float Breaks { get; init; } = 0.8f;
+    public float Breaks { get; init; } = 0.7f;
     /// <summary>What is behind a blow with the plumb even if nothing is in it, in m³.</summary>
     public float Lead { get; init; } = 6f;
 

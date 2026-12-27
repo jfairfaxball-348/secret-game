@@ -279,6 +279,21 @@ public class FrayTests
     }
 
     [Fact]
+    public void Nobody_is_too_heavy_to_be_broken_by_whoever_comes_down_from_high_above()
+    {
+        // It takes all that they can carry and a long way down. Out of a jump, or with half of it, it is not enough.
+        foreach (var (weight, high, breaks) in new[] { (1f, 8f, true), (0.5f, 8f, false), (1f, 1f, false) })
+        {
+            var play = new Playing(Level(), 0f, 0f, high, weight);
+            Foe foe = play.Fray.Add(Kind.Toller, 0f, 1.8f, 0.97f, awake: true);
+            foe.Halt(3f);
+            play.Step(Press(Deeds.Heavy));
+            List<Tale> tales = Tales(play, 1.5f, () => { foe.Halt(0.1f); return default; });
+            Assert.True(breaks == tales.Any(t => t.What == What.Broke && t.Who == foe.Which), $"{weight} from {high} m: {string.Join(", ", tales)}");
+        }
+    }
+
+    [Fact]
     public void Blows_ring_off_the_heavy_one_but_drained_it_comes_loose_and_can_be_struck()
     {
         Playing play = On(0.4f);

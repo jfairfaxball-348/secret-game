@@ -268,7 +268,7 @@ switch ($command) {
     }
 
     'spar'   {
-        # .\sg spar [--fights=12] [--seed=1] [--only=NAME] [--tell=0]
+        # .\sg spar [--fights=12] [--seed=1] [--only=NAME] [--tell=0] [--each] [--toys]
         # Lets bots fight, three that do it more or less well and some that do one thing over and over. Fails if better is not clearly better, or if one habit wins everywhere.
         Build-Kit
         & $KitExe spar @rest; exit $LASTEXITCODE
@@ -326,7 +326,7 @@ switch ($command) {
   .\sg setup      fetch the pinned tools into .local (once per clone)
   .\sg build      compile everything and prepare assets
   .\sg test       run the tests                       .\sg test WORD    only matching ones
-  .\sg run        play on a private desktop           --seconds=15
+  .\sg run        play on a private desktop           --seconds=15 --exported
   .\sg capture    save pictures without showing them  NAME --frames=60,120 --columns=3 --size=1920x1080
   .\sg export     build and prove the Windows program  .\sg starts     start it many times  --count=45
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature
@@ -335,7 +335,7 @@ switch ($command) {
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
   .\sg walk       numbers of moving, and bots         --feel --trips=20 --seed=1,2,3 --worst
   .\sg tinker     let a bot try everything            --seed=2 --each
-  .\sg spar       let bots measure themselves         --fights=12 --only=skilled --tell=0
+  .\sg spar       let bots measure themselves         --fights=12 --only=skilled --tell=0 --toys --each
   .\sg swatch     draw the patterns of all materials
   .\sg state      describe this machine               .\sg check        look for leaks
   .\sg save K     check, commit and push checkpoint K; "save complete" at the end of a session
