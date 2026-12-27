@@ -74,7 +74,8 @@ public sealed partial class FlowGrid
     public long SpilledSiltUnits => RimSiltUnits.Sum();
     public long Steps { get; internal set; }
 
-    public FlowGrid(int width, int height, FlowSettings? settings = null)
+    /// <param name="brink">Where the land ends, if that is before its grid does.</param>
+    public FlowGrid(int width, int height, FlowSettings? settings = null, Brink? brink = null)
     {
         if (width % Pad != 0 || height % Pad != 0) throw new ArgumentException($"Width and height must be multiples of {Pad}.");
         Settings = settings ?? new FlowSettings();
@@ -114,6 +115,13 @@ public sealed partial class FlowGrid
         RimUnits = new long[2 * (width + height) / StretchCells];
         RimSiltUnits = new long[RimUnits.Length];
         RimNow = new float[2 * (width + height)];
+        if (brink == null) return;
+        Brink = brink;
+        _solid = FindBrink(brink);
+        _lips = FindLips(brink, _solid);
+        FindEddies(_solid);
+        FindBeyond(_solid);
+        ClearBeyond();
     }
 
     /// <summary>Array index of a cell. Column and row -1 and Width/Height are the void beyond the rim.</summary>
@@ -135,12 +143,13 @@ public sealed partial class FlowGrid
                 Ground[At(x, y)] = Quantise(height(x, y));
                 Loose[At(x, y)] = 0f;
             }
-        LookUpHardness(0, 1);
+        Settled();
     }
 
     /// <summary>The cell at a place along the rim, counted as in <see cref="RimNow"/>.</summary>
     public (int X, int Y) RimCell(int k)
     {
+        if (Brink != null) return (Verges[k].X, Verges[k].Y);
         if (k < Width) return (k, 0);
         if ((k -= Width) < Height) return (Width - 1, k);
         if ((k -= Height) < Width) return (Width - 1 - k, Height - 1);
@@ -152,6 +161,12 @@ public sealed partial class FlowGrid
     /// <summary>The middle of a stretch of rim, in cells, and the direction out over the edge.</summary>
     public (float X, float Y, int OutX, int OutY) StretchAt(int stretch)
     {
+        if (Brink != null)
+        {
+            Verge v = Verges[stretch * StretchCells + StretchCells / 2];
+            bool across_ = MathF.Abs(v.Out.X) > MathF.Abs(v.Out.Y);
+            return (v.X, v.Y, across_ ? Math.Sign(v.Out.X) : 0, across_ ? 0 : Math.Sign(v.Out.Y));
+        }
         int across = Width / StretchCells, down = Height / StretchCells;
         float Middle(int k) => (k + 0.5f) * StretchCells - 0.5f;
         if (stretch < across) return (Middle(stretch), 0, 0, -1);
@@ -169,7 +184,7 @@ public sealed partial class FlowGrid
         Patch patch = PatchOf(centreX, centreY, radius);
         double total = 0;
         for (int y = patch.Y0; y <= patch.Y1; y++)
-            for (int x = patch.X0; x <= patch.X1; x++) total += patch.Soft(x, y);
+            for (int x = patch.X0; x <= patch.X1; x++) if (!Void(x, y)) total += patch.Soft(x, y);
         if (total <= 0 || units <= 0) return 0;
         // Each cell gets the difference between two rounded running totals, so the parts always add up to the whole.
         double soFar = 0;
@@ -178,7 +193,7 @@ public sealed partial class FlowGrid
             for (int x = patch.X0; x <= patch.X1; x++)
             {
                 double share = patch.Soft(x, y);
-                if (share == 0) continue;
+                if (share == 0 || Void(x, y)) continue;
                 soFar += share;
                 long upToHere = soFar >= total ? units : (long)(units * (soFar / total));
                 Depth[At(x, y)] += (upToHere - given) * Unit;
@@ -227,6 +242,12 @@ public sealed partial class FlowGrid
     /// </summary>
     public void Press(float centreX, float centreY, float radius, float metres) => _presses.Add((PatchOf(centreX, centreY, radius), metres));
 
+    /// <summary>Whether there is no land in a cell of the grid.</summary>
+    private bool Void(int x, int y) => _solid != null && _solid[At(x, y)] == 0f;
+
+    /// <summary>Whether a cell is no land, or lies right at the edge of it.</summary>
+    private bool Outermost(int x, int y) => Brink != null && Brink.Inside[y * Width + x] <= Settings.CellSize;
+
     private readonly List<(Patch Patch, float Metres)> _presses = [];
 
     /// <summary>
@@ -265,14 +286,14 @@ public sealed partial class FlowGrid
         (int x0, int x1, int y0, int y1) = (Math.Max(1, around.X0), Math.Min(Width - 2, around.X1), Math.Max(1, around.Y0), Math.Min(Height - 2, around.Y1));
         double total = 0;
         for (int y = y0; y <= y1; y++)
-            for (int x = x0; x <= x1; x++) total += around.Heap(x, y, radius);
+            for (int x = x0; x <= x1; x++) if (!Outermost(x, y)) total += around.Heap(x, y, radius);
         if (total <= 0 || metres <= 0f) return 0;
         long dug = 0;
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
             {
                 float want = metres * around.Bowl(x, y, radius);
-                if (want <= 0f) continue;
+                if (want <= 0f || Outermost(x, y)) continue;
                 int i = At(x, y);
                 float lying = Loose[i], first = MathF.Min(lying, want);
                 long loose = (long)(first * PerUnit), rock = breaks ? (long)(MathF.Min((want - first) / Hardness[i], Ground[i] - lying) * PerUnit) : 0;
@@ -286,6 +307,7 @@ public sealed partial class FlowGrid
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
             {
+                if (Outermost(x, y)) continue;
                 double share = around.Heap(x, y, radius);
                 int i = At(x, y);
                 if (share > 0)
@@ -353,7 +375,8 @@ public sealed partial class FlowGrid
     {
         long sum = 0;
         for (int y = 0; y < Height; y++)
-            foreach (float v in field.AsSpan(At(0, y), Width)) sum += (long)(v * PerUnit);
+            for (int i = At(0, y), end = i + Width; i < end; i++)
+                if (_solid == null || _solid[i] > 0f) sum += (long)(field[i] * PerUnit);
         return sum;
     }
 

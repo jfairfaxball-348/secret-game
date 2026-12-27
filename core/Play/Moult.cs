@@ -43,7 +43,8 @@ public sealed class Moult(int which, Land land, SeenLand seen, FightTuning fight
                 break;
             case Mood.Gathers:
                 Vector3 at = Soon(fray, MathF.Max(Gathering - Since, 0f) + 0.5f * Flying);
-                if (Since < 0.82f * Gathering)
+                // Not after somebody who has just fallen over the edge: to where they were.
+                if (Since < 0.82f * Gathering && !fray.Dropped)
                 {
                     Bulk.Turn(new Vector2(at.X - Bulk.At.X, at.Z - Bulk.At.Z), Tuning.Turns.At(Weight));
                     // Right through them.

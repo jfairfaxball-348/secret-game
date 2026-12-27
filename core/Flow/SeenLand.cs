@@ -35,11 +35,12 @@ public sealed class SeenLand : IGround
     private SeenSinker[][] _sinkers = [[], [], []];
     private readonly int _width, _height;
     private readonly float _cell;
+    private readonly Brink? _brink;
     private int _before, _now = 1, _next = 2;
 
     public SeenLand(FlowGrid grid)
     {
-        (_width, _height, _cell) = (grid.Width, grid.Height, grid.Settings.CellSize);
+        (_width, _height, _cell, _brink) = (grid.Width, grid.Height, grid.Settings.CellSize, grid.Brink);
         _pictures = [new byte[_width * _height * 16], new byte[_width * _height * 16], new byte[_width * _height * 16]];
         _ways = [new float[_width * _height * 2], new float[_width * _height * 2], new float[_width * _height * 2]];
     }
@@ -87,8 +88,11 @@ public sealed class SeenLand : IGround
     /// <summary>The picture that was written becomes the later one, and the later one the earlier.</summary>
     public void Turn() => (_before, _now, _next) = (_now, _next, _before);
 
-    /// <summary>Whether there is land at a place. It ends in the middle of the outermost cells, as the drawn ground does.</summary>
-    public bool Has(float x, float z) => MathF.Abs(x) <= (_width - 1) * 0.5f * _cell && MathF.Abs(z) <= (_height - 1) * 0.5f * _cell;
+    /// <summary>Whether there is land at a place. If it fills its grid it ends in the middle of the outermost cells, as the drawn ground does.</summary>
+    public bool Has(float x, float z) => _brink != null ? _brink.At(x, z) >= 0f : MathF.Abs(x) <= (_width - 1) * 0.5f * _cell && MathF.Abs(z) <= (_height - 1) * 0.5f * _cell;
+
+    /// <summary>The way inwards from a place, away from the nearest edge or back to it from outside.</summary>
+    public Vector2 Inwards(float x, float z) => _brink?.Inwards(x, z) ?? IGround.ToTheMiddle(x, z);
 
     /// <summary>The height of the ground at a place, in metres from the middle of the land. Beyond the rim it is that of the rim.</summary>
     public float GroundAt(float x, float z) => At(x, z, Ground);
@@ -133,6 +137,7 @@ public sealed class SeenLand : IGround
     /// <summary>The same smooth surface that the shaders draw, as in <see cref="LandPicture.Smooth"/>.</summary>
     private float At(float x, float z, int what)
     {
+        if (_brink != null) (x, z) = _brink.Onto(x, z) is var at ? (at.X, at.Y) : default;
         x = x / _cell + _width * 0.5f - 0.5f;
         z = z / _cell + _height * 0.5f - 0.5f;
         // The surface ends in the middle of the outermost cells.

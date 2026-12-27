@@ -100,6 +100,7 @@ public sealed class LandPicture
                 into[p + 3] = speed[x];
             }
         }
+        g.CarryOn(into, 4);
     }
 
     /// <summary>Writes two numbers for each cell, row by row: how fast the fluid runs along x and along y, in m/s. Nothing where there is too little to feel.</summary>

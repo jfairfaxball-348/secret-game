@@ -69,6 +69,8 @@ public sealed class Footing(SeenLand land) : IGround
 
     public Vector2 FlowAt(float x, float z) => land.FlowAt(x, z);
 
+    public Vector2 Inwards(float x, float z) => land.Inwards(x, z);
+
     public Vector3 MovesAt(float x, float z) => Under(x, z, out _) is var i && i >= 0 ? _near[i].As.Speed : default;
 
     public Vector2 Feels(Vector2 from, Vector2 to)

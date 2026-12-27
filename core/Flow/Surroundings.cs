@@ -13,6 +13,8 @@ public sealed class Surroundings
 
     private readonly FlowGrid _grid;
     private readonly float[] _light, _lightHeight, _near, _wide, _now, _nowHeight, _scratch;
+    /// <summary>For a land that ends before its grid does: how much land there is in each place, and how much counts there after everything was made soft, near and further around.</summary>
+    private readonly float[]? _solid, _solidNear, _solidWide;
     public int Width { get; }
     public int Height { get; }
 
@@ -22,6 +24,17 @@ public sealed class Surroundings
         (Width, Height) = (grid.Width / Coarse, grid.Height / Coarse);
         float[] Map() => new float[Width * Height];
         (_light, _lightHeight, _near, _wide, _now, _nowHeight, _scratch) = (Map(), Map(), Map(), Map(), Map(), Map(), Map());
+        if (grid.Brink != null)
+        {
+            _solid = Map();
+            for (int y = 0; y < grid.Height; y++)
+                for (int x = 0; x < grid.Width; x++)
+                    if (grid.Is(x, y)) _solid[y / Coarse * Width + x / Coarse] += 1f / (Coarse * Coarse);
+            _solidNear = (float[])_solid.Clone();
+            Soften(_solidNear, 1);
+            _solidWide = (float[])_solidNear.Clone();
+            for (int pass = 0; pass < 3; pass++) Soften(_solidWide, 3);
+        }
         Follow(1f);
     }
 
@@ -38,6 +51,7 @@ public sealed class Surroundings
                     for (int k = 0; k < Coarse; k++, i++)
                     {
                         float depth = _grid.Depth[i], top = _grid.Ground[i] + depth;
+                        if (_solid != null && !_grid.Is(x * Coarse + k, y * Coarse + j)) continue;
                         surface += top;
                         if (depth <= 0.01f) continue;
                         float gives = MathF.Min(depth / Full, 1f);
@@ -63,6 +77,13 @@ public sealed class Surroundings
         Soften(_near, 1);
         Array.Copy(_near, _wide, _near.Length);
         for (int pass = 0; pass < 3; pass++) Soften(_wide, 3);
+        if (_solid == null) return;
+        // Only land counts. Out over the void it is as if the nearest went on, and far out there is nothing.
+        for (int i = 0; i < _near.Length; i++)
+        {
+            _wide[i] = _solidWide![i] > 0.004f ? _wide[i] / _solidWide[i] : 0f;
+            _near[i] = _solidNear![i] > 0.01f ? _near[i] / _solidNear[i] : _wide[i];
+        }
     }
 
     /// <summary>Four numbers for each place of the coarse map: light, the height of the fluid that gives it, height of the land near by, and of that further around.</summary>

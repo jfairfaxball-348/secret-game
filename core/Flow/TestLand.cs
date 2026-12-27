@@ -7,12 +7,13 @@ public static class TestLand
 {
     public const float Extent = 100f;
 
-    /// <summary>"hill", "hollow", "dam" or "toys".</summary>
+    /// <summary>"hill", "hollow", "dam", "ragged" or "toys".</summary>
     public static Land Named(string name, int size, ulong seed, FlowSettings? settings = null) => name switch
     {
         "hill" => Hill(size, seed, settings),
         "hollow" => HillAndHollow(size, seed, settings),
         "dam" => Dam(size, seed, settings),
+        "ragged" => Ragged(size, seed, settings),
         "toys" => ToyLand.Make(size, seed, settings),
         _ => throw new ArgumentException($"There is no test land called {name}."),
     };
@@ -87,9 +88,24 @@ public static class TestLand
         return land;
     }
 
-    internal static Land Build(int size, ulong seed, FlowSettings? settings, Func<float, float, float> height)
+    /// <summary>A dome that ends well before its grid does, all around and at a hole beside its middle, with fluid that runs over every kind of edge.</summary>
+    public static Land Ragged(int size, ulong seed, FlowSettings? settings = null)
     {
-        var grid = new FlowGrid(size, size, (settings ?? new FlowSettings()) with { CellSize = Extent / size });
+        uint noise = (uint)Rng.For(seed, "test-ragged").State;
+        var brink = new Brink(size, size, Extent / size, (x, z) =>
+        {
+            float away = MathF.Sqrt(x * x + z * z), hole = MathF.Sqrt((x - 14f) * (x - 14f) + (z + 9f) * (z + 9f));
+            return MathF.Min(38f - away + 9f * Noise.Fractal(x * 0.045f, z * 0.045f, noise, 4), hole - 6f + 2f * Noise.Fractal(x * 0.2f, z * 0.2f, noise, 2));
+        });
+        Land land = Build(size, seed, settings, (u, v) => 21f - 13f * (u * u + v * v) + Noise.Fractal(u * 2.2f, v * 2.2f, noise, 3) * 5f + Noise.Fractal(u * 7f, v * 7f, noise ^ 0x5BD1E995u, 5) * 1.5f, brink);
+        land.Springs.Add(new Spring(2f, 3f, 2.2f, land.PerStep(6)));
+        land.Springs.Add(new Spring(-14f, -6f, 2.2f, land.PerStep(6)));
+        return land;
+    }
+
+    internal static Land Build(int size, ulong seed, FlowSettings? settings, Func<float, float, float> height, Brink? brink = null)
+    {
+        var grid = new FlowGrid(size, size, (settings ?? new FlowSettings()) with { CellSize = Extent / size }, brink);
         uint noise = (uint)Rng.For(seed, "test-layers").State;
         LayDown(grid.Layers.Hardness, Rng.For(seed, "test-stack"));
         for (int y = 0; y < size; y++)
@@ -98,7 +114,8 @@ public static class TestLand
                 float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;
                 int i = grid.At(x, y);
                 grid.Layers.Bend[i] = Layers.Quantise(3f * u - 1.5f * v + 2.5f * Noise.Fractal(u * 1.3f, v * 1.3f, noise, 2));
-                float edge = MathF.Max(MathF.Abs(u), MathF.Abs(v));
+                // The outer metres are tougher, or every river would saw through the edge and drain its lake.
+                float edge = brink != null ? 1f - brink.Inside[y * size + x] * 2f / Extent : MathF.Max(MathF.Abs(u), MathF.Abs(v));
                 float knots = MathF.Exp(0.55f * Noise.Fractal(u * 4.5f, v * 4.5f, noise ^ 0x1234567u, 3));
                 grid.Layers.Tough[i] = Layers.Quantise(knots * (1f + 5f * Smooth(0.9f, 0.98f, edge)));
             }

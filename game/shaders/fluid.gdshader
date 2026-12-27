@@ -40,12 +40,13 @@ vec4 back_from(vec4 stored) {
 
 void vertex() {
 	vec4 state, along_x, along_z;
-	vec2 uv = mesh_to_grid(snap_to_land(VERTEX));
+	vec2 uv = snap_to_land(VERTEX);
+	bool shows = end_at_edge(VERTEX, uv, smooth_look(slow, uv).a);
 	smooth_state(uv, state, along_x, along_z);
 	here = state;
 	to_deep = vec2(along_x.g, along_z.g);
 	// Where there is no fluid the surface is under the ground, so the shore is simply where the two surfaces cross.
-	VERTEX.y = here.r + here.g;
+	if (shows) VERTEX.y = here.r + here.g;
 	quick = back_from(smooth_map(quick_before, quick_now, uv));
 	// How the place that each layer shows changes from one side of a cell to the other. If by less than a cell, the pattern is stretched.
 	float e = 1.0 / cells, per_metre = 0.5 * cells / extent;

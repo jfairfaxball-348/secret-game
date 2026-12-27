@@ -93,8 +93,10 @@ internal static class Walk
                 float free = -99f, freeHigh = -99f;
                 for (float along = -half; along + 1f <= half; along += step)
                 {
-                    float here = At(along), one = MathF.Abs(At(along + 1f) - here);
                     float x = turned ? line : along, z = turned ? along : line, e = 0.2f;
+                    if (!ground.Has(x, z) || !ground.Has(turned ? x : x + 1f, turned ? z + 1f : z)) continue;
+                    float here = At(along), one = MathF.Abs(At(along + 1f) - here);
+                    way += step;
                     float slope = new Vector2(ground.GroundAt(x + e, z) - ground.GroundAt(x - e, z), ground.GroundAt(x, z + e) - ground.GroundAt(x, z - e)).Length() / (2f * e);
                     (low, high, slopes, all) = (MathF.Min(low, here), MathF.Max(high, here), slopes + slope, all + 1);
                     if (slope > 1f) steep++;
@@ -103,7 +105,6 @@ internal static class Walk
                     if (one >= 1f && along > free) (ledges, free) = (ledges + 1, along + 1f);
                     if (one >= 2f && along > freeHigh) (highs, freeHigh) = (highs + 1, along + 1f);
                 }
-                way += 2f * half - 1f;
             }
         return new Rough(high - low, slopes / all, (float)steep / all, (float)steeper / all, ledges * 100f / way, highs * 100f / way);
     }
@@ -116,9 +117,14 @@ internal static class Walk
     private static Trip Cross(IGround ground, float weight, ulong seed)
     {
         Rng rng = Rng.For(seed, "trips");
-        Vector2 Place() => new(rng.Range(-44f, 44f), rng.Range(-44f, 44f));
+        Vector2 Place()
+        {
+            Vector2 at;
+            do at = new Vector2(rng.Range(-44f, 44f), rng.Range(-44f, 44f)); while (!ground.Has(at.X, at.Y) || !ground.Has(at.X + 1f, at.Y) || !ground.Has(at.X - 1f, at.Y) || !ground.Has(at.X, at.Y + 1f) || !ground.Has(at.X, at.Y - 1f));
+            return at;
+        }
         Vector2 from = Place(), to = Place();
-        while ((to - from).Length() < 35f) to = Place();
+        for (int i = 0; i < 200 && (to - from).Length() < 35f; i++) to = Place();
         var body = new Body { Weight = weight };
         body.Drop(new Vector3(from.X, ground.GroundAt(from.X, from.Y) + 1f, from.Y));
         var bot = new Crosser(seed);

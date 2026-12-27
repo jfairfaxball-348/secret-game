@@ -58,7 +58,7 @@ void vertex() {
 	// Where it lands it spreads into what is there, on each side as low as that lies there.
 	vec3 edge = centre + outwards * radius;
 	vec4 here, along_x, along_z;
-	smooth_state(mesh_to_grid(clamp(edge.xz / extent + 0.5, 0.0, 1.0)), here, along_x, along_z);
+	smooth_state(grid_at(edge.xz), here, along_x, along_z);
 	float foot = exp(-max(edge.y - here.r - max(here.g, 0.0), 0.0) * 2.2);
 	radius *= 1.0 + 1.3 * foot;
 	VERTEX = centre + outwards * radius;
@@ -70,7 +70,7 @@ void fragment() {
 	if (at.z < 0.004) discard;
 	// Goes over into the surface where it lands instead of being cut off by it.
 	vec4 below, along_x, along_z;
-	smooth_state(mesh_to_grid(clamp(world.xz / extent + 0.5, 0.0, 1.0)), below, along_x, along_z);
+	smooth_state(grid_at(world.xz), below, along_x, along_z);
 	ALPHA = smoothstep(0.0, 0.3, world.y - below.r - max(below.g, 0.0)) * (1.0 - smoothstep(0.5, 0.96, at.w));
 	if (ALPHA < 0.01) discard;
 	float born = turned - at.y / 8.0;

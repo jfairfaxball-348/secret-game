@@ -1,6 +1,5 @@
-// What the ground is made of. Bands follow the real layers of the simulation, so a cut shows the truth. Include look.gdshaderinc first.
+// What the ground is made of. Bands follow the real layers of the simulation, so a cut shows the truth. Include state and look first.
 uniform sampler2D layers : filter_nearest, repeat_disable; // r: hardness, g: a tone of its own
-uniform sampler2D slow : filter_linear, repeat_disable;    // r: loose matter on top, g: bend of the layers, b: damp
 const float STACK = 128.0; // metres of layers in the texture
 
 vec2 layer_at(float height, float blur) {

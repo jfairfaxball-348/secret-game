@@ -12,7 +12,7 @@ void vertex() {
 	at = VERTEX.xz;
 	vec2 place = where.xy + at * where.z;
 	vec4 state, along_x, along_z;
-	smooth_state(mesh_to_grid(place / extent + 0.5), state, along_x, along_z);
+	smooth_state(grid_at(place), state, along_x, along_z);
 	vec3 seen = (VIEW_MATRIX * vec4(place.x, state.r + max(state.g, 0.0) + 0.02, place.y, 1.0)).xyz;
 	// The ground is drawn with larger triangles, so this has to lie a little nearer to the eye.
 	seen *= 1.0 - 0.002 - 0.05 / max(length(seen), 1.0);

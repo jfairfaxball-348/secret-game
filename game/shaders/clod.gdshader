@@ -27,7 +27,7 @@ void vertex() {
 	vec3 centre = from + thrown * t - vec3(0.0, 0.5 * PULL * t * t, 0.0);
 	centre.xz += thrown.xz * 0.09 * rolls * (1.0 - silver);
 	vec4 state, along_x, along_z;
-	smooth_state(mesh_to_grid(centre.xz / extent + 0.5), state, along_x, along_z);
+	smooth_state(grid_at(centre.xz), state, along_x, along_z);
 	// Where it lies it may be carried up and down with the ground, and fluid swallows it.
 	if (after > 0.0) centre.y = state.r + size * 0.25;
 	size *= step(0.0, age) * (1.0 - smoothstep(0.7, 1.0, after / max(lies, 0.1))) * (1.0 - smoothstep(0.0, 0.10, state.g) * step(0.0001, after)) * (1.0 - silver * smoothstep(0.0, 0.5, after));

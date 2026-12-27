@@ -90,6 +90,9 @@ public abstract class Foe
     /// <summary>It is gone because it fell past the land, with whatever it carried.</summary>
     public bool FellOff { get; private set; }
 
+    /// <summary>It falls past the land. Then it can do nothing but that.</summary>
+    public bool Drops => !Bulk.OnGround && Bulk.At.Y - Bulk.Floor > 50f;
+
     public bool Awake => Mood is not (Mood.Sleeps or Mood.Cast or Mood.Gone);
     public bool There => Mood is not (Mood.Cast or Mood.Gone);
     /// <summary>The lowest point of it, and its middle.</summary>
@@ -166,7 +169,8 @@ public abstract class Foe
                 if (Since > 3.5f) Become(Mood.Gone);
                 break;
             default:
-                if (Pinned > 0f) Stand();
+                if (Drops && Mood != Mood.Seeks) Become(Mood.Seeks);
+                if (Pinned > 0f || Drops) Stand();
                 else Think(fray);
                 break;
         }
@@ -191,7 +195,7 @@ public abstract class Foe
         if (way.LengthSquared() > 1e-4f) way = Vector2.Normalize(way);
         // It does not walk off the land.
         Vector2 soon = new Vector2(Bulk.At.X, Bulk.At.Z) + way * 1.6f;
-        if (!Ground.Has(soon.X, soon.Y)) way = -Vector2.Normalize(new Vector2(Bulk.At.X, Bulk.At.Z) + new Vector2(1e-3f, 0f));
+        if (!Ground.Has(soon.X, soon.Y)) way = Ground.Inwards(soon.X, soon.Y);
         Bulk.Turn(faces ?? way, turns);
         // Whoever has to turn round first does not run off to the side.
         float ahead = faces == null ? Math.Clamp(0.35f + 0.65f * Vector2.Dot(way, Bulk.Ahead), 0.15f, 1f) : 1f;
@@ -324,6 +328,7 @@ public abstract class Foe
     protected void Gather(Fray fray, bool other = false)
     {
         Other = other;
+        Aimed = fray.Who.Body.At;
         Become(Mood.Gathers);
         fray.Began(this);
     }

@@ -15,10 +15,11 @@ public sealed partial class SprayView : MultiMeshInstance3D
     private readonly ShaderMaterial _material;
     private long _sent = -1;
 
-    public SprayView(Land land, ShaderMaterial material)
+    internal SprayView(Staged staged, ShaderMaterial material)
     {
+        Land land = staged.Land;
         _grid = land.Grid;
-        _spray = new Spray(land);
+        _spray = staged.Spray;
         _material = material;
         MaterialOverride = material;
         CastShadow = ShadowCastingSetting.Off;

@@ -72,7 +72,7 @@ public sealed class Bulk
             OnGround = false;
             // It never leaves the land by itself, and comes back if it was pushed off.
             var soon = new Vector2(At.X, At.Z) + 0.4f * level + 0.3f * wish;
-            if (!ground.Has(soon.X, soon.Y)) wish = Vector2.Normalize(new Vector2(-At.X, -At.Z) + new Vector2(1e-3f, 0f)) * MathF.Max(3f, wish.Length());
+            if (!ground.Has(soon.X, soon.Y)) wish = ground.Inwards(soon.X, soon.Y) * MathF.Max(3f, wish.Length());
             level = Toward(level, wish, grip * Dt);
             up += Math.Clamp(18f * (Floor + high - At.Y) - 6.5f * up, -26f, 26f) * Dt;
             Move(level, up);

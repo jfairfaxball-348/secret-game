@@ -2,29 +2,35 @@ shader_type spatial;
 render_mode cull_back;
 #include "state.gdshaderinc"
 #include "look.gdshaderinc"
+#include "shade.gdshaderinc"
 #include "rock.gdshaderinc"
 
-// Where a land broke off: its sides and its underside. The corners come from BrokenStone.cs; only the top edge moves, with the ground.
+// Where a land broke off: its sides and its underside. A corner is only a column and a row, and BrokenStone.cs says what is there. The
+// top follows the ground.
+uniform sampler2D stone : filter_nearest, repeat_disable;
+
 varying vec2 grid_uv;
 varying vec3 world;
 varying vec3 facing;
 varying float open_to_sun; // the land keeps the sun from the sides that are turned away from it
 
 void vertex() {
-	vec2 rim = round(UV * squares) / squares;
-	grid_uv = mesh_to_grid(rim);
-	vec2 out_ = rim - 0.5;
-	out_ = abs(out_.x) > abs(out_.y) ? vec2(sign(out_.x), 0.0) : vec2(0.0, sign(out_.y));
-	open_to_sun = smoothstep(-0.05, 0.25, dot(out_, sun_towards.xz));
-	facing = NORMAL;
-	if (UV2.x > 0.0) {
+	ivec2 at = ivec2(VERTEX.xy + 0.5);
+	int rows = textureSize(stone, 0).y / 3;
+	vec4 place = texelFetch(stone, at, 0), faces = texelFetch(stone, at + ivec2(0, rows), 0), rim = texelFetch(stone, at + ivec2(0, 2 * rows), 0);
+	VERTEX = place.xyz;
+	facing = faces.xyz;
+	grid_uv = grid_at(rim.xy);
+	if (place.w > 0.0) {
 		vec4 here, along_x, along_z;
 		smooth_state(grid_uv, here, along_x, along_z);
-		VERTEX.y += here.r * UV2.x;
-		facing.y *= UV2.y / max(UV2.y + here.r, 0.1); // the higher the ground, the more the side is drawn out
-		if (UV2.x == 1.0) VERTEX.xz = (rim - 0.5) * extent;
+		VERTEX.y += here.r * place.w;
+		facing.y *= faces.w / max(faces.w + here.r, 0.1); // the higher the ground, the more the side is drawn out
 	}
 	world = VERTEX;
+	NORMAL = facing;
+	// What else stands in the way of the sun is known a little way out over the void.
+	open_to_sun = smoothstep(-0.05, 0.25, dot(rim.zw, sun_towards.xz)) * sunlit(vec3(rim.x + rim.z * 0.9, VERTEX.y, rim.y + rim.w * 0.9));
 }
 
 void fragment() {

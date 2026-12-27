@@ -72,7 +72,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
     private static Wish Safe(Wish wish, Somebody who)
     {
         Vector2 at = new(who.Body.At.X, who.Body.At.Z), soon = at + 0.45f * who.Body.Level + 0.8f * wish.Move;
-        return who.Ground.Has(soon.X, soon.Y) ? wish : wish with { Move = -Vector2.Normalize(at + new Vector2(1e-3f, 0f)), Pressed = wish.Pressed & ~(Deeds.Strike | Deeds.Slip) };
+        return who.Ground.Has(soon.X, soon.Y) ? wish : wish with { Move = who.Ground.Inwards(soon.X, soon.Y), Pressed = wish.Pressed & ~(Deeds.Strike | Deeds.Slip) };
     }
 
     private static Vector2 To(Body body, Foe foe) => new(foe.At.X - body.At.X, foe.At.Z - body.At.Z);
@@ -123,7 +123,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         // To the side on which there is more land.
         if (Vector2.Dot(side, new Vector2(body.At.X, body.At.Z)) > 0f) side = -side;
         _slipWay = Vector2.Normalize(side + (foe.Kind == Kind.Toller ? 0.5f : 0.1f) * from);
-        if (!fray.Who.Ground.Has(body.At.X + 6f * _slipWay.X, body.At.Z + 6f * _slipWay.Y)) _slipWay = -Vector2.Normalize(new Vector2(body.At.X, body.At.Z));
+        if (!fray.Who.Ground.Has(body.At.X + 6f * _slipWay.X, body.At.Z + 6f * _slipWay.Y)) _slipWay = fray.Who.Ground.Inwards(body.At.X + 6f * _slipWay.X, body.At.Z + 6f * _slipWay.Y);
         _slipFor = 14;
         return new Wish(_slipWay, Deeds.Slip, Deeds.Slip);
     }

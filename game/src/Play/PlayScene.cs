@@ -81,7 +81,7 @@ public sealed partial class PlayScene : Node3D
         AddChild(Heavens = new Heavens(Palette.Half));
         Fray? fray = null;
         Loading.Done("the sky");
-        AddChild(View = new LandView(Land, Heavens)
+        AddChild(View = new LandView(new Staged(Land, Heavens.Towards), Heavens)
         {
             Exact = _options.Has("out") && !timed,
             BeforeWork = _ => fray?.HandOver(),

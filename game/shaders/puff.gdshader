@@ -22,7 +22,7 @@ void vertex() {
 	vec3 view = normalize(CAMERA_POSITION_WORLD - centre), across = normalize(cross(vec3(0.0, 1.0, 0.0), view)), up = cross(view, across);
 	vec3 world = centre + (across * at.x + up * at.y * 0.8) * size;
 	vec4 state, along_x, along_z;
-	smooth_state(mesh_to_grid(world.xz / extent + 0.5), state, along_x, along_z);
+	smooth_state(grid_at(world.xz), state, along_x, along_z);
 	clear_ = smoothstep(-0.05, 0.30, world.y - state.r - max(state.g, 0.0));
 	light_ = sky_mist * 1.9 + sky_veil * 0.35 + sun_tint * sunlit(centre) * (0.17 + 0.16 * pow(max(dot(-view, sun_towards), 0.0), 3.0));
 	VERTEX = age >= 0.0 && age < lasts ? (VIEW_MATRIX * vec4(world, 1.0)).xyz : vec3(0.0, 0.0, 1.0);

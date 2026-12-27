@@ -36,7 +36,7 @@ float sun_over(vec2 shadow, float height) {
 
 // The same for any place on or above the land, looked up there and then.
 float sunlit(vec3 world) {
-	vec2 uv = mesh_to_grid(world.xz / extent + 0.5);
+	vec2 uv = grid_at(world.xz);
 	return sun_over(mix(textureLod(shade_before, uv, 0.0).rg, textureLod(shade_now, uv, 0.0).rg, blend), world.y);
 }
 

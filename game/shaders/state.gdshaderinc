@@ -4,7 +4,13 @@ uniform sampler2D state_before : filter_nearest, repeat_disable;
 uniform sampler2D state_now : filter_nearest, repeat_disable;
 uniform float blend = 0.0;
 uniform float cells = 256.0;
-uniform float extent = 100.0;
+uniform float extent = 100.0; // metres from one end of the grid to the other
+uniform sampler2D slow : filter_linear, repeat_disable; // r: loose matter on top, g: bend of the layers, b: damp, a: how far inside the edge of the land, in metres
+
+// Where a place lies on the maps of the land, 0 to 1. Places are in metres from its middle.
+vec2 grid_at(vec2 place) {
+	return place / extent + 0.5;
+}
 
 vec4 cell_at(ivec2 cell) {
 	cell = clamp(cell, ivec2(0), ivec2(int(cells) - 1));
@@ -49,17 +55,34 @@ vec4 smooth_map(sampler2D before, sampler2D now, vec2 uv) {
 	return mix(smooth_look(before, uv), smooth_look(now, uv), blend);
 }
 
-// The land is drawn in tiles that share these numbers. Where a corner of a tile lies on the whole land, 0 to 1. Snapped to the
-// corners of the squares, and the corner put exactly there, so that neighbouring tiles agree to the last bit and no crack shows.
+// The land is drawn in tiles that share these numbers. Where a corner of a tile lies on the maps, 0 to 1. Snapped to the corners of
+// the squares, and the corner put exactly there, so that neighbouring tiles agree to the last bit and no crack shows. The mesh spans
+// the middles of the outermost cells, so that no corner looks beyond the grid.
 uniform float squares = 510.0;
 
 vec2 snap_to_land(inout vec3 corner) {
-	vec2 uv = round((corner.xz / extent + 0.5) * squares) / squares;
-	corner.xz = (uv - 0.5) * extent;
-	return uv;
+	float span = extent * (cells - 1.0) / cells;
+	corner.xz = (round((corner.xz / span + 0.5) * squares) / squares - 0.5) * span;
+	return grid_at(corner.xz);
 }
 
-// The mesh spans the centres of the outermost cells, so that no corner samples beyond the grid.
-vec2 mesh_to_grid(vec2 uv) {
-	return (uv * (cells - 1.0) + 0.5) / cells;
+// A land may end before its grid does. A corner that lies a little beyond the edge is moved back onto it. Squares further out are not
+// drawn: a corner that is no number takes every triangle that touches it with it. "inside" is how far inside the edge it is. False if
+// there is nothing more to do for this corner.
+bool end_at_edge(inout vec3 corner, inout vec2 uv, float inside) {
+	if (inside >= 0.0) return true;
+	// A square is less than 1.5 times as wide from corner to corner, so one with any land in it has none further out than that.
+	if (inside < -1.5 * extent / squares) {
+		corner = vec3(uintBitsToFloat(0x7FC00000u));
+		return false;
+	}
+	float e = 0.5 / cells;
+	for (int i = 0; i < 2; i++) {
+		vec2 steep = vec2(smooth_look(slow, uv + vec2(e, 0.0)).a - smooth_look(slow, uv - vec2(e, 0.0)).a,
+			smooth_look(slow, uv + vec2(0.0, e)).a - smooth_look(slow, uv - vec2(0.0, e)).a) * cells / extent;
+		corner.xz -= steep * inside / max(dot(steep, steep), 0.25);
+		uv = grid_at(corner.xz);
+		inside = smooth_look(slow, uv).a;
+	}
+	return true;
 }

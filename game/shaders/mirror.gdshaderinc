@@ -4,7 +4,7 @@ uniform sampler2D heights : filter_linear, repeat_disable; // state_now again, b
 uniform int mirror_steps = 10;
 
 vec3 land_seen(vec3 at) {
-	vec2 uv = at.xz / extent + 0.5;
+	vec2 uv = grid_at(at.xz);
 	float e = 1.0 / cells;
 	vec4 here = textureLod(heights, uv, 0.0);
 	if (here.g > 0.03) return glow_tint * 0.62;
@@ -22,10 +22,17 @@ vec3 mirrored(vec3 from, vec3 dir) {
 	// A ray that climbs is soon above everything.
 	for (int i = 0; i < mirror_steps; i++) {
 		vec3 p = from + dir * t;
-		vec2 uv = p.xz / extent + 0.5;
+		vec2 uv = grid_at(p.xz);
 		if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
 		vec2 top = textureLod(heights, uv, 0.0).rg;
 		float gap = p.y - top.r - max(top.g, 0.0);
+		if (top.r < -40.0) {
+			// Over nothing it goes on as far as nothing is known to be there.
+			before = t;
+			gap_before = gap;
+			t += max(-textureLod(slow, uv, 0.0).a, 0.6);
+			continue;
+		}
 		if (gap < 0.0) return land_seen(from + dir * mix(before, t, gap_before / max(gap_before - gap, 1e-4)));
 		before = t;
 		gap_before = gap;

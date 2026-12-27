@@ -28,23 +28,28 @@ public sealed partial class FlowGrid
         _seconds = Settings.StepSeconds / Parts;
         Array.Clear(RimNow);
         Raised.Clear();
+        LowerLips();
         float[] felt = Ground;
         for (int part = 0; part < Parts; part++)
         {
-            RefreshRim();
+            if (Brink == null) RefreshRim();
+            else CarryEddies();
             if (part == 0 && _presses.Count + _stands.Count > 0) felt = ApplyPresses();
             MeasureSpeed();
+            StillLips();
             Accelerate(felt);
             (FlowX, _nextX) = (_nextX, FlowX);
             (FlowY, _nextY) = (_nextY, FlowY);
             Limit();
             Transfer();
-            CountSpill();
+            if (Brink == null) CountSpill();
             Apply();
+            EmptyLips();
         }
         _presses.Clear();
         _stands.Clear();
         if (wear) WearGround();
+        CarryGround();
         Steps++;
     }
 
@@ -54,6 +59,7 @@ public sealed partial class FlowGrid
         WakeRows();
         SpreadAwake();
         MeasureSpeed();
+        StillLips();
     }
 
     // ---- what is awake ----------------------------------------------------------------------------------

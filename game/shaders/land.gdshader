@@ -15,21 +15,23 @@ varying float sun_here; // from fragment() to light()
 
 void vertex() {
 	vec4 state, along_x, along_z;
-	vec2 grid_uv = mesh_to_grid(snap_to_land(VERTEX));
+	vec2 grid_uv = snap_to_land(VERTEX);
 	// Smoothed, for a cell is damp or not, and its square outline would show.
 	lying = smooth_look(slow, grid_uv);
-	smooth_state(grid_uv, state, along_x, along_z);
-	here = state;
-	VERTEX.y = here.r;
-	NORMAL = normalize(vec3(-along_x.r, 1.0, -along_z.r));
-	level = NORMAL;
-	world = VERTEX;
-	vec2 shadow_here, brighter_here;
-	vec4 around_here;
-	light_at_corner(grid_uv, shadow_here, around_here, brighter_here);
-	shadow = shadow_here;
-	around = around_here;
-	brighter = brighter_here;
+	if (end_at_edge(VERTEX, grid_uv, lying.a)) {
+		smooth_state(grid_uv, state, along_x, along_z);
+		here = state;
+		VERTEX.y = here.r;
+		NORMAL = normalize(vec3(-along_x.r, 1.0, -along_z.r));
+		level = NORMAL;
+		world = VERTEX;
+		vec2 shadow_here, brighter_here;
+		vec4 around_here;
+		light_at_corner(grid_uv, shadow_here, around_here, brighter_here);
+		shadow = shadow_here;
+		around = around_here;
+		brighter = brighter_here;
+	}
 }
 
 void fragment() {

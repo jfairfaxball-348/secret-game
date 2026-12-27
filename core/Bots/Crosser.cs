@@ -81,7 +81,7 @@ public sealed class Crosser
         }
         float near = MathF.Max(Up(0.8f), Up(1.6f)), grip = body.Tuning.Grip.At(body.Weight);
         // It does not walk off the edge of the land.
-        if (Up(2.5f) < -90f) way = Vector2.Normalize(-at);
+        if (Up(2.5f) < -90f) way = ground.Inwards(at.X + 2.5f * way.X, at.Y + 2.5f * way.Y);
 
         var held = Deeds.None;
         var pressed = Deeds.None;

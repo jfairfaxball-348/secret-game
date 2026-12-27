@@ -17,8 +17,10 @@ namespace SecretGame.Core.Flow;
 /// </summary>
 public static class LandFile
 {
-    /// <summary>1: Session 02. 2: Session 05, whatever stands on the land, hangs over it or flies, after everything else.</summary>
-    public const ushort Version = 2;
+    /// <summary>
+    /// 1: Session 02. 2: Session 05, whatever stands on the land, hangs over it or flies, after everything else. 3: Session 07, where the land ends, after the kind of rim.
+    /// </summary>
+    public const ushort Version = 3;
     private const int HeadLength = 16;
     private const float PerFine = 256f;
     private static ReadOnlySpan<byte> Magic => "SGLD"u8;
@@ -62,6 +64,8 @@ public static class LandFile
         w.Write((ushort)g.Height);
         w.Write(g.Settings.CellSize);
         w.Write((byte)g.Settings.Rim);
+        w.Write(g.Brink != null);
+        if (g.Brink != null) WriteNumbers(w, Array.ConvertAll(g.Brink.Inside, far => (int)(far * Brink.PerMetre)), g.Width);
         foreach (long v in (long[])[g.Steps, land.PouredUnits, land.DrawnUnits, land.SprungUnits, land.DrainedUnits]) w.Write(v);
         w.Write((ushort)land.Springs.Count);
         foreach (Spring s in land.Springs) { w.Write(s.X); w.Write(s.Y); w.Write(s.Radius); w.Write(s.UnitsPerStep); }
@@ -116,7 +120,8 @@ public static class LandFile
     {
         int width = r.ReadUInt16(), height = r.ReadUInt16();
         var settings = tuning with { CellSize = r.ReadSingle(), Rim = (Rim)r.ReadByte() };
-        var g = new FlowGrid(width, height, settings);
+        Brink? brink = version >= 3 && r.ReadBoolean() ? new Brink(width, height, settings.CellSize, Array.ConvertAll(ReadNumbers(r, width, height), far => far / Brink.PerMetre)) : null;
+        var g = new FlowGrid(width, height, settings, brink);
         g.Steps = r.ReadInt64();
         var land = new Land(g) { PouredUnits = r.ReadInt64(), DrawnUnits = r.ReadInt64(), SprungUnits = r.ReadInt64(), DrainedUnits = r.ReadInt64() };
         for (int n = r.ReadUInt16(); n > 0; n--) land.Springs.Add(new Spring(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt64()));

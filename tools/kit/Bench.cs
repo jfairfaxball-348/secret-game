@@ -19,20 +19,21 @@ internal static class Bench
             MeasureDeep(64);
             Thread.Sleep(150);
         }
-        Console.WriteLine("  grid      flow only      with wear      99th pct   30 m deep everywhere");
+        Console.WriteLine("  grid      flow only      with wear      99th pct   ending sooner   30 m deep everywhere");
         foreach (int size in sizes)
         {
             var flow = Measure(size, wear: false);
             var wear = Measure(size, wear: true);
+            var ends = Measure(size, wear: true, "ragged");
             var deep = MeasureDeep(size);
-            Console.WriteLine($"{size,4}x{size,-4} {flow.Median,9:F3} ms {wear.Median,11:F3} ms {wear.Slowest,11:F3} ms {deep.Median,11:F3} ms in {deep.Parts} part(s)");
+            Console.WriteLine($"{size,4}x{size,-4} {flow.Median,9:F3} ms {wear.Median,11:F3} ms {wear.Slowest,11:F3} ms {ends.Median,12:F3} ms {deep.Median,11:F3} ms in {deep.Parts} part(s)");
         }
         return 0;
     }
 
-    private static (double Median, double Slowest) Measure(int size, bool wear)
+    private static (double Median, double Slowest) Measure(int size, bool wear, string land = "hill")
     {
-        var grid = TestLand.Hill(size, 1).Grid;
+        var grid = TestLand.Named(land, size, 1).Grid;
         var times = new List<double>();
         for (int step = 0; step < 1100; step++)
         {

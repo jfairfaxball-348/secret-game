@@ -123,4 +123,23 @@ public class LandFileTests
         for (int i = 0; i < 100; i++) land.Step();
         Assert.Equal(0, land.Unaccounted);
     }
+
+    /// <summary>Written in Session 07: a land that ends before its grid does, with a hole in it.</summary>
+    [Fact]
+    public void Version_3_still_opens()
+    {
+        Land land = LandFile.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "data", "land-v3.land")));
+        FlowGrid g = land.Grid;
+        Assert.Equal((64, 64, 1100L), (g.Width, g.Height, g.Steps));
+        Brink brink = g.Brink!;
+        Assert.Equal((1885, 2), (brink.Inside.Count(far => far > 0f), brink.Lines));
+        Assert.True(brink.Is(20, 32) && !brink.Is(40, 26) && !brink.Is(3, 3));
+        Assert.Equal((2130534133L, 553243L, 18100006L, 553201L), (g.GroundUnits(), g.LooseUnits(), g.FluidUnits(), g.SiltUnits()));
+        Assert.Equal((13207002L, 0L, 11811800L, 346107L), (land.PouredUnits, land.DrawnUnits, land.SprungUnits, land.DrainedUnits));
+        Assert.Equal((6572689L, 366486L), (g.SpilledUnits, g.SpilledSiltUnits));
+        Assert.Equal(0x0C17DD80A73CDDB8UL, land.Fingerprint());
+        Assert.Equal(0, land.Unaccounted);
+        for (int i = 0; i < 100; i++) land.Step();
+        Assert.Equal(0, land.Unaccounted);
+    }
 }

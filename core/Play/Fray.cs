@@ -130,13 +130,16 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
     /// <summary>Whether there is enough in whoever is played to be worth anything.</summary>
     internal bool Worthy => !Lost && who.Exchange.Weight > _t.Worth;
 
+    /// <summary>Whether whoever is played has fallen over the edge. Nobody goes after them, and whatever was aimed at them goes where they were.</summary>
+    internal bool Dropped => who.Body.Lost > 0f;
+
     /// <summary>Whether one of them is after whoever is played, and which way and how far that is, from one edge to the other's middle.</summary>
     internal bool Hunts(Foe foe, out Vector2 to, out float far)
     {
         to = new Vector2(who.Body.At.X - foe.At.X, who.Body.At.Z - foe.At.Z);
         far = to.Length();
         bool hangs = who.Body.At.Y - foe.At.Y > 7f;
-        return !Lost && !hangs && (Worthy || foe.Angry > 0f) && far < (foe.Angry > 0f ? _t.Follow : 0.75f * _t.Follow);
+        return !Lost && !Dropped && !hangs && (Worthy || foe.Angry > 0f) && far < (foe.Angry > 0f ? _t.Follow : 0.75f * _t.Follow);
     }
 
     /// <summary>Whether it is its turn to strike. Not all of them may at once.</summary>

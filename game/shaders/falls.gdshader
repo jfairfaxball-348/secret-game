@@ -4,27 +4,32 @@ render_mode unshaded, cull_disabled, depth_prepass_alpha;
 #include "look.gdshaderinc"
 #include "sky.gdshaderinc"
 #include "silver.gdshaderinc"
+#include "shade.gdshaderinc"
 #include "rim.gdshaderinc"
 
-// The sheets and ropes that fall past the rim. A corner knows its place on the rim (UV.x) and for how long its fluid has been
-// falling (UV.y). The record of the rim says how fast and how high that fluid was when it left. The rest is a stone's throw.
+// The sheets and ropes that fall past the rim. A corner is made of plain numbers: after which place on the rim it is (x), how far on to
+// the next (y), and for how long its fluid has been falling (z). UV.x is 1 on the inner side. The record of the rim says how fast and
+// how high that fluid was when it left. The rest is a stone's throw.
 varying vec3 world;
 varying vec3 onward;     // the way the fluid falls, in metres a second
 varying vec4 left_rim;   // flow, metres along the rim, seconds of falling, height of the ground at the rim
+varying float away;      // metres from the rim
 
 void vertex() {
-	float age = falling_seconds * UV.y * sqrt(UV.y);
-	vec4 was = record(UV.x, age);
-	vec3 along = vec3(-NORMAL.z, 0.0, NORMAL.x);
-	float top = mix(was.b, was.a, UV2.x);
+	float age = falling_seconds * VERTEX.z * sqrt(VERTEX.z);
+	Spot spot = spot_on_rim(int(VERTEX.x), VERTEX.y);
+	vec4 was = record(spot.one, spot.two, spot.share, age);
+	vec3 out_ = vec3(spot.out_.x, 0.0, spot.out_.y), along = vec3(-out_.z, 0.0, out_.x);
+	float top = mix(was.b, was.a, UV.x);
 	// At the lip it joins the surface that is drawn there, which is smoother than the record.
 	vec4 here, along_x, along_z;
-	smooth_state(mesh_to_grid(VERTEX.xz / extent + 0.5), here, along_x, along_z);
-	top = mix(UV2.x > 0.5 ? here.r - 0.02 : here.r + max(here.g, 0.0), top, smoothstep(0.0, 0.25, age));
-	VERTEX = vec3(VERTEX.x, top - 0.5 * gravity * age * age, VERTEX.z) + NORMAL * was.g * age + along * drawn_in(UV.x, age, was.r);
+	smooth_state(grid_at(spot.at), here, along_x, along_z);
+	top = mix(UV.x > 0.5 ? here.r - 0.02 : here.r + max(here.g, 0.0), top, smoothstep(0.0, 0.25, age));
+	away = was.g * age;
+	VERTEX = vec3(spot.at.x, top - 0.5 * gravity * age * age, spot.at.y) + out_ * away + along * drawn_in(spot, age, was.r);
 	world = VERTEX;
-	onward = NORMAL * was.g - vec3(0.0, gravity * age, 0.0);
-	left_rim = vec4(was.r, UV2.y, age, was.a);
+	onward = out_ * was.g - vec3(0.0, gravity * age, 0.0);
+	left_rim = vec4(was.r, spot.line.x + spot.share * spot.line.w, age, was.a);
 }
 
 void fragment() {
@@ -51,8 +56,8 @@ void fragment() {
 
 	float folds = smoothstep(0.12, 0.62, rope) * (1.0 - 0.35 * rim);
 	vec3 flakes = mix(FLAKES_DARK, FLAKES_BRIGHT, folds);
-	float away = lost_below(left_rim.w - world.y);
-	sun_here = sun_past_rim(world, onward, left_rim.w);
+	float lost = lost_below(left_rim.w - world.y);
+	sun_here = sun_past_rim(world, onward, left_rim.w, away);
 	vec3 shines = silver_emission(flakes, folds, normal, flake, view, sky_at(reflect(-view, normal)), 0.9, 0.0);
-	ALBEDO = mix(shines, sky_at(-view), away) + sun_tint * sun_here * silver_lit(normal, flake, view, sun_towards, vec4(flakes * (1.0 - away), 0.85));
+	ALBEDO = mix(shines, sky_at(-view), lost) + sun_tint * sun_here * silver_lit(normal, flake, view, sun_towards, vec4(flakes * (1.0 - lost), 0.85));
 }

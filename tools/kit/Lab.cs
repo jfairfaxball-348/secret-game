@@ -93,14 +93,15 @@ internal static class Lab
     }
 
     /// <summary>Shades the ground by slope and rock, and lays the fluid over it: darker is deeper, whiter is faster.</summary>
-    private static void Draw(FlowGrid g, byte[] into, int wide, int left, int panel)
+    internal static void Draw(FlowGrid g, byte[] into, int wide, int left, int panel)
     {
         float cell = g.Settings.CellSize;
         for (int py = 0; py < panel; py++)
             for (int px = 0; px < panel; px++)
             {
-                int x = Math.Min(px * g.Width / panel, g.Width - 1), y = Math.Min(py * g.Height / panel, g.Height - 1);
-                int i = g.At(x, y), l = x > 0 ? i - 1 : i, r = x < g.Width - 1 ? i + 1 : i, u = y > 0 ? i - g.Stride : i, d = y < g.Height - 1 ? i + g.Stride : i;
+                int x = Math.Min(px * g.Width / panel, g.Width - 1), y = Math.Min(py * g.Height / panel, g.Height - 1), p = (py * wide + left + px) * 3;
+                if (!g.Is(x, y)) { (into[p], into[p + 1], into[p + 2]) = (22, 32, 36); continue; }
+                int i = g.At(x, y), l = g.Is(x - 1, y) ? i - 1 : i, r = g.Is(x + 1, y) ? i + 1 : i, u = g.Is(x, y - 1) ? i - g.Stride : i, d = g.Is(x, y + 1) ? i + g.Stride : i;
                 bool wet = g.Depth[i] > 0.012f;
                 float High(int c) => wet ? g.Ground[c] + g.Depth[c] : g.Ground[c];
                 float nx = (High(l) - High(r)) / (2 * cell), ny = (High(u) - High(d)) / (2 * cell), n = 1f / MathF.Sqrt(nx * nx + ny * ny + 1f);
@@ -118,7 +119,6 @@ internal static class Lab
                     blue = 0.72f - 0.30f * deep + 0.25f * fast - 0.15f * murk;
                     light = 0.55f + 0.45f * light;
                 }
-                int p = (py * wide + left + px) * 3;
                 into[p] = Byte(red * light);
                 into[p + 1] = Byte(green * light);
                 into[p + 2] = Byte(blue * light);

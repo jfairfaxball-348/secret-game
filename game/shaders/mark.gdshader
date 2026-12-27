@@ -18,7 +18,7 @@ void vertex() {
 	since = vec2(age, age / max(lasts, 0.1));
 	vec2 place = centre + vec2(at.x * cos(kind.x) - at.y * sin(kind.x), at.x * sin(kind.x) + at.y * cos(kind.x)) * radius;
 	vec4 state, along_x, along_z;
-	smooth_state(mesh_to_grid(place / extent + 0.5), state, along_x, along_z);
+	smooth_state(grid_at(place), state, along_x, along_z);
 	// Fluid washes over it.
 	dry = 1.0 - smoothstep(0.0, 0.04, state.g);
 	vec3 seen = (VIEW_MATRIX * vec4(place.x, state.r + 0.012, place.y, 1.0)).xyz;

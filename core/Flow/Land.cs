@@ -1,3 +1,6 @@
+using System.Numerics;
+using SecretGame.Core.Figure;
+
 namespace SecretGame.Core.Flow;
 
 /// <summary>A place where fluid wells up for ever. Position and radius in metres from the middle of the land.</summary>
@@ -95,11 +98,24 @@ public sealed class Land
     public void Stand(float x, float y, float radius, float top) => Grid.Stand(CellX(x), CellY(y), Cells(radius), top);
 
     /// <summary>The height of the ground, of the fluid's surface over it, and how deep that is, at a place between cells.</summary>
-    public float GroundAt(float x, float y) => LandPicture.Smooth(Grid, Grid.Ground, Math.Clamp(CellX(x), 0f, Grid.Width - 1f), Math.Clamp(CellY(y), 0f, Grid.Height - 1f));
-    public float DepthAt(float x, float y) => LandPicture.Smooth(Grid, Grid.Depth, Math.Clamp(CellX(x), 0f, Grid.Width - 1f), Math.Clamp(CellY(y), 0f, Grid.Height - 1f));
+    public float GroundAt(float x, float y) => Look(Grid.Ground, x, y);
+    public float DepthAt(float x, float y) => Look(Grid.Depth, x, y);
 
-    /// <summary>Whether there is land at a place. It ends in the middle of the outermost cells.</summary>
-    public bool Has(float x, float y) => MathF.Abs(x) <= (Grid.Width - 1) * 0.5f * Grid.Settings.CellSize && MathF.Abs(y) <= (Grid.Height - 1) * 0.5f * Grid.Settings.CellSize;
+    /// <summary>Beyond the edge everything is as it is at the edge.</summary>
+    private float Look(float[] field, float x, float y)
+    {
+        if (Grid.Brink != null) (x, y) = Grid.Brink.Onto(x, y) is var at ? (at.X, at.Y) : default;
+        return LandPicture.Smooth(Grid, field, Math.Clamp(CellX(x), 0f, Grid.Width - 1f), Math.Clamp(CellY(y), 0f, Grid.Height - 1f));
+    }
+
+    /// <summary>Whether there is land at a place. If it fills its grid, it ends in the middle of the outermost cells.</summary>
+    public bool Has(float x, float y) => Grid.Brink != null ? Grid.Brink.At(x, y) >= 0f : MathF.Abs(x) <= (Grid.Width - 1) * 0.5f * Grid.Settings.CellSize && MathF.Abs(y) <= (Grid.Height - 1) * 0.5f * Grid.Settings.CellSize;
+
+    /// <summary>How far it is from a place to the nearest edge, in metres, below zero beyond it. Far from any edge only roughly.</summary>
+    public float Inside(float x, float y) => Grid.Brink != null ? Grid.Brink.At(x, y) : MathF.Min((Grid.Width - 1) * 0.5f * Grid.Settings.CellSize - MathF.Abs(x), (Grid.Height - 1) * 0.5f * Grid.Settings.CellSize - MathF.Abs(y));
+
+    /// <summary>The way inwards from a place, away from the nearest edge or back to it from outside.</summary>
+    public Vector2 Inwards(float x, float y) => Grid.Brink?.Inwards(x, y) ?? IGround.ToTheMiddle(x, y);
 
     /// <summary>Advances by one fixed step.</summary>
     public void Step()

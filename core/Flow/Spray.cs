@@ -118,6 +118,7 @@ public sealed class Spray
             int cx = (int)MathF.Round(x + vx * t * per), cy = (int)MathF.Round(y + vz * t * per);
             // Past the rim there is nothing to meet.
             if (cx < 0 || cy < 0 || cx >= g.Width || cy >= g.Height) return LongestLife;
+            if (!g.Is(cx, cy)) continue;
             int i = g.At(cx, cy);
             if (height + up * t - fall * t * t < g.Ground[i] + g.Depth[i]) return t;
         }

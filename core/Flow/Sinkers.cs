@@ -256,7 +256,8 @@ public sealed class Sinkers(Land land)
             level *= 1f - 0.6f * dt;
             // It wants to stay over the land.
             float half = 0.5f * land.Wide - 2f;
-            level -= new Vector2(Beyond(s.At.X, half), Beyond(s.At.Z, half)) * (0.5f * dt);
+            if (land.Grid.Brink == null) level -= new Vector2(Beyond(s.At.X, half), Beyond(s.At.Z, half)) * (0.5f * dt);
+            else if (land.Inside(s.At.X, s.At.Z) is var off && off < 2f) level += land.Inwards(s.At.X, s.At.Z) * ((2f - off) * 0.5f * dt);
         }
         else
         {

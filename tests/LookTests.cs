@@ -1,6 +1,7 @@
 using System.Numerics;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Look;
+using SecretGame.Core.Util;
 
 namespace SecretGame.Tests;
 
@@ -58,65 +59,114 @@ public class LookTests
         Assert.Equal(10f, At(20f, 20f, 3), 2);
     }
 
-    [Fact]
-    public void A_broken_edge_is_closed_and_joins_the_ground()
+    /// <summary>The ends of some lands: how far inside the edge a place is, and the edge.</summary>
+    private static (Func<float, float, float> Inside, Verge[] Verges) End(string shape, uint seed)
     {
-        const int along = 48;
-        const float wide = 60f;
-        var stone = new BrokenStone(wide, along, 3);
-        var again = new BrokenStone(wide, along, 3);
-        Assert.Equal(again.Corners, stone.Corners);
-        int rows = stone.Corners.Length / (4 * along + 1);
-        for (int c = 0; c <= 4 * along; c++)
+        const float cell = 100f / 256f;
+        if (shape == "square")
         {
-            int top = c * rows, middle = top + rows - 1;
-            Assert.Equal(1f, stone.Follows[top].X);
-            Assert.Equal(0f, stone.Corners[top].Y);
-            Assert.True(MathF.Abs(MathF.Max(MathF.Abs(stone.Corners[top].X), MathF.Abs(stone.Corners[top].Z)) - wide / 2) < 1e-3f, "the top edge has to lie on the rim");
-            Assert.True(new Vector2(stone.Corners[middle].X, stone.Corners[middle].Z).Length() < 0.01f, "the underside has to close in the middle");
-            for (int r = 1; r < rows; r++) Assert.InRange(stone.Follows[top + r].X, 0f, stone.Follows[top + r - 1].X);
+            Land land = Grounds.Of(256, (_, _) => 10f);
+            return (land.Inside, land.Grid.Verges);
         }
-        // All around and back to the beginning without a gap.
-        for (int r = 0; r < rows; r++) Assert.True(Vector3.Distance(stone.Corners[r], stone.Corners[4 * along * rows + r]) < 1e-3f);
-        foreach (Vector3 v in stone.Corners) Assert.True(float.IsFinite(v.X + v.Y + v.Z) && MathF.Abs(v.Y) < 90f);
-        foreach (int i in stone.Triangles) Assert.InRange(i, 0, stone.Corners.Length - 1);
+        var brink = new Brink(256, 256, cell, (x, z) =>
+        {
+            float rough = 1.6f * Noise.Fractal(x * 0.1f, z * 0.1f, seed, 3), away = MathF.Sqrt(x * x + z * z);
+            return shape switch
+            {
+                "round" => 38f - away + 3f * rough,
+                "ring" => MathF.Min(41f - away, away - 15f) + rough,
+                // A back with five long arms.
+                _ => MathF.Max(9f - MathF.Abs(z + 30f), MathF.Min(3.4f - MathF.Abs(MathF.IEEERemainder(x, 17f)), 42f - MathF.Abs(z))) - MathF.Max(MathF.Abs(x) - 40f, 0f) * 2f + 0.5f * rough,
+            };
+        });
+        return (brink.Smooth, brink.Verges);
     }
 
-    [Fact]
-    public void A_broken_side_has_no_slits()
+    [Theory]
+    [InlineData("square")]
+    [InlineData("round")]
+    [InlineData("ring")]
+    [InlineData("comb")]
+    public void A_broken_edge_is_closed_and_joins_the_ground(string shape)
     {
-        // As fine as it is drawn. Seen from above, two corners next to each other must never lie more than three times as far apart as
-        // on the rim. Their heights may differ more: the lower edge goes up and down steeply.
-        const int along = 510;
-        const float wide = 100f;
-        for (uint seed = 1; seed <= 4; seed++)
+        var (inside, verges) = End(shape, 3);
+        var stone = new BrokenStone(inside, verges, 3);
+        Assert.Equal(new BrokenStone(inside, verges, 3).Picture, stone.Picture);
+        const int rows = BrokenStone.Rows;
+        Vector4 At(int c, int r, int block = 0) => stone.Picture[(block * rows + r) * stone.Columns + c];
+        int left = 0;
+        for (int c = 0; c < stone.Columns; c++)
         {
-            var stone = new BrokenStone(wide, along, seed);
-            int rows = stone.Corners.Length / (4 * along + 1);
-            var (most, where) = (0f, "");
-            for (int c = 0; c < 4 * along; c++)
-                for (int r = 0; r <= 10; r++)
-                {
-                    Vector3 way = stone.Corners[c * rows + r] - stone.Corners[(c + 1) * rows + r];
-                    float step = new Vector2(way.X, way.Z).Length();
-                    if (step > most) (most, where) = (step, $"{step:F2} m at column {c % along} of side {c / along}, row {r}");
-                }
-            Assert.True(most < 3f * wide / along, $"a step of {where} with seed {seed}");
-            // And everything faces outwards, or it would be lit from the wrong side.
-            Vector3[] outwards = [-Vector3.UnitZ, Vector3.UnitX, Vector3.UnitZ, -Vector3.UnitX];
-            for (int c = 0; c <= 4 * along; c++)
-                for (int r = 0; r < rows; r++)
-                {
-                    Vector3 facing = stone.Facing[c * rows + r], own = outwards[c / along % 4], both = own;
-                    Assert.InRange(facing.Length(), 0.999f, 1.001f);
-                    // Around a corner the other side counts as well.
-                    if (c % along < along / 10) both += outwards[(c / along + 3) % 4];
-                    if (c % along > along - along / 10) both += outwards[(c / along + 1) % 4];
-                    // Right below the lower edge the underside may go straight down.
-                    float towards = r <= 10 ? MathF.Max(Vector3.Dot(facing, own), Vector3.Dot(facing, both)) : 0.2f - facing.Y;
-                    Assert.True(towards > 0f, $"column {c % along} of side {c / along}, row {r} with seed {seed} faces the wrong way, {facing}");
-                }
+            int k = stone.Places[c];
+            if (k < 0)
+            {
+                left++;
+                for (int r = 0; r < rows; r++) Assert.True(float.IsNaN(At(c, r).X));
+                continue;
+            }
+            Vector4 hidden = At(c, 0), top = At(c, 1);
+            Assert.True(hidden.W == 1f && top.W == 1f && top.Y < 0f && hidden.Y < top.Y - 0.05f, "the top has to go in under the ground, deep enough not to come through where that is uneven");
+            Assert.True(Vector2.Distance(new Vector2(top.X, top.Z), verges[k].At) < 1e-3f, "the top edge has to lie on the edge of the land");
+            Assert.True(inside(hidden.X, hidden.Z) > 0.1f || shape == "square", "the hidden row has to lie under the land");
+            for (int r = 0; r < rows; r++)
+            {
+                Vector4 here = At(c, r), faces = At(c, r, 1);
+                Assert.True(float.IsFinite(here.X + here.Y + here.Z) && here.Y > -90f && here.Y < 0f);
+                if (r > 0) Assert.InRange(here.W, 0f, At(c, r - 1).W);
+                Assert.InRange(new Vector3(faces.X, faces.Y, faces.Z).Length(), 0.999f, 1.001f);
+                // Everything faces outwards or down, or it would be lit from the wrong side.
+                float towards = r < BrokenStone.SideRows ? Vector2.Dot(new Vector2(faces.X, faces.Z), verges[k].Out) : 0.11f - faces.Y;
+                Assert.True(towards >= -1e-4f, $"place {k}, row {r} faces the wrong way, {faces}");
+            }
+            // All around and back to the beginning without a gap.
+            if (k == verges[k].First + verges[k].Count - 1) Assert.Equal(verges[k].First, stone.Places[c + 1]);
         }
+        Assert.True(left >= BrokenStone.MostLines);
+        var (corners, triangles) = BrokenStone.Sheet(stone.Columns);
+        Assert.Equal(stone.Columns * rows, corners.Length);
+        foreach (int i in triangles) Assert.InRange(i, 0, corners.Length - 1);
+    }
+
+    /// <summary>Whoever looks up from below must never see through it: over every place under the land there is some of the underside, or of a side that has drawn back.</summary>
+    [Theory]
+    [InlineData("square")]
+    [InlineData("round")]
+    [InlineData("ring")]
+    [InlineData("comb")]
+    public void A_broken_land_has_no_holes_below(string shape)
+    {
+        var (inside, verges) = End(shape, 8);
+        var stone = new BrokenStone(inside, verges, 8);
+        var (corners, triangles) = BrokenStone.Sheet(stone.Columns);
+        Vector2 Of(int i) => stone.Picture[(int)corners[i].Y * stone.Columns + (int)corners[i].X] is var p ? new Vector2(p.X, p.Z) : default;
+        // By squares of two metres, so that not every place has to be held against every triangle.
+        const int wide = 60;
+        var near = new List<(Vector2 A, Vector2 B, Vector2 C)>[wide * wide];
+        for (int i = 0; i < near.Length; i++) near[i] = [];
+        static int Cell(float x) => Math.Clamp((int)((x + 60f) / 2f), 0, wide - 1);
+        for (int t = 0; t < triangles.Length; t += 3)
+        {
+            var (a, b, c) = (Of(triangles[t]), Of(triangles[t + 1]), Of(triangles[t + 2]));
+            if (float.IsNaN(a.X + b.X + c.X)) continue;
+            Vector2 low = Vector2.Min(a, Vector2.Min(b, c)), high = Vector2.Max(a, Vector2.Max(b, c));
+            for (int y = Cell(low.Y); y <= Cell(high.Y); y++) for (int x = Cell(low.X); x <= Cell(high.X); x++) near[y * wide + x].Add((a, b, c));
+        }
+        var rng = new Rng(5);
+        int missed = 0, tried = 0;
+        while (tried < 6000)
+        {
+            var at = new Vector2(rng.Range(-50f, 50f), rng.Range(-50f, 50f));
+            if (inside(at.X, at.Y) < 0.05f) continue;
+            tried++;
+            static float Turn(Vector2 a, Vector2 b, Vector2 at) => (b.X - a.X) * (at.Y - a.Y) - (b.Y - a.Y) * (at.X - a.X);
+            const float slack = 1e-4f;
+            if (!near[Cell(at.Y) * wide + Cell(at.X)].Any(t =>
+            {
+                float u = Turn(t.A, t.B, at), v = Turn(t.B, t.C, at), w = Turn(t.C, t.A, at);
+                return u >= -slack && v >= -slack && w >= -slack || u <= slack && v <= slack && w <= slack;
+            })) missed++;
+        }
+        Assert.True(missed == 0, $"{missed} of {tried} places can be seen through");
     }
 
     [Fact]

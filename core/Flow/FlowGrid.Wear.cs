@@ -20,8 +20,10 @@ public sealed partial class FlowGrid
     private void WearGround()
     {
         MeasureSpeed();
+        StillLips();
         FindFalls();
         AddStrikes();
+        foreach (ref readonly Lip lip in _lips.AsSpan()) Falls[lip.Cell] = 0f;
         Wear();
         // Straight across the edges of cells one time and across their corners the next, or every heap would be a pyramid.
         if (Steps % SlideEvery == 0) Slide(Steps % (2 * SlideEvery) != 0);
@@ -159,6 +161,8 @@ public sealed partial class FlowGrid
         ref float allB = ref MemoryMarshal.GetArrayDataReference(_moveY);
         ref float looseA = ref MemoryMarshal.GetArrayDataReference(_siltX);
         ref float looseB = ref MemoryMarshal.GetArrayDataReference(_siltY);
+        bool ends = _solid != null;
+        ref float solid = ref MemoryMarshal.GetArrayDataReference(_solid ?? Ground);
         var gentle = new Vector<float>(Settings.LooseSlope * apart);
         var earth = new Vector<float>(0.5f * Settings.EarthSlope * apart);
         var cliff = new Vector<float>(Settings.CliffSlope * apart);
@@ -177,8 +181,8 @@ public sealed partial class FlowGrid
             }
             for (int i = row; i <= row + Width; i += Vector<float>.Count)
             {
-                Edge(ref ground, ref loose, ref hardness, ref allA, ref looseA, i, backA);
-                Edge(ref ground, ref loose, ref hardness, ref allB, ref looseB, i, backB);
+                Edge(ref ground, ref loose, ref hardness, ref solid, ref allA, ref looseA, i, backA);
+                Edge(ref ground, ref loose, ref hardness, ref solid, ref allB, ref looseB, i, backB);
             }
             foreach (int x in (ReadOnlySpan<int>)[-1, 0, Width])
                 _moveX[row + x] = _siltX[row + x] = 0f;
@@ -189,7 +193,7 @@ public sealed partial class FlowGrid
         if (!cornerwise)
         {
             int row = At(0, 0);
-            for (int i = row; i <= row + Width; i += Vector<float>.Count) Edge(ref ground, ref loose, ref hardness, ref allA, ref looseA, i, backA);
+            for (int i = row; i <= row + Width; i += Vector<float>.Count) Edge(ref ground, ref loose, ref hardness, ref solid, ref allA, ref looseA, i, backA);
             foreach (int x in (ReadOnlySpan<int>)[0, Width]) _moveX[row + x] = _siltX[row + x] = 0f;
         }
         for (int y = 0; y < Height; y++)
@@ -211,7 +215,7 @@ public sealed partial class FlowGrid
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        void Edge(ref float g, ref float l, ref float h, ref float all, ref float part, int i, int back)
+        void Edge(ref float g, ref float l, ref float h, ref float s, ref float all, ref float part, int i, int back)
         {
             var fall = Load(ref g, i - back) - Load(ref g, i);
             var forward = Vector.GreaterThan(fall, zero);
@@ -221,6 +225,13 @@ public sealed partial class FlowGrid
             // The face stands as steeply as the average of what it is made of and what it stands on allows.
             var steep = Vector.MinNative(earth * (Load(ref h, i - back) + Load(ref h, i)), cliff);
             var toppling = Vector.Truncate(Vector.MaxNative(height - lying - steep, zero) * portion) * unit;
+            if (ends)
+            {
+                // Nor does it fall over an edge that lies inside the grid.
+                var both = Load(ref s, i - back) * Load(ref s, i);
+                sliding *= both;
+                toppling *= both;
+            }
             var total = sliding + toppling;
             Store(Vector.ConditionalSelect(forward, total, -total), ref all, i);
             Store(Vector.ConditionalSelect(forward, sliding, -sliding), ref part, i);
