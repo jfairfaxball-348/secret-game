@@ -18,6 +18,18 @@ public struct Lump
 /// <param name="Units">What stayed there.</param>
 public readonly record struct Landing(Vector3 At, Vector3 Speed, long Units, int Into);
 
+/// <summary>Somebody who stands in the way of what flies, and takes it in. It counts for one step, and has to be said again before the next.</summary>
+public interface ICatches
+{
+    /// <summary>The middle of their feet, and how wide and tall they are.</summary>
+    Vector3 At { get; }
+    float Wide { get; }
+    float Tall { get; }
+
+    /// <summary>Takes in as much of it as there is room for, and returns that.</summary>
+    long Catch(long units, Vector3 speed);
+}
+
 /// <summary>
 /// All fluid that is in the air over a land. It leaves whoever throws it at once, and comes down when it gets there and not before, on the ground, in the fluid
 /// or in a <see cref="Sinker"/> that was in the way. So nothing has to know beforehand where it will be.
@@ -39,6 +51,9 @@ public sealed class Flights(Land land)
 
     /// <summary>What ran over the edge of a full sinker in the last step: which one, from where, how fast, and how much.</summary>
     public readonly List<(int Which, Vector3 From, Vector3 Speed, long Units)> Over = [];
+
+    /// <summary>Who is in the way during the next step.</summary>
+    public readonly List<ICatches> Catchers = [];
 
     /// <summary>What missed the land and fell past it, in units.</summary>
     public long LostUnits { get; internal set; }
@@ -77,13 +92,14 @@ public sealed class Flights(Land land)
             Vector3 to = l.At + l.Speed * dt - new Vector3(0f, 0.5f * pull * dt * dt, 0f);
             l.Speed.Y -= pull * dt;
             l.Age += dt;
-            if (Caught(ref l, ref to) || Lands(l, to)) continue;
+            if (Caught(ref l, ref to) || Drunk(ref l, ref to) || Lands(l, to)) continue;
             if (to.Y < Lost) { LostUnits += l.Units; continue; }
             l.At = to;
             All[left++] = l;
         }
         for (int i = many; i < All.Count; i++) All[left++] = All[i];
         All.RemoveRange(left, All.Count - left);
+        Catchers.Clear();
     }
 
     private bool Lands(in Lump l, Vector3 to)
@@ -134,6 +150,22 @@ public sealed class Flights(Land land)
             float wide = s.WideAt(above) + 0.05f;
             to = new Vector3(s.At.X + way.X * wide, to.Y, s.At.Z + way.Y * wide);
             l.Speed = new Vector3(s.Speed.X + way.X * 0.4f, l.Speed.Y * 0.6f, s.Speed.Z + way.Y * 0.4f);
+        }
+        return false;
+    }
+
+    /// <summary>Whether somebody has taken all of it in. What they have no room for runs down their side.</summary>
+    private bool Drunk(ref Lump l, ref Vector3 to)
+    {
+        foreach (ICatches one in Catchers)
+        {
+            float dx = to.X - one.At.X, dz = to.Z - one.At.Z, off = MathF.Sqrt(dx * dx + dz * dz);
+            if (off > one.Wide || to.Y < one.At.Y || to.Y > one.At.Y + one.Tall) continue;
+            l.Units -= one.Catch(l.Units, l.Speed);
+            if (l.Units == 0) return true;
+            Vector2 way = off > 0.05f ? new Vector2(dx, dz) / off : Vector2.UnitX;
+            to = new Vector3(one.At.X + way.X * (one.Wide + 0.05f), to.Y, one.At.Z + way.Y * (one.Wide + 0.05f));
+            l.Speed = new Vector3(way.X * 0.8f, l.Speed.Y * 0.6f, way.Y * 0.8f);
         }
         return false;
     }

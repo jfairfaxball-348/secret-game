@@ -82,6 +82,15 @@ public sealed class Bearing
     /// <summary>How far it bends down to the ground while it stands or runs, 0 to 1.</summary>
     public float Stooping { get; set; }
 
+    /// <summary>
+    /// What its trunk does with something that it swings: how far the shoulders are turned to the left, how far it bows forward, both in radians, how far the knees give way, as a share of a
+    /// leg, and how much all of that matters, 0 to 1.
+    /// </summary>
+    public (float Twist, float Bow, float Sink, float Share) Wields { get; set; }
+
+    /// <summary>How much it has lost its footing from a blow, 0 to 1.</summary>
+    public float Reeling { get; set; }
+
     public Bearing(Build? build = null) => _build = build ?? Build.Default;
 
     /// <summary>Forgets whatever it was doing, for instance when the body has been put somewhere else.</summary>
@@ -95,6 +104,30 @@ public sealed class Bearing
         _soles[0].Slack = _soles[1].Slack = Vector3.Zero;
         Place(body, ground, true);
         (Drop, _dropSpeed, Slosh, _sloshSpeed) = (Middle(), Vector3.Zero, Vector2.Zero, Vector2.Zero);
+    }
+
+    /// <summary>It takes no step, and no foot of it comes down.</summary>
+    public void Quiet() => Stepped = -1;
+
+    /// <summary>Something has struck it and throws it that way. The trunk goes first, and the limbs come after.</summary>
+    public void Flinch(Vector3 thrown)
+    {
+        float hard = thrown.Length();
+        if (hard < 0.5f) return;
+        Vector2 way = new Vector2(thrown.X, thrown.Z) / hard, ahead = Ahead, left = new(ahead.Y, -ahead.X);
+        float much = MathF.Min(hard, 14f), onward = Vector2.Dot(way, ahead), aside = Vector2.Dot(way, left);
+        _speed[(int)Of.Pitch] += onward * much * 1.6f;
+        _speed[(int)Of.Roll] += aside * much * 1.6f;
+        _speed[(int)Of.Nod] += onward * much * -1.2f;
+        _speed[(int)Of.Twist] += aside * much * 0.8f;
+        _squashSpeed += 0.10f * much;
+        for (int side = 0; side < 2; side++)
+        {
+            int at = (int)Of.HandL + 3 * side;
+            _speed[at] += much * 0.9f;
+            _speed[at + 1] += much * 1.1f;
+            _speed[at + 2] -= onward * much * 1.4f;
+        }
     }
 
     /// <summary>The middle of the ring.</summary>
@@ -122,6 +155,8 @@ public sealed class Bearing
         _squash = Math.Clamp(_squash + _squashSpeed * Dt, -0.05f, 0.52f);
 
         Choose(body, ground);
+        if (Wields.Share > 0f) Wield();
+        if (Reeling > 0f) Reel();
         float rate = MathF.Tau * _rate, loose = new ByWeight(0.62f, 0.78f, 0.95f).At(weight);
         for (int i = 0; i < _is.Length; i++)
         {
@@ -196,6 +231,7 @@ public sealed class Bearing
             case Stance.Slip when body.OnGround: Slide(body); break;
             case Stance.Slip: Dart(); break;
             case Stance.Slam: Plumb(body); break;
+            case Stance.Cast: Loosed(); break;
             default: Fly(body, ground, onward, aside); break;
         }
     }
@@ -378,6 +414,44 @@ public sealed class Bearing
         this[Of.Nod] = 0f;
         Hand(0, 0.80f, 0.18f + 0.12f * MathF.Sin(_time * 9f), 0.15f);
         Hand(1, 0.80f, 0.18f - 0.12f * MathF.Sin(_time * 9f), 0.15f);
+    }
+
+    private void Wield()
+    {
+        var (twist, bow, sink, share) = Wields;
+        _rate = MathF.Max(_rate, 9f * share);
+        this[Of.Twist] = Mix(_to[(int)Of.Twist], twist, share);
+        this[Of.Turn] = Mix(_to[(int)Of.Turn], 0.35f * twist, share);
+        this[Of.Pitch] = _to[(int)Of.Pitch] + 0.6f * bow * share;
+        this[Of.Bend] = _to[(int)Of.Bend] + 0.6f * bow * share;
+        this[Of.High] = _to[(int)Of.High] - sink * share;
+    }
+
+    /// <summary>Arms anywhere, and no knees to speak of.</summary>
+    private void Reel()
+    {
+        this[Of.High] = _to[(int)Of.High] - 0.10f * Reeling;
+        this[Of.Bend] = Mix(_to[(int)Of.Bend], -0.10f, Reeling);
+        for (int side = 0; side < 2; side++) Hand(side, 0.78f, 0.30f + 0.2f * MathF.Sin(_time * 17f + 2f * side), 0.35f);
+    }
+
+    /// <summary>Held by the head alone, it looks at the ground that goes away below it, and reaches for that.</summary>
+    private void Loosed()
+    {
+        _rate = 2.4f;
+        this[Of.High] = 0.95f;
+        this[Of.Pitch] = 0.10f + 0.12f * MathF.Sin(_time * 1.7f);
+        this[Of.Roll] = 0.10f * MathF.Sin(_time * 1.1f + 1f);
+        this[Of.Bend] = 0.10f;
+        this[Of.Turn] = 0f;
+        this[Of.Twist] = 0.2f * MathF.Sin(_time * 1.3f);
+        this[Of.Nod] = 0.85f;
+        this[Of.Drawn] = 0.14f;
+        for (int side = 0; side < 2; side++)
+        {
+            Foot(side, 0.05f, -0.95f, side == _lead ? -0.26f : -0.06f, 0f);
+            Hand(side, 0.16f + 0.1f * MathF.Sin(_time * 2.3f + 2f * side), -0.86f, 0.50f);
+        }
     }
 
     // ---- where the joints are --------------------------------------------------------------------------

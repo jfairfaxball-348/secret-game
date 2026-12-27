@@ -16,9 +16,15 @@ public struct Order
     public Vector3 Source;
     public int Of;
     public Vector3 HandL, HandR;
+    /// <summary>Somebody else out of whom they draw, instead of out of the land or a sinker.</summary>
+    public Exchange? Out;
     /// <summary>The sinker that they stand on, or -1, and how far from its middle.</summary>
     public int Rides;
     public Vector2 Off;
+    /// <summary>Whether what flies at them goes into them, where they are then, and how wide and tall. Without that it goes past.</summary>
+    public bool Catches;
+    public Vector3 At;
+    public float Wide, Tall;
 }
 
 /// <summary>
@@ -26,7 +32,8 @@ public struct Order
 /// thread of its own, so everything is set down here first, handed over between two steps (<see cref="HandOver"/>), and carried out before each step
 /// (<see cref="Act"/>). What is carried is counted in the land's own units, so that nothing is ever lost on the way.
 /// </summary>
-public sealed class Exchange(Land land, IShows? shows = null)
+/// <param name="most">How much they could carry, in m³.</param>
+public sealed class Exchange(Land land, IShows? shows = null, float most = Vessel.Most) : ICatches
 {
     /// <summary>How many ropes of fluid can be in the air at once: one that is poured, and one drawn into each hand.</summary>
     public const int Ropes = 3;
@@ -45,11 +52,26 @@ public sealed class Exchange(Land land, IShows? shows = null)
     private Order _next = new() { Of = -1, Rides = -1 }, _now = new() { Of = -1, Rides = -1 };
     private readonly List<Blow> _blows = [], _coming = [];
     private readonly List<(int Which, Vector3 How)> _pushes = [], _pushing = [];
-    private long _carried;
-    private readonly long _most = land.Grid.UnitsOf(Vessel.Most);
+    /// <summary>What was knocked out of them, or taken: so much, from where, how fast, how wide it spreads, and into whom, if not into the air.</summary>
+    private record struct Loss(long Units, Vector3 From, Vector3 Speed, float Spreads, Exchange? Into);
+    private readonly List<Loss> _losses = [], _losing = [];
+    private long _carried, _seen, _owed;
+    /// <summary>For how many more steps nothing goes into them. What was just knocked out of somebody would otherwise fall back into them, for they are thrown the same way.</summary>
+    private int _shuts;
+    private const int Shuts = 20;
+    private readonly long _most = land.Grid.UnitsOf(most);
+    private float _soaked;
+    private Vector3 _hosed;
 
-    /// <summary>How much is carried, as a share of the most, as of the last step that is over.</summary>
+    /// <summary>How much is carried, as a share of the most, as of the last step that is over, and without what was lost since.</summary>
     public float Weight { get; private set; }
+    /// <summary>How much they could carry, and how much they do, in m³.</summary>
+    public float Most => most;
+    public float Content => Weight * most;
+
+    /// <summary>How much flew into them since the last time, in m³, and how fast, in m/s times m³.</summary>
+    public float Soaked { get; private set; }
+    public Vector3 Hosed { get; private set; }
 
     /// <summary>What is carried, in the land's units. Only between two steps.</summary>
     public long Carried => _carried;
@@ -61,7 +83,8 @@ public sealed class Exchange(Land land, IShows? shows = null)
     /// <summary>At the start: out of nowhere.</summary>
     public void Carry(float weight)
     {
-        _carried = (long)(_most * Math.Clamp((double)weight, 0, 1));
+        _carried = _seen = (long)(_most * Math.Clamp((double)weight, 0, 1));
+        _owed = 0;
         Weight = weight;
     }
 
@@ -80,6 +103,27 @@ public sealed class Exchange(Land land, IShows? shows = null)
     /// <summary>A sinker is pushed, in m/s times its mass.</summary>
     public void Push(int which, Vector3 how) => _pushing.Add((which, how));
 
+    /// <summary>So much is knocked out of them, in m³, and flies off from there. It counts as gone at once.</summary>
+    /// <param name="into">Whoever takes it, if it does not fly. What they have no room for does.</param>
+    public void Lose(float metres, Vector3 from, Vector3 speed, float spreads = 0.9f, Exchange? into = null)
+    {
+        long units = land.Grid.UnitsOf(MathF.Max(metres, 0f));
+        if (units <= 0) return;
+        _losing.Add(new Loss(units, from, speed, spreads, into));
+        _owed += units;
+        Weigh();
+    }
+
+    /// <summary>All that they still have is let go of there, to the last unit.</summary>
+    public void LoseAll(Vector3 from, Vector3 speed, float spreads = 0.9f)
+    {
+        _losing.Add(new Loss(long.MaxValue, from, speed, spreads, null));
+        _owed = _seen;
+        Weigh();
+    }
+
+    private void Weigh() => Weight = (float)((double)Math.Max(_seen - _owed, 0) / _most);
+
     /// <summary>Between two steps of the land, by whoever wants all this.</summary>
     public void HandOver()
     {
@@ -88,14 +132,65 @@ public sealed class Exchange(Land land, IShows? shows = null)
         _coming.Clear();
         _pushes.AddRange(_pushing);
         _pushing.Clear();
-        Weight = (float)((double)_carried / _most);
+        _seen = _carried;
+        _owed = 0;
+        foreach (Loss loss in _losing) _owed = Math.Min(_seen, loss.Units > _seen ? _seen : _owed + loss.Units);
+        _losses.AddRange(_losing);
+        _losing.Clear();
+        Weigh();
         Came = _came;
+        (Soaked, Hosed, _soaked, _hosed) = (_soaked, _hosed, 0f, Vector3.Zero);
+    }
+
+    Vector3 ICatches.At => _now.At;
+    float ICatches.Wide => _now.Wide;
+    float ICatches.Tall => _now.Tall;
+
+    long ICatches.Catch(long units, Vector3 speed)
+    {
+        long room = Math.Clamp(units, 0, _most - _carried);
+        float much = (float)land.Grid.CubicMetresOf(units);
+        _carried += room;
+        _soaked += (float)land.Grid.CubicMetresOf(room);
+        _hosed += speed * much;
+        return room;
+    }
+
+    /// <summary>What was lost leaves them: into the air, or into somebody else.</summary>
+    private void Part()
+    {
+        foreach (Loss loss in _losses)
+        {
+            long units = Math.Min(loss.Units, _carried);
+            if (units <= 0) continue;
+            _carried -= units;
+            _shuts = Shuts;
+            if (loss.Into is { } other)
+            {
+                long room = Math.Min(units, other._most - other._carried);
+                other._carried += room;
+                units -= room;
+            }
+            land.Flights.Throw(loss.From, loss.Speed, loss.Spreads, units);
+        }
+        _losses.Clear();
+    }
+
+    /// <summary>Gives up to this much to somebody who draws it out of them.</summary>
+    private long Yield(long units)
+    {
+        long came = Math.Min(units, _carried);
+        _carried -= came;
+        return came;
     }
 
     /// <summary>Before each step of the land, by whoever steps it.</summary>
     public void Act()
     {
         Sinkers sinkers = land.Sinkers;
+        if (_losses.Count > 0) Part();
+        if (_shuts > 0) _shuts--;
+        else if (_now.Catches) land.Flights.Catchers.Add(this);
         if (_now.Rides >= 0) sinkers.Ride(_now.Rides, _carried, _now.Off);
         if (_now.Pour > 0f && _carried > 0)
         {
@@ -108,7 +203,7 @@ public sealed class Exchange(Land land, IShows? shows = null)
         if (_now.Draw > 0f && _carried < _most)
         {
             long most = land.PerStep(_now.Draw * Vessel.DrawRate), wanted = Math.Min(most, _most - _carried);
-            long came = _now.Of >= 0 ? sinkers.Empty(_now.Of, wanted) : land.Draw(_now.Source.X, _now.Source.Z, Reach, wanted);
+            long came = _now.Out is { } other ? other.Yield(wanted) : _now.Of >= 0 ? sinkers.Empty(_now.Of, wanted) : land.Draw(_now.Source.X, _now.Source.Z, Reach, wanted);
             _carried += came;
             _came = (float)((double)came / most);
             if (came > 0) Rises(_came * _now.Draw);
@@ -138,9 +233,10 @@ public sealed class Exchange(Land land, IShows? shows = null)
         {
             var (sin, cos) = MathF.SinCos(turn + side * MathF.PI);
             Vector3 hand = side == 0 ? _now.HandL : _now.HandR, from = _now.Source;
-            float off = _now.Of >= 0 ? 0.12f : 0.55f;
+            bool vessel = _now.Of >= 0 || _now.Out != null;
+            float off = vessel ? 0.12f : 0.55f;
             from += new Vector3(cos * off, 0f, sin * off);
-            if (_now.Of < 0) from.Y = land.GroundAt(from.X, from.Z) + land.DepthAt(from.X, from.Z) - 0.05f;
+            if (!vessel) from.Y = land.GroundAt(from.X, from.Z) + land.DepthAt(from.X, from.Z) - 0.05f;
             Vector3 way = hand - from;
             float takes = Takes(way.Length());
             shows.Rope(1 + side, from, way / takes + new Vector3(0f, 0.5f * Flights.Pull * takes, 0f), 0.5f * much * Vessel.DrawRate * Shown, takes);

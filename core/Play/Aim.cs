@@ -9,7 +9,7 @@ namespace SecretGame.Core.Play;
 /// sinker that is more or less in front of them. It never falls on a slope from which it would only run back to their feet, if the crest is near enough to reach
 /// over. And drawing finds the deepest fluid ahead, unless they stand in some already.
 /// </summary>
-public sealed class Aim(Footing ground)
+public sealed class Aim(Footing ground, List<Other> others, FightTuning fight)
 {
     /// <summary>How far a pour goes at its weakest and at its strongest, in metres, from somebody who stands still.</summary>
     public const float Nearest = 2.6f, Farthest = 10.5f;
@@ -29,6 +29,9 @@ public sealed class Aim(Footing ground)
     /// <summary>Where it is meant to come down, in which sinker if in any (or -1), and how fast it has to leave the hand for that.</summary>
     public Vector3 Place { get; private set; }
     public int Into { get; private set; } = -1;
+    /// <summary>Into whom, if that is somebody (or -1), and out of whom it is drawn.</summary>
+    public int Onto { get; private set; } = -1;
+    public int Out { get; private set; } = -1;
     public Vector3 Speed { get; private set; }
     /// <summary>When something in the air will catch it. More than it needs to come down, if nothing will.</summary>
     public float Seconds { get; private set; }
@@ -38,20 +41,41 @@ public sealed class Aim(Footing ground)
     public int Of { get; private set; } = -1;
     public bool Found { get; private set; }
 
-    public void Begin() => (_pours, _draws, _swollen, Strength, Into, Of, Found) = (false, false, Begins, 0f, -1, -1, false);
+    public void Begin() => (_pours, _draws, _swollen, Strength, Into, Onto, Of, Out, Found) = (false, false, Begins, 0f, -1, -1, -1, -1, false);
+
+    /// <summary>Whoever is most in front of somebody and no further away than that, or -1. If they have turned to one on purpose it can only be that one.</summary>
+    private int Toward(Vector2 at, Vector2 ahead, float aside, float far, int heeds, int before, bool full, out Other best)
+    {
+        best = default;
+        int found = -1;
+        float least = 1f;
+        foreach (Other one in others)
+        {
+            if (heeds >= 0 && one.Which != heeds || full && one.Exchange.Content < fight.Nothing) continue;
+            Vector2 to = new Vector2(one.At.X, one.At.Z) - at;
+            float away = to.Length();
+            if (away > far + one.Wide) continue;
+            float turn = MathF.Abs(MathF.Atan2(to.X * ahead.Y - to.Y * ahead.X, Vector2.Dot(to, ahead)));
+            turn = MathF.Max(turn - MathF.Atan(one.Wide / MathF.Max(away, 0.5f)), 0f);
+            float cost = turn / aside + 0.04f * away - (one.Which == before ? 0.3f : 0f);
+            if (cost < least && turn < aside * (one.Which == before ? 1.3f : 1f)) (least, found, best) = (cost, one.Which, one);
+        }
+        return found;
+    }
 
     // ---- pouring ---------------------------------------------------------------------------------------
 
     /// <summary>Call in every step of the body.</summary>
     /// <param name="asked">How hard is asked for, 0 to 1.</param>
     /// <param name="rides">The sinker that they stand on, or -1.</param>
-    public void Pour(Body body, Vector3 hand, float asked, int rides)
+    /// <param name="heeds">Whom they have turned to on purpose, or -1.</param>
+    public void Pour(Body body, Vector3 hand, float asked, int rides, int heeds)
     {
         _steps++;
-        if (asked <= 0f) { (_pours, _swollen, Strength, Into) = (false, Begins, 0f, -1); return; }
+        if (asked <= 0f) { (_pours, _swollen, Strength, Into, Onto) = (false, Begins, 0f, -1, -1); return; }
         _swollen = MathF.Min(1f, _swollen + (1f - Begins) * Body.StepSeconds / Swells);
         Strength = MathF.Min(asked, _swollen);
-        if (!_pours || _steps % 4 == 0) Choose(body, hand, rides);
+        if (!_pours || _steps % 4 == 0) Choose(body, hand, rides, heeds);
         Vector3 wanted = Launch(hand, Place, _arc);
         // It swings over from one place to the next.
         Speed = _pours ? Vector3.Lerp(Speed, wanted, 1f - MathF.Exp(-Body.StepSeconds / 0.07f)) : wanted;
@@ -59,11 +83,19 @@ public sealed class Aim(Footing ground)
         Seconds = Caught(hand);
     }
 
-    private void Choose(Body body, Vector3 hand, int rides)
+    private void Choose(Body body, Vector3 hand, int rides, int heeds)
     {
         var at = new Vector2(body.At.X, body.At.Z);
         Vector2 ahead = body.Ahead;
         float far = Nearest + (Farthest - Nearest) * MathF.Pow(Strength, 1.25f) + MathF.Max(Vector2.Dot(body.Level, ahead), 0f) * 0.4f;
+        Onto = Toward(at, ahead, 0.4f, far + 2.5f, heeds, Onto, false, out Other one);
+        if (Onto >= 0)
+        {
+            Into = -1;
+            Vector3 chest = one.Middle, speed = Launch(hand, chest, _arc = Clears(hand, chest));
+            Place = chest + one.Speed * MathF.Min(Falls(hand.Y, speed.Y, chest.Y), 1f);
+            return;
+        }
         Into = Faced(at, ahead, 0.45f, far + 2.5f, rides, Into, hand.Y, false, out SeenSinker best);
         if (Into >= 0)
         {
@@ -157,10 +189,15 @@ public sealed class Aim(Footing ground)
     {
         const float dt = 1f / 30f;
         Vector3 at = hand, speed = Speed;
-        for (int i = 1; i < 60 && ground.Around.Length > 0; i++)
+        for (int i = 1; i < 60 && ground.Around.Length + others.Count > 0; i++)
         {
             at += speed * dt;
             speed.Y -= Flights.Pull * dt;
+            foreach (Other one in others)
+            {
+                Vector3 off = at - one.At - one.Speed * (i * dt);
+                if (off.Y < one.Tall && off.Y > 0f && off.X * off.X + off.Z * off.Z < one.Wide * one.Wide) return i * dt;
+            }
             foreach (var (_, s) in ground.Around)
             {
                 // Its own speed counts as well: some of them move a lot in a second.
@@ -176,17 +213,28 @@ public sealed class Aim(Footing ground)
     // ---- drawing ---------------------------------------------------------------------------------------
 
     /// <summary>Call in every step of the body.</summary>
-    public void Draw(Body body, Vector3 hand, float asked, int rides)
+    public void Draw(Body body, Vector3 hand, float asked, int rides, int heeds)
     {
-        if (asked <= 0f) { (_draws, Of, Found) = (false, -1, false); return; }
-        if (!_draws || _steps % 4 == 0) Find(body, hand, rides);
+        if (asked <= 0f) { (_draws, Of, Out, Found) = (false, -1, -1, false); return; }
+        if (!_draws || _steps % 4 == 0) Find(body, hand, rides, heeds);
         _draws = Found;
     }
 
-    private void Find(Body body, Vector3 hand, int rides)
+    private void Find(Body body, Vector3 hand, int rides, int heeds)
     {
         var at = new Vector2(body.At.X, body.At.Z);
         Vector2 ahead = body.Ahead;
+        // Whoever stands in what they have lost wants that back, unless they have turned to somebody on purpose.
+        bool stands = heeds < 0 && Out < 0 && body.OnGround && Deep(at) > 0.2f;
+        Other one = default;
+        Out = stands ? -1 : Toward(at, ahead, 0.5f, fight.DrainsFrom, heeds, Out, true, out one);
+        if (Out >= 0)
+        {
+            Of = -1;
+            Source = one.Middle;
+            Found = true;
+            return;
+        }
         Of = Faced(at, ahead, 0.6f, Draws, -1, Of, hand.Y, true, out SeenSinker best);
         if (Of < 0 && rides >= 0)
             foreach (var (k, s) in ground.Around) if (k == rides && s.Full > 0.01f) (Of, best) = (k, s);

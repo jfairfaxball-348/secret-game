@@ -15,6 +15,8 @@ public enum Stance
     Glide,
     /// <summary>Gathering itself in the air, then going straight down.</summary>
     Slam,
+    /// <summary>Nothing holds it down any more. It falls upwards.</summary>
+    Cast,
 }
 
 /// <summary>What has just happened to a body, for whoever shows it, shakes the camera, or makes a sound of it.</summary>
@@ -32,8 +34,9 @@ public enum Tidings
     /// <summary>A slam has begun, and has hit.</summary>
     Gathered = 32,
     Slammed = 64,
+    /// <summary>It was asked for something heavy while it stood.</summary>
     Stamped = 128,
-    Struck = 256,
+    CastOff = 256,
 }
 
 /// <summary>
@@ -99,10 +102,12 @@ public sealed class Body
     public Vector3 Own => Speed - Carried;
     /// <summary>Fluid takes it along, and it lets that happen.</summary>
     public bool Swept { get; private set; }
+    /// <summary>Which way it turns while it stands, runs or flies, if that is not where it goes.</summary>
+    public Vector2? Faces { get; set; }
 
     private float _jumpAsked, _slipAsked, _heavyAsked, _grace, _crouch, _breath, _rest, _climb, _downFor;
     private Vector2 _slipWay;
-    private bool _cut, _leapt, _airSlip, _slipHeld;
+    private bool _cut, _leapt, _airSlip, _slipHeld, _thrown;
 
     public Body(BodyTuning? tuning = null) => _t = tuning ?? BodyTuning.Default;
 
@@ -121,8 +126,38 @@ public sealed class Body
         (_cut, _airSlip, Scrambling, Losing, Hanging, Plunging, Afloat, Submerged) = (false, false, false, false, false, false, false, 0f);
         _breath = _t.Breath.At(_weight);
         Lost = 0f;
-        (Carried, Swept) = (Vector3.Zero, false);
+        (Carried, Swept, Faces, _thrown) = (Vector3.Zero, false, null, false);
         Become(Stance.Air);
+    }
+
+    /// <summary>Nothing has happened to it: it stands still in the middle of a movement, and takes no step.</summary>
+    public void Quiet() => (Tidings, Impact) = (Tidings.None, 0f);
+
+    /// <summary>A blow takes its feet from under it. Whatever it was doing is over, and it goes this fast.</summary>
+    public void Stumble(Vector3 speed)
+    {
+        bool stood = OnGround;
+        (_crouch, _downFor, Down, _slipAsked, _jumpAsked, _heavyAsked) = (0f, 0f, 0f, 0f, 0f, 0f);
+        (Plunging, _airSlip, Hanging, _cut) = (false, false, false, false);
+        if (stood && speed.Y >= 1f)
+        {
+            _climb = speed.Y;
+            Leave(At, new Vector2(speed.X, speed.Z));
+            _thrown = true;
+            return;
+        }
+        Speed = speed;
+        if (stood) { if (Stance != Stance.Stand) Become(Stance.Stand); }
+        else { _thrown = true; Become(Stance.Air); }
+    }
+
+    /// <summary>Nothing holds it any more.</summary>
+    public void CastOff()
+    {
+        Speed = new Vector3(Speed.X * 0.5f, MathF.Max(Speed.Y, 1.5f), Speed.Z * 0.5f);
+        (Scrambling, Losing, Hanging, Plunging, Afloat, Submerged, Down, Slope) = (false, false, false, false, false, 0f, 0f, Vector2.Zero);
+        Tidings |= Tidings.CastOff;
+        Become(Stance.Cast);
     }
 
     /// <summary>Something in its way moves it aside, by so much at once, and makes it so much faster.</summary>
@@ -147,7 +182,6 @@ public sealed class Body
         Later(ref _jumpAsked, (wish.Pressed & Deeds.Jump) != 0);
         Later(ref _slipAsked, (wish.Pressed & Deeds.Slip) != 0);
         Later(ref _heavyAsked, (wish.Pressed & Deeds.Heavy) != 0);
-        if ((wish.Pressed & Deeds.Strike) != 0) Tidings |= Tidings.Struck;
         _slipHeld = (wish.Held & Deeds.Slip) != 0;
         _rest = MathF.Max(0f, _rest - Dt);
         bool jumpHeld = (wish.Held & Deeds.Jump) != 0;
@@ -161,6 +195,7 @@ public sealed class Body
             case Stance.Slip: StepSlip(move, ground); break;
             case Stance.Glide: StepGlide(move, ground); break;
             case Stance.Slam: StepSlam(ground); break;
+            case Stance.Cast: StepCast(); break;
         }
         Speed += Carried;
         if (ground.Has(At.X, At.Z)) (Rim, Lost) = (ground.GroundAt(At.X, At.Z), 0f);
@@ -287,7 +322,8 @@ public sealed class Body
             level += downhill * MathF.Max(slides - Vector2.Dot(level, downhill), 0f);
         }
 
-        if (push > 1e-3f) TurnTo(way, _t.Turning.At(_weight) * (0.35f + 0.65f * push));
+        if (Faces is { } to) TurnTo(to, _t.Turning.At(_weight) * 1.6f);
+        else if (push > 1e-3f) TurnTo(way, _t.Turning.At(_weight) * (0.35f + 0.65f * push));
         else if (Swept) TurnTo(Vector2.Normalize(new Vector2(Carried.X, Carried.Z)), 2.5f);
         Follow(level, ground);
     }
@@ -313,7 +349,7 @@ public sealed class Body
         }
         Speed = new Vector3(level.X, _climb, level.Y);
         _grace = _t.Grace;
-        (_airSlip, _leapt) = (false, false);
+        (_airSlip, _leapt, _thrown) = (false, false, false);
     }
 
     /// <summary>What is left of a speed that goes into the ground: the part along it.</summary>
@@ -380,7 +416,7 @@ public sealed class Body
         }
 
         float up = Speed.Y;
-        if (up > 0f && !jumpHeld) _cut = true;
+        if (up > 0f && !jumpHeld && !_thrown) _cut = true;
         Hanging = jumpHeld && up < _t.HangFrom;
         float pull = Hanging ? _t.Hanging.At(_weight) : up > 0f ? _t.Rising.At(_weight) * (_cut ? _t.Cut : 1f) : _t.Falling.At(_weight);
         float fastest = -(Hanging ? _t.HangFastest.At(_weight) : _t.Fastest.At(_weight));
@@ -395,9 +431,10 @@ public sealed class Body
             float most = MathF.Max(speed, aim.Length());
             level = Toward(level, speed > aim.Length() && Vector2.Dot(level, move) > 0f ? move / push * speed : aim, _t.AirSpeeding.At(_weight) * Dt);
             if (level.Length() > most) level *= most / level.Length();
-            TurnTo(move / push, _t.Turning.At(_weight) * 0.6f);
+            if (Faces == null) TurnTo(move / push, _t.Turning.At(_weight) * 0.6f);
         }
         else level *= 1f - 0.5f * Dt;
+        if (Faces is { } to) TurnTo(to, _t.Turning.At(_weight) * 1.2f);
         Fly(new Vector3(level.X, up, level.Y), ground);
     }
 
@@ -429,7 +466,7 @@ public sealed class Body
         Speed = along;
         _climb = Vector2.Dot(Slope, new Vector2(along.X, along.Z));
         Tidings |= Tidings.Landed;
-        (Plunging, _airSlip, _leapt) = (false, false, false);
+        (Plunging, _airSlip, _leapt, _thrown) = (false, false, false, false);
         if (_slipHeld && new Vector2(along.X, along.Z).Length() > _t.GlideSlowest) { Become(Stance.Glide); }
         else
         {
@@ -531,6 +568,15 @@ public sealed class Body
         }
         float down = MathF.Min(Speed.Y, -0.55f * _t.SlamSpeed.At(_weight));
         Fly(new Vector3(Speed.X * (1f - 10f * Dt), MathF.Max(down - 160f * Dt, -_t.SlamSpeed.At(_weight)), Speed.Z * (1f - 10f * Dt)), ground);
+    }
+
+    // ---- falling upwards -------------------------------------------------------------------------------
+
+    /// <summary>Slowly at first, and then as fast as anything heavy falls.</summary>
+    private void StepCast()
+    {
+        Speed = new Vector3(Speed.X * (1f - 0.5f * Dt), MathF.Min(Speed.Y + (5f + 16f * MathF.Min(Since, 1f)) * Dt, 46f), Speed.Z * (1f - 0.5f * Dt));
+        At += Speed * Dt;
     }
 
     // ---- what it feels ---------------------------------------------------------------------------------

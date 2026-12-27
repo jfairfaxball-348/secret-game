@@ -5,7 +5,7 @@ using SecretGame.Core.Flow;
 namespace SecretGame.Core.Play;
 
 /// <summary>
-/// A land with somebody on it and nobody who draws it: for bots, tests, and whoever wants to know what would happen. The land takes thirty steps a second and
+/// A land with somebody on it, and others if they are put there, and nobody who draws it: for bots, tests, and whoever wants to know what would happen. The land takes thirty steps a second and
 /// whoever is on it 120, by the same rules and in the same order as in play, and as there they see the land a little late.
 /// </summary>
 public sealed class Playing
@@ -17,9 +17,11 @@ public sealed class Playing
     public SeenLand Seen { get; }
     public Exchange Exchange { get; }
     public Somebody Who { get; }
+    /// <summary>Whoever is there, all together. There are no others until somebody adds them.</summary>
+    public Fray Fray { get; }
     public float Seconds { get; private set; }
 
-    public Playing(Land land, float x, float z, float above = 0.01f, float weight = 0.5f, float facing = 0f)
+    public Playing(Land land, float x, float z, float above = 0.01f, float weight = 0.5f, float facing = 0f, FightTuning? fight = null, ulong seed = 1)
     {
         Land = land;
         _picture = new LandPicture(land.Grid);
@@ -27,7 +29,8 @@ public sealed class Playing
         for (int i = 0; i < 2; i++) Show();
         Exchange = new Exchange(land);
         Exchange.Carry(weight);
-        Who = new Somebody(Seen, Exchange);
+        Who = new Somebody(Seen, Exchange, fight);
+        Fray = new Fray(land, Seen, Who, fight, seed);
         Who.Begin(new Vector3(x, Seen.GroundAt(x, z) + Seen.DepthAt(x, z) + above, z), facing: facing);
     }
 
@@ -44,7 +47,7 @@ public sealed class Playing
         for (int i = 0; i < Between; i++, wish = wish.Again)
         {
             Seen.Blend = (i + 1f) / Between;
-            Who.Step(wish);
+            Fray.Step(wish);
         }
     }
 
@@ -55,14 +58,14 @@ public sealed class Playing
         for (int i = 0; i < Between; i++)
         {
             Seen.Blend = (i + 1f) / Between;
-            Who.Step(decide());
+            Fray.Step(decide());
         }
     }
 
     private void Before()
     {
-        Exchange.HandOver();
-        Exchange.Act();
+        Fray.HandOver();
+        Fray.Act();
         Land.Step();
         Show();
         Seconds += Land.Grid.Settings.StepSeconds;
@@ -78,7 +81,7 @@ public sealed class Playing
     {
         get
         {
-            long sum = Exchange.Carried + Land.Grid.FluidUnits() + Land.Flights.Units + Land.Flights.LostUnits + Land.Sinkers.LostUnits + Land.Grid.SpilledUnits + Land.DrainedUnits - Land.SprungUnits;
+            long sum = Exchange.Carried + Fray.Carried + Land.Grid.FluidUnits() + Land.Flights.Units + Land.Flights.LostUnits + Land.Sinkers.LostUnits + Land.Grid.SpilledUnits + Land.DrainedUnits - Land.SprungUnits;
             foreach (Sinker s in Land.Sinkers.All) sum += s.Held;
             return sum;
         }

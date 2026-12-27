@@ -5,17 +5,28 @@ using SecretGame.Core.Flow;
 namespace SecretGame.Core.Play;
 
 /// <summary>
-/// Somebody on a land, with all that they do to it: they move, pour and draw, run into what stands there, and leave a mark wherever they come down. Whoever is played
-/// is one of these, and so is every bot, so neither can do anything that the other could not.
+/// Somebody on a land, with all that they do to it: they move, pour and draw, strike, run into what stands there, and leave a mark wherever they come down. Whoever is played
+/// is one of these, and so is every bot, so neither can do anything that the other could not. Whom a strike finds is for the <see cref="Fray"/> to say.
 /// </summary>
 public sealed class Somebody
 {
+    private const float Dt = Body.StepSeconds;
+    /// <summary>How wide and tall they are to whatever flies at them, in metres.</summary>
+    public const float Wide = 0.30f, Tall = 1.75f;
+
+    private readonly FightTuning _fight;
     private readonly Aim _aim;
     /// <summary>How much their arms show that they pour and draw, 0 to 1, and how far they bend down for it.</summary>
     private float _pours, _draws, _low;
 
     /// <summary>Where they last ploughed the ground up.</summary>
     private Vector2 _ploughed;
+    /// <summary>What was asked for while they could not do it, and for how much longer that counts.</summary>
+    private Deeds _kept;
+    private float _keptFor;
+    /// <summary>Whom a sweep goes to, or -1, and which way it goes since it flies.</summary>
+    private int _means = -1;
+    private Vector2 _way;
 
     public Body Body { get; } = new();
     public Bearing Bearing { get; } = new();
@@ -31,11 +42,27 @@ public sealed class Somebody
     /// <summary>How hard they are pulled up now because they let go of weight in the air, 0 to 1. Their cord shows it.</summary>
     public float Hoisted { get; private set; }
 
-    public Somebody(SeenLand land, Exchange exchange)
+    /// <summary>What they strike with.</summary>
+    public Swing Swing { get; }
+    /// <summary>Everybody else near by. Whoever steps them all says so before each step.</summary>
+    public List<Other> Others { get; } = [];
+    /// <summary>The number of the one that they have turned to on purpose, or -1.</summary>
+    public int Heeds { get; private set; } = -1;
+    /// <summary>For how much longer they stand still because a blow has found somebody, for how much longer they reel from one, and for how much longer none can find them.</summary>
+    public float Halts { get; private set; }
+    public float Reels { get; private set; }
+    public float Mercy { get; private set; }
+    /// <summary>Where they left some of their weight behind when they last slipped, and for how much longer it stands there in their place.</summary>
+    public Vector3 Left { get; private set; }
+    public float Stays { get; private set; }
+
+    public Somebody(SeenLand land, Exchange exchange, FightTuning? fight = null)
     {
         Exchange = exchange;
         Ground = new Footing(land);
-        _aim = new Aim(Ground);
+        _fight = fight ?? FightTuning.Default;
+        _aim = new Aim(Ground, Others, _fight);
+        Swing = new Swing(_fight);
     }
 
     /// <summary>From one step to the next they are somewhere else.</summary>
@@ -46,18 +73,65 @@ public sealed class Somebody
         Ground.Look(at);
         Bearing.Begin(Body, Ground);
         _aim.Begin();
+        Swing.Begin();
         (_pours, _draws, _low, Rides) = (0f, 0f, 0f, -1);
+        (Halts, Reels, Mercy, Stays, Heeds, _means, _kept, _keptFor) = (0f, 0f, 0f, 0f, -1, -1, Deeds.None, 0f);
     }
 
-    /// <summary>One step of <see cref="Body.StepSeconds"/>.</summary>
-    public void Step(in Wish wish)
+    // ---- what a blow does to them ----------------------------------------------------------------------
+
+    /// <summary>They stand still for a moment, in the middle of whatever they are doing. What is asked for meanwhile is done afterwards.</summary>
+    public void Halt(float seconds) => Halts = MathF.Max(Halts, seconds);
+
+    /// <summary>A blow has found them, and throws them this fast.</summary>
+    public void Reel(Vector3 speed, float seconds, float mercy)
     {
+        Swing.Stop();
+        Body.Stumble(speed);
+        Bearing.Flinch(speed);
+        (Reels, Mercy, _kept, _keptFor) = (seconds, mercy, Deeds.None, 0f);
+    }
+
+    /// <summary>There was nothing in them that could have held them down.</summary>
+    public void CastOff()
+    {
+        Swing.Stop();
+        Body.CastOff();
+        (Reels, Heeds, _means) = (0f, -1, -1);
+    }
+
+    /// <summary>Remembers what cannot be done now, for a little while.</summary>
+    private void Keep(Deeds deeds)
+    {
+        if (deeds == Deeds.None) return;
+        _kept |= deeds;
+        _keptFor = 0.2f;
+    }
+
+    // ---- one step --------------------------------------------------------------------------------------
+
+    /// <summary>One step of <see cref="Body.StepSeconds"/>.</summary>
+    public void Step(in Wish asked)
+    {
+        if (Halts > 0f)
+        {
+            Halts -= Dt;
+            Keep(asked.Pressed);
+            Body.Quiet();
+            Bearing.Quiet();
+            Swing.Quiet();
+            return;
+        }
+        Wish wish = Fight(asked);
         float lost = (Body.Weight - Exchange.Weight) * 0.12f;
         Body.Weight -= lost;
         Ground.Look(Body.At);
         Hang(lost);
         int stood = Rides;
         Body.Step(wish, Ground);
+        if ((Body.Tidings & Tidings.Stamped) != 0) { Mean(wish.Move, Sweep.Over); Swing.Start(Sweep.Over, Body.Weight); }
+        if ((Body.Tidings & Tidings.Slipped) != 0) Shed();
+        Swing.Step(Body.At, Body.Facing, Under(Swing.Bob));
         Meet();
         Rides = Body.OnGround ? Ground.On(Body.At.X, Body.At.Z) : -1;
         if (Rides >= 0 && (Body.Tidings & Tidings.Landed) != 0) Exchange.Push(Rides, new Vector3(0f, -0.6f * Mass * MathF.Min(Body.Impact, 45f), 0f));
@@ -69,6 +143,126 @@ public sealed class Somebody
         Hands(wish);
         Tie(wish);
     }
+
+    // ---- striking --------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// What becomes of a wish while they strike or reel. Nobody has to aim: a sweep turns to whoever is most in front, and takes a step towards them if they are a little too far away.
+    /// </summary>
+    private Wish Fight(Wish wish)
+    {
+        (Mercy, Stays) = (MathF.Max(0f, Mercy - Dt), MathF.Max(0f, Stays - Dt));
+        _keptFor = MathF.Max(0f, _keptFor - Dt);
+        if (_keptFor <= 0f) _kept = Deeds.None;
+        if (Body.Stance == Stance.Cast) return default;
+        Turn((wish.Pressed & Deeds.Focus) != 0, wish.Move);
+        if (Reels > 0f)
+        {
+            Reels -= Dt;
+            Keep(wish.Pressed & ~Deeds.Focus);
+            Body.Faces = null;
+            return default;
+        }
+        Deeds pressed = wish.Pressed | _kept;
+        _kept = Deeds.None;
+        if ((pressed & Deeds.Strike) != 0) Swing.Ask();
+        const Deeds cuts = Deeds.Jump | Deeds.Slip | Deeds.Heavy;
+        if ((pressed & cuts) != 0)
+        {
+            if (Swing.Yields) Swing.Stop();
+            // Not yet, but soon.
+            else { Keep(pressed & cuts); pressed &= ~cuts; }
+        }
+        else if (Swing.Takes(Body)) { Swing.Strike(Body); Mean(wish.Move, Swing.Now); }
+        wish = wish with { Pressed = pressed };
+        return Swing.Busy ? Swings(wish) : wish;
+    }
+
+    /// <summary>Turns to somebody on purpose, or away from them again.</summary>
+    private void Turn(bool pressed, Vector2 move)
+    {
+        if (pressed) Heeds = Heeds >= 0 ? -1 : Facing(move, _fight.Heeds, 2.4f, 0.09f);
+        Body.Faces = null;
+        if (Heeds < 0) return;
+        if (Known(Heeds, out Other one) && one.From(Body.At).Length() < _fight.Forgets)
+        {
+            if (one.From(Body.At) is var to && to.LengthSquared() > 0.04f) Body.Faces = Vector2.Normalize(to);
+        }
+        // Whoever is gone gives way to the next.
+        else Heeds = Facing(move, 13f, MathF.PI, 0.2f);
+    }
+
+    /// <summary>What they know of somebody by number.</summary>
+    public bool Known(int which, out Other one)
+    {
+        foreach (Other o in Others) if (o.Which == which) { one = o; return true; }
+        one = default;
+        return false;
+    }
+
+    /// <summary>The number of whoever is most in front of them, or where they are going, or -1.</summary>
+    /// <param name="aside">How far aside that may be, in radians, and how much a metre of distance counts against all of that.</param>
+    private int Facing(Vector2 move, float far, float aside, float perMetre)
+    {
+        Vector2 ahead = move.LengthSquared() > 0.09f ? Vector2.Normalize(move) : Body.Ahead;
+        int best = -1;
+        float least = float.MaxValue;
+        foreach (Other one in Others)
+        {
+            Vector2 to = one.From(Body.At);
+            float away = to.Length() - one.Wide, off = MathF.Abs(MathF.Atan2(to.X * ahead.Y - to.Y * ahead.X, Vector2.Dot(to, ahead)));
+            float cost = off / aside + MathF.Max(away, 0f) * perMetre + (one.Awake ? 0f : 0.3f);
+            if (away < far && off < aside && cost < least) (best, least) = (one.Which, cost);
+        }
+        return best;
+    }
+
+    private void Mean(Vector2 move, Sweep sweep)
+    {
+        SweepTuning t = _fight.Of(sweep);
+        float far = t.Reach.At(Body.Weight) + _fight.Minds;
+        _means = Known(Heeds, out Other one) && one.From(Body.At).Length() - one.Wide < far ? Heeds : Facing(move, far, _fight.Aside, 0.2f);
+        _way = move.LengthSquared() > 0.04f ? Vector2.Normalize(move) : Body.Faces ?? Body.Ahead;
+    }
+
+    private Wish Swings(Wish wish)
+    {
+        if (Swing.Stage == Stage.Rests) return Swing.Yields ? wish : wish with { Move = wish.Move * 0.5f };
+        float w = Body.Weight, runs = _fight.Runs.At(w);
+        Vector2 move = wish.Move * runs;
+        if (Known(_means, out Other one))
+        {
+            Vector2 to = one.From(Body.At);
+            float away = to.Length(), least = Swing.Now == Sweep.Over ? 1.75f : 0.55f * Swing.Tuning.Reach.At(Swing.Weight) + one.Wide;
+            if (away > 0.2f)
+            {
+                // Once it flies it goes where it was meant to go.
+                if (Swing.Stage == Stage.Gathers) _way = to / away;
+                if (away > least && Vector2.Dot(wish.Move, to / away) > -0.3f)
+                {
+                    // One long step, and quicker than anybody gets going by running.
+                    float quick = MathF.Min(_fight.Steps.At(w), (away - least) * 14f);
+                    move = to / away * MathF.Min(1f, quick / (Body.OnGround ? Body.Tuning.Run : Body.Tuning.AirSpeed).At(w));
+                    Vector2 lacks = to / away * quick - Body.Level;
+                    if (Body.OnGround && !Body.Afloat && Vector2.Dot(lacks, to) > 0f) Body.Shove(Vector3.Zero, new Vector3(lacks.X, 0f, lacks.Y) * 0.25f);
+                }
+            }
+        }
+        if (_way != Vector2.Zero) Body.Faces = _way;
+        return wish with { Move = move, Pour = 0f, Draw = 0f };
+    }
+
+    /// <summary>Whoever slips leaves some of their weight where they were.</summary>
+    private void Shed()
+    {
+        (Left, Stays) = (Body.At, _fight.Cheats);
+        Vector2 way = Body.Ahead;
+        Exchange.Lose(MathF.Min(_fight.Sheds, _fight.ShedsShare * Exchange.Content), Body.At + new Vector3(0f, 0.9f, 0f), new Vector3(-way.X, 1.2f, -way.Y), 0.7f);
+    }
+
+    private float Under(Vector3 at) => Ground.Has(at.X, at.Z) ? Ground.GroundAt(at.X, at.Z) : Body.At.Y - 2f;
+
+    // --------------------------------------------------------------------------------------------------------
 
     /// <summary>How hard they are to push, in the measure of <see cref="Sinker.Mass"/>.</summary>
     public float Mass => 0.15f + Heavy * Body.Weight;
@@ -115,13 +309,12 @@ public sealed class Somebody
     /// <summary>Runs into the sides of sinkers. Both give way, the lighter one more.</summary>
     private void Meet()
     {
-        const float tall = 1.75f, wide = 0.30f;
         foreach (var (k, s) in Ground.Around)
         {
             Vector3 at = Body.At;
             float dx = at.X - s.At.X, dz = at.Z - s.At.Z;
-            if (at.Y >= s.TopAt(dx, dz) - Footing.Step || at.Y + tall < s.At.Y) continue;
-            float room = s.WideAt(at.Y + 0.6f - s.At.Y) + wide, away = MathF.Sqrt(dx * dx + dz * dz);
+            if (at.Y >= s.TopAt(dx, dz) - Footing.Step || at.Y + Tall < s.At.Y) continue;
+            float room = s.WideAt(at.Y + 0.6f - s.At.Y) + Wide, away = MathF.Sqrt(dx * dx + dz * dz);
             if (away >= room) continue;
             Vector2 way = away > 1e-3f ? new Vector2(dx, dz) / away : Body.Ahead;
             float closing = -Vector2.Dot(Body.Level - new Vector2(s.Speed.X, s.Speed.Z), way), mine = Mass, its = s.Mass, hit = MathF.Max(closing, 0f) * mine * its / (mine + its);
@@ -146,6 +339,7 @@ public sealed class Somebody
         Tidings news = Body.Tidings;
         var at = new Vector2(Body.At.X, Body.At.Z);
         Plough(at, w);
+        if (Swing.Fell && Swing.Now == Sweep.Over) Crack();
         if (news == Tidings.None) return;
         // Whoever comes down on deep fluid never gets to the ground, and whoever stands on something else does not touch it.
         bool wet = Wet(Body.At), bare = Rides < 0 && Ground.Has(at.X, at.Y) && Body.At.Y - Ground.GroundAt(at.X, at.Y) < 0.4f;
@@ -162,13 +356,19 @@ public sealed class Somebody
             if (wet) Exchange.Press(at, 0.8f + 1.1f * force, 0.3f + 3.2f * force, 3);
             if (bare && force > 0.12f) Exchange.Dent(at, 0.45f + 0.8f * force, 1.0f * MathF.Pow(force, 1.4f), 3);
         }
-        if ((news & Tidings.Stamped) != 0)
-        {
-            Exchange.Press(at, 0.9f + 1.1f * w, 0.6f + 3f * w, 3);
-            if (bare) Exchange.Dent(at, 0.5f + 0.5f * w, 0.06f + 0.4f * w * w, 2);
-            Shake(at, 0.12f + 0.3f * w);
-        }
         if (wet && (news & (Tidings.Jumped | Tidings.Slipped)) != 0) Exchange.Press(at, 0.7f, 0.25f + 0.6f * w, 2);
+    }
+
+    /// <summary>What was swung over the head comes down, and cracks the land.</summary>
+    private void Crack()
+    {
+        var at = new Vector2(Swing.Bob.X, Swing.Bob.Z);
+        float w = Swing.Weight;
+        if (!Ground.Land.Has(at.X, at.Y) || Swing.Bob.Y - Ground.Land.GroundAt(at.X, at.Y) > 1.2f) return;
+        Exchange.Press(at, 0.9f + 1.2f * w, 0.6f + 3.4f * w, 3);
+        if (Ground.On(at.X, at.Y) is var on && on >= 0) Exchange.Push(on, new Vector3(0f, -4f - 9f * w, 0f) * Mass * 0.4f);
+        else Exchange.Dent(at, 0.45f + 0.6f * w, 0.10f + 0.65f * w * w, 2);
+        Shake(at, 0.12f + 0.34f * w);
     }
 
     /// <summary>Whether they, or whatever else is at a place, stand in fluid.</summary>
@@ -218,6 +418,7 @@ public sealed class Somebody
     private void Arms(in Wish wish)
     {
         const float quick = 1f / 12f;
+        bool swings = Swing.Busy;
         _pours += ((Exchange.Weight > 0f ? MathF.Min(wish.Pour * 3f, 1f) : 0f) - _pours) * quick;
         _draws += (MathF.Min(wish.Draw * 3f, 1f) - _draws) * quick;
         if (_pours < 1e-3f) _pours = 0f;
@@ -235,6 +436,24 @@ public sealed class Somebody
         Vector3 hands = Vector3.Lerp(high, low, _low);
         Bearing.Reaching[0] = (hands + left * 0.17f, _draws * (1f - 0.4f * _pours));
         Bearing.Reaching[1] = _pours > _draws ? (Bearing.Pose[Joint.ShoulderR] + ahead * 0.54f - left * 0.05f + new Vector3(0f, 0.10f, 0f), _pours) : (hands - left * 0.17f, _draws);
+        Bearing.Reeling = MathF.Min(Reels * 8f, 1f);
+        if (!swings) { Bearing.Wields = default; return; }
+        // The hand goes ahead of what it swings, and the other arm the other way.
+        Vector3 shoulder = Bearing.Pose[Joint.ShoulderR], line = Swing.Bob - shoulder;
+        float share = Swing.Stage == Stage.Rests ? 1f - Swing.Share * Swing.Share : 1f, heavy = 0.6f + 0.6f * Swing.Weight;
+        Bearing.Wields = Swing.Now switch
+        {
+            Sweep.Over => Swing.Stage == Stage.Gathers ? (-0.35f, -0.55f * Swing.Share * heavy, 0.02f, share) : (0.20f, 0.95f * heavy, 0.16f * heavy, share),
+            Sweep.Wheel => (0f, -0.35f * MathF.Sin(Swing.Turn), 0f, share),
+            Sweep.Out => (0.75f, 0.35f, 0.10f, share),
+            Sweep.Round => (0.55f * MathF.Sin(Swing.Turn), 0.25f * MathF.Cos(Swing.Turn), 0.08f * heavy, share),
+            _ => (Math.Clamp(Swing.Turn * 0.42f, -0.95f, 0.95f), 0.22f * heavy, 0.07f * heavy, share),
+        };
+        Bearing.Reaching[1] = (shoulder + Vector3.Normalize(line) * MathF.Min(0.52f, line.Length() * 0.8f), share);
+        // All the way round it goes over the head, or the line would run through them.
+        if (Swing.Now == Sweep.Round) Bearing.Reaching[1] = (Body.At + new Vector3(0f, 1.98f, 0f) + Vector3.Normalize(new Vector3(line.X, 0f, line.Z) + 1e-3f * ahead) * 0.16f, share);
+        Vector3 other = Bearing.Pose[Joint.ShoulderL], against = Swing.Upright ? new Vector3(0f, -0.2f, 0f) - ahead * 0.25f + left * 0.35f : new Vector3(-line.X, 0f, -line.Z) * (0.42f / MathF.Max(line.Length(), 0.5f)) + new Vector3(0f, -0.12f, 0f) + left * 0.12f;
+        Bearing.Reaching[0] = (other + against, 0.75f * share);
     }
 
     /// <summary>What they want of the land now.</summary>
@@ -242,14 +461,15 @@ public sealed class Somebody
     {
         Vector3 left = Bearing.Pose[Joint.FingersL], right = Bearing.Pose[Joint.FingersR];
         // Out of the hand, as soon as that is raised.
-        _aim.Pour(Body, right, _pours > 0.5f && Exchange.Weight > 0f ? wish.Pour : 0f, Rides);
-        _aim.Draw(Body, (left + right) * 0.5f, _draws > 0.35f ? wish.Draw : 0f, Rides);
+        _aim.Pour(Body, right, _pours > 0.5f && Exchange.Weight > 0f ? wish.Pour : 0f, Rides, Heeds);
+        _aim.Draw(Body, (left + right) * 0.5f, _draws > 0.35f ? wish.Draw : 0f, Rides, Heeds);
         Pouring = _aim.Strength;
         Drawing = _aim.Found ? wish.Draw : 0f;
         Exchange.Want(new Order
         {
             Pour = Pouring, From = right, Speed = _aim.Speed, Seconds = _aim.Seconds,
-            Draw = Drawing, Source = _aim.Source, Of = _aim.Of, HandL = left, HandR = right,
+            Draw = _aim.Out >= 0 ? Drawing * _fight.Drains : Drawing, Source = _aim.Source, Of = _aim.Of, HandL = left, HandR = right,
+            Out = Known(_aim.Out, out Other one) ? one.Exchange : null,
             Rides = Rides, Off = Rides < 0 ? default : Off(Rides),
         });
     }

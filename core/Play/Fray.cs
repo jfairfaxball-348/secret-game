@@ -1,0 +1,448 @@
+using System.Numerics;
+using SecretGame.Core.Figure;
+using SecretGame.Core.Flow;
+
+namespace SecretGame.Core.Play;
+
+/// <summary>Something that happened between some of them, for whoever shows it.</summary>
+public enum What
+{
+    /// <summary>A blow went in, or most of it rang off.</summary>
+    Struck, Rang,
+    /// <summary>It went into what somebody had left behind when they slipped.</summary>
+    Cheated,
+    /// <summary>It only moved the air.</summary>
+    Wafted,
+    /// <summary>Weight was taken out of somebody and kept.</summary>
+    Robbed,
+    /// <summary>There was nothing in them, or somebody broke who was brimful.</summary>
+    CastOff, Broke,
+    Woke,
+    /// <summary>Something heavy came down on the land.</summary>
+    Fell,
+}
+
+/// <param name="Who">Whom it happened to, by number, and through whom. See <see cref="Fray.Player"/>.</param>
+/// <param name="Hard">How hard it was, 0 to 1.</param>
+/// <param name="Much">How much was lost, in m³.</param>
+public readonly record struct Tale(What What, int Who, int By, Vector3 At, Vector3 Way, float Hard, float Much);
+
+/// <summary>
+/// Everybody on a land, one step after the other, and what they do to each other. It is the same in play, for bots and in tests. With nobody but whoever is played on the land it does
+/// nothing of its own.
+///
+/// Everybody has an <see cref="Exchange"/>. Those take their turns on the thread of the land, always in the same order, so what goes from one to another is never lost either.
+/// </summary>
+public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tuning = null, ulong seed = 1)
+{
+    /// <summary>The number of whoever is played, and of nobody.</summary>
+    public const int Player = -1, Nobody = -2;
+    private const float Dt = Body.StepSeconds;
+
+    private readonly FightTuning _t = tuning ?? FightTuning.Default;
+    private readonly HashSet<int> _swept = [];
+    private int _sweep = -1;
+    private float _time, _began = -9f, _fallen;
+
+    public Somebody Who => who;
+    public FightTuning Tuning => _t;
+    public List<Foe> Foes { get; } = [];
+    /// <summary>What happened in the last step.</summary>
+    public List<Tale> News { get; } = [];
+    /// <summary>Whoever is played has been cast off.</summary>
+    public bool Lost => who.Body.Stance == Stance.Cast;
+
+    /// <summary>Puts one of them on the land. Only between two steps of it.</summary>
+    /// <param name="full">How full it is, 0 to 1, if not as usual.</param>
+    /// <param name="awake">Whether it knows already that there is somebody.</param>
+    public Foe Add(Kind kind, float x, float z, float? full = null, bool awake = false, float facing = 0f)
+    {
+        int which = Foes.Count;
+        Foe foe = kind switch
+        {
+            Kind.Ewer => new Ewer(which, land, seen, _t, seed),
+            Kind.Toller => new Toller(which, land, seen, _t, seed),
+            _ => new Moult(which, land, seen, _t, seed),
+        };
+        foe.Begin(x, z, full ?? foe.Tuning.Full, facing, awake);
+        Foes.Add(foe);
+        return foe;
+    }
+
+    /// <summary>On the thread of whoever steps everybody, between two steps of the land.</summary>
+    public void HandOver()
+    {
+        who.Exchange.HandOver();
+        foreach (Foe foe in Foes) foe.Exchange.HandOver();
+    }
+
+    /// <summary>On the thread of the land, before each of its steps.</summary>
+    public void Act()
+    {
+        who.Exchange.Act();
+        foreach (Foe foe in Foes) foe.Exchange.Act();
+    }
+
+    /// <summary>All that the others carry, in units.</summary>
+    public long Carried
+    {
+        get
+        {
+            long sum = 0;
+            foreach (Foe foe in Foes) sum += foe.Exchange.Carried;
+            return sum;
+        }
+    }
+
+    /// <summary>One step of <see cref="Body.StepSeconds"/> for everybody.</summary>
+    public void Step(in Wish wish)
+    {
+        News.Clear();
+        _time += Dt;
+        if (Foes.Count == 0) { who.Step(wish); return; }
+        who.Others.Clear();
+        foreach (Foe foe in Foes)
+            if (foe.There && foe.Mood != Mood.Sleeps) who.Others.Add(new Other(foe.Which, foe.At, foe.Bulk.Speed, foe.Wide, foe.Tall, foe.Awake, foe.Exchange));
+        who.Step(wish);
+        foreach (Foe foe in Foes) foe.Step(this);
+        Tie();
+        Apart();
+        Sweeps();
+        Blows();
+        Falls();
+        foreach (Foe foe in Foes) Soak(foe);
+    }
+
+    // ---- what the others want to know ------------------------------------------------------------------
+
+    /// <summary>Whether there is enough in whoever is played to be worth anything.</summary>
+    internal bool Worthy => !Lost && who.Exchange.Weight > _t.Worth;
+
+    /// <summary>Whether one of them is after whoever is played, and which way and how far that is, from one edge to the other's middle.</summary>
+    internal bool Hunts(Foe foe, out Vector2 to, out float far)
+    {
+        to = new Vector2(who.Body.At.X - foe.At.X, who.Body.At.Z - foe.At.Z);
+        far = to.Length();
+        bool hangs = who.Body.At.Y - foe.At.Y > 7f;
+        return !Lost && !hangs && (Worthy || foe.Angry > 0f) && far < (foe.Angry > 0f ? _t.Follow : 0.75f * _t.Follow);
+    }
+
+    /// <summary>Whether it is its turn to strike. Not all of them may at once.</summary>
+    internal bool Lets(Foe foe)
+    {
+        if (_time - _began < _t.After || who.Reels > 0f) return false;
+        int busy = 0;
+        foreach (Foe other in Foes) if (other != foe && other.Mood is Mood.Gathers or Mood.Strikes) busy++;
+        return busy < _t.AtOnce;
+    }
+
+    internal void Began(Foe foe) => _began = _time;
+
+    internal void Tell(What what, int whom, int by, Vector3 at, Vector3 way, float hard, float much) => News.Add(new Tale(what, whom, by, at, way, hard, much));
+
+    /// <summary>The ground shakes, and what stands on it near by is thrown up, the lighter it is the higher.</summary>
+    internal void Shake(Foe foe, Vector2 at, float force)
+    {
+        float reach = 2.5f + 7f * force;
+        foreach (var (k, s) in foe.Ground.Around)
+        {
+            Vector2 way = new Vector2(s.At.X, s.At.Z) - at;
+            float far = way.Length(), share = 1f - far / reach;
+            if (share <= 0f || !s.Rests) continue;
+            way /= MathF.Max(far, 0.5f);
+            foe.Exchange.Push(k, new Vector3(way.X * 4.5f, 6.5f, way.Y * 4.5f) * (force * share));
+        }
+    }
+
+    // ---- between two bodies ----------------------------------------------------------------------------
+
+    /// <summary>What is drawn out of somebody is a cord between the two, as it is between somebody and a sinker (<see cref="Somebody"/>). The lighter one comes.</summary>
+    private void Tie()
+    {
+        const float pull = 7f, near = 1.6f, quick = 6f;
+        int out_ = who.Aim.Out;
+        if (out_ < 0 || out_ >= Foes.Count || who.Drawing <= 0f || who.Exchange.Came <= 0f) return;
+        Foe foe = Foes[out_];
+        Vector3 way = foe.Middle - who.Body.At - new Vector3(0f, 1f, 0f);
+        float far = way.Length(), room = far - foe.Wide - near;
+        if (room <= 0f) return;
+        way /= far;
+        float closing = Vector3.Dot(who.Body.Speed - foe.Bulk.Speed, way), much = pull * who.Drawing * MathF.Min(room, 1f) * Math.Clamp(1f - closing / quick, 0f, 1f) * Dt;
+        foe.Bulk.Shove(way * new Vector3(1f, 0f, 1f) * (-much / foe.Mass));
+        if (!who.Body.OnGround) who.Body.Shove(Vector3.Zero, way * (much / who.Mass));
+    }
+
+    /// <summary>Nobody goes through anybody. The lighter one gives way.</summary>
+    private void Apart()
+    {
+        for (int i = 0; i < Foes.Count; i++)
+        {
+            Foe a = Foes[i];
+            if (!a.There || a.Mood == Mood.Sleeps) continue;
+            if (!Lost && Over(a.At, a.Tall, who.Body.At, Somebody.Tall))
+            {
+                var off = new Vector2(who.Body.At.X - a.At.X, who.Body.At.Z - a.At.Z);
+                float away = off.Length(), room = 0.8f * a.Wide + Somebody.Wide - away;
+                // A slip gets through between two of them.
+                if (room > 0f && who.Body.Stance != Stance.Slip)
+                {
+                    Vector2 way = away > 1e-3f ? off / away : a.Bulk.Ahead;
+                    float mine = a.Mass / (a.Mass + who.Mass), by = MathF.Min(room, 0.05f);
+                    who.Body.Shove(new Vector3(way.X, 0f, way.Y) * (by * mine), Vector3.Zero);
+                    a.Bulk.Aside(way * (-by * (1f - mine)));
+                }
+            }
+            for (int j = i + 1; j < Foes.Count; j++)
+            {
+                Foe b = Foes[j];
+                if (!b.There || b.Mood == Mood.Sleeps || !Over(a.At, a.Tall, b.At, b.Tall)) continue;
+                var off = new Vector2(b.At.X - a.At.X, b.At.Z - a.At.Z);
+                float away = off.Length(), room = 1.15f * (a.Wide + b.Wide) - away;
+                if (room <= 0f) continue;
+                Vector2 way = away > 1e-3f ? off / away : new Vector2(1f, 0f);
+                float share = b.Mass / (a.Mass + b.Mass), by = MathF.Min(room, 0.03f);
+                a.Bulk.Aside(way * (-by * share));
+                b.Bulk.Aside(way * (by * (1f - share)));
+            }
+        }
+    }
+
+    private static bool Over(Vector3 a, float tallA, Vector3 b, float tallB) => a.Y < b.Y + tallB && b.Y < a.Y + tallA;
+
+    /// <summary>What is poured on somebody also pushes them a little.</summary>
+    private static void Soak(Foe foe)
+    {
+        if (foe.Exchange.Hosed is var hosed && hosed == Vector3.Zero || !foe.There) return;
+        foe.Bulk.Shove(hosed * new Vector3(1f, 0f, 1f) * (0.012f / foe.Mass));
+    }
+
+    // ---- blows -----------------------------------------------------------------------------------------
+
+    /// <summary>What whoever is played swings, and what they come down with.</summary>
+    private void Sweeps()
+    {
+        Swing swing = who.Swing;
+        Vector3 at = who.Body.At;
+        float w = swing.Weight, content = who.Exchange.Content;
+        if (swing.Busy)
+        {
+            if (swing.Count != _sweep) { _sweep = swing.Count; _swept.Clear(); }
+            SweepTuning t = swing.Tuning;
+            bool cracks = swing.Fell && swing.Now == Sweep.Over;
+            float wide = _t.Cracks.At(w), stops = 0f;
+            bool rings = false;
+            if (who.Halts <= 0f)
+                foreach (Foe foe in Foes)
+                {
+                    if (!foe.There || _swept.Contains(foe.Which)) continue;
+                    var to = new Vector2(foe.At.X - at.X, foe.At.Z - at.Z);
+                    Vector3 way;
+                    if (cracks)
+                    {
+                        var off = new Vector2(foe.At.X - swing.Bob.X, foe.At.Z - swing.Bob.Z);
+                        if (off.Length() - foe.Wide > wide || !Over(foe.At, foe.Tall, swing.Bob - new Vector3(0f, 0.9f, 0f), 2.4f)) continue;
+                        way = new Vector3(to.X, 0f, to.Y);
+                    }
+                    else
+                    {
+                        if (!swing.Finds(to, foe.Wide, foe.At.Y - at.Y, foe.At.Y - at.Y + foe.Tall, who.Body.Facing)) continue;
+                        // Along with the sweep, and away.
+                        float turned = who.Body.Facing + swing.Turn;
+                        Vector3 along = swing.Upright || swing.Now == Sweep.Out ? Vector3.Zero : new Vector3(MathF.Cos(turned), 0f, -MathF.Sin(turned)) * MathF.Sign(swing.Turn - swing.Before);
+                        way = Unit(new Vector3(to.X, 0f, to.Y)) * 1.2f + along * 0.8f;
+                    }
+                    _swept.Add(foe.Which);
+                    var blow = new Blow(Unit(way), t.Loss.At(w), t.Push.At(w), t.Lift.At(w), _t.Lead + t.Weight * content, t.Stops.At(w), t.Heavy);
+                    float bites = Strike(foe, blow, Player, cracks ? foe.Middle : Near(foe, swing.Bob));
+                    stops = MathF.Max(stops, blow.Stops * (bites < 0f ? 0f : bites < _t.Rings ? 0.7f : 1f));
+                    rings |= bites >= 0f && bites < _t.Rings;
+                }
+            if (stops > 0f) who.Halt(stops);
+            if (rings && !swing.Upright && swing.Now != Sweep.Round) swing.Ring();
+        }
+        if ((who.Body.Tidings & Tidings.Slammed) != 0)
+        {
+            w = who.Body.Weight;
+            float force = Somebody.Slam(who.Body.Impact, w), wide = _t.SlamWide.At(w) * (0.6f + 0.4f * force), stops = 0f;
+            foreach (Foe foe in Foes)
+            {
+                var to = new Vector2(foe.At.X - at.X, foe.At.Z - at.Z);
+                if (!foe.There || to.Length() - foe.Wide > wide || !Over(foe.At, foe.Tall, at - new Vector3(0f, 0.8f, 0f), 2.6f)) continue;
+                float share = 1f - 0.5f * MathF.Max(to.Length() - foe.Wide, 0f) / wide;
+                var blow = new Blow(Unit(new Vector3(to.X, 0f, to.Y)), _t.SlamLoss.At(w) * share * (0.5f + 0.5f * force), 7f * share, 4.5f * share, (_t.Lead + content) * (0.7f + 0.5f * force), 0.05f + 0.07f * w, true);
+                if (Strike(foe, blow, Player, foe.Middle) >= 0f) stops = blow.Stops;
+            }
+            if (stops > 0f) who.Halt(stops);
+        }
+    }
+
+    private static Vector3 Unit(Vector3 v) => v.Length() is var far && far > 1e-4f ? v / far : Vector3.UnitZ;
+
+    /// <summary>Where something that comes from there meets somebody.</summary>
+    private static Vector3 Near(Foe foe, Vector3 from)
+    {
+        Vector3 at = foe.At, off = from - at;
+        var level = new Vector3(off.X, 0f, off.Z);
+        return at + Unit(level) * MathF.Min(level.Length(), foe.Wide) + new Vector3(0f, Math.Clamp(off.Y, 0.2f * foe.Tall, 0.9f * foe.Tall), 0f);
+    }
+
+    /// <summary>What the others strike with. It finds whoever is in the way, and that may be one of their own.</summary>
+    private void Blows()
+    {
+        foreach (Foe foe in Foes)
+        {
+            bool strikes = foe.Mood == Mood.Strikes;
+            if (!strikes && !foe.Fell || foe.Halts > 0f) continue;
+            float size = foe.Fell ? 1.35f + 0.8f * foe.Weight : foe.Size;
+            Vector3 tip = foe.Kind == Kind.Moult ? foe.Middle : foe.Tip, moved = foe.Tip - foe.Before;
+            if (who.Stays > 0f && Touches(tip, size, who.Left, Somebody.Wide, Somebody.Tall) && foe.Finds(Player)) Cheat(foe);
+            else if (Touches(tip, size, who.Body.At, Somebody.Wide, Somebody.Tall) && foe.Finds(Player))
+            {
+                Vector3 away = who.Body.At - foe.At, way = Unit(new Vector3(moved.X, 0f, moved.Z) * 8f + Unit(new Vector3(away.X, 0f, away.Z)));
+                Strike(foe, foe.Blow(way));
+            }
+            foreach (Foe other in Foes)
+            {
+                if (other == foe || !other.There || other.Mood == Mood.Sleeps || !Touches(tip, size, other.At, other.Wide, other.Tall) || !foe.Finds(other.Which)) continue;
+                Vector3 away = other.At - foe.At;
+                Blow blow = foe.Blow(Unit(new Vector3(away.X, 0f, away.Z)));
+                Strike(other, blow with { Loss = blow.Loss * 0.6f, Stops = 0f }, foe.Which, Near(other, tip));
+            }
+        }
+    }
+
+    /// <summary>Whether something round comes near somebody who stands there.</summary>
+    private static bool Touches(Vector3 at, float size, Vector3 feet, float wide, float tall)
+    {
+        Vector3 off = at - feet;
+        off.Y -= Math.Clamp(off.Y, 0f, tall);
+        float level = MathF.Max(new Vector2(off.X, off.Z).Length() - wide, 0f);
+        return level * level + off.Y * off.Y < size * size;
+    }
+
+    /// <summary>What comes down out of the air on somebody is a blow like any other, and the hardest there is.</summary>
+    private void Falls()
+    {
+        _fallen = MathF.Max(0f, _fallen - Dt);
+        if (_fallen <= 0f && !Lost)
+            foreach (var (k, s) in who.Ground.Around)
+                if (k != who.Rides && Crushes(s, who.Body.At, Somebody.Wide, Somebody.Tall, out Blow blow)) { _fallen = 0.8f; Strike(null, blow); break; }
+        foreach (Foe foe in Foes)
+        {
+            if (!foe.There || foe.Steady > 0f) continue;
+            foreach (var (_, s) in foe.Ground.Around)
+                if (Crushes(s, foe.At, foe.Wide, foe.Tall, out Blow blow)) { Strike(foe, blow, Nobody, foe.Middle); break; }
+        }
+    }
+
+    private bool Crushes(in SeenSinker s, Vector3 feet, float wide, float tall, out Blow blow)
+    {
+        blow = default;
+        float dx = feet.X - s.At.X, dz = feet.Z - s.At.Z, near = s.Radius + 0.5f * wide;
+        if (s.Speed.Y > -_t.Falls || dx * dx + dz * dz > near * near || s.At.Y > feet.Y + tall || s.Top < feet.Y + 0.3f) return false;
+        // As heavy as somebody with so much in them.
+        float behind = Vessel.Most * s.Mass / 3.2f;
+        blow = new Blow(Unit(new Vector3(dx, 0f, dz)), _t.FallsLoss * behind, 9f, 1.5f, 1.5f * behind, 0.12f, true);
+        return true;
+    }
+
+    /// <summary>A blow finds one of the others. Returns how much of it went in, 0 to 1, or less than 0 if there was nothing to go into.</summary>
+    private float Strike(Foe foe, in Blow blow, int by, Vector3 at)
+    {
+        if (by == Player) foe.Anger();
+        if (foe.Mood == Mood.Sleeps) foe.Wake(this);
+        float content = foe.Exchange.Content, full = foe.Exchange.Weight;
+        if (foe is Moult moult && foe.Slight)
+        {
+            moult.Waft(blow.Way, _t.Wafts);
+            Tell(What.Wafted, foe.Which, by, at, blow.Way, 0.3f, 0f);
+            return -1f;
+        }
+        float bites = _t.Bites(blow.Behind, content), hard = MathF.Min(1f, blow.Loss * bites / 14f);
+        Vector3 inside = foe.At with { Y = at.Y };
+        if (blow.Heavy && full > _t.Brimful && blow.Behind >= _t.Breaks * content)
+        {
+            Burst(foe.Exchange, foe.Middle, blow.Way, content, 9, 6.5f, foe.Wide);
+            foe.Exchange.LoseAll(foe.Middle, new Vector3(0f, 3f, 0f), 1.3f);
+            foe.Break();
+            Tell(What.Broke, foe.Which, by, foe.Middle, blow.Way, 1f, content);
+            return 1f;
+        }
+        float loss = blow.Loss * bites;
+        if (loss >= content - _t.Nothing)
+        {
+            // That was all there was.
+            Burst(foe.Exchange, inside, blow.Way, content, 3, 4f, foe.Wide);
+            foe.Exchange.LoseAll(foe.Middle, blow.Way * 2f, 1f);
+            foe.CastOff();
+            foe.Halt(blow.Stops * 1.5f);
+            Tell(What.CastOff, foe.Which, by, at, blow.Way, 1f, content);
+            return 1f;
+        }
+        Burst(foe.Exchange, inside, blow.Way, loss, loss > 5f ? 4 : 2, 3.5f + 3f * hard, foe.Wide);
+        float thrown = _t.Thrown(content) * MathF.Sqrt(bites);
+        bool above = by == Player && blow.Heavy;
+        foe.Bulk.Shove(blow.Way * (blow.Push * thrown) + new Vector3(0f, foe.Pinned > 0f || above ? 0f : blow.Lift * MathF.Min(thrown, 1.2f), 0f));
+        foe.Halt(blow.Stops);
+        if (bites >= _t.Rings)
+        {
+            if (above) foe.Pin(_t.Pins);
+            foe.Reel(_t.FoeReels);
+        }
+        Tell(bites < _t.Rings ? What.Rang : What.Struck, foe.Which, by, at, blow.Way, hard, loss);
+        return bites;
+    }
+
+    /// <summary>It strikes what somebody has left behind, and stands there open.</summary>
+    private void Cheat(Foe foe)
+    {
+        Vector3 there = who.Left + new Vector3(0f, 0.9f, 0f), way = Unit((there - foe.At) * new Vector3(1f, 0f, 1f));
+        float costs = MathF.Min(_t.OpenLoss * foe.Tuning.Holds, foe.Exchange.Content);
+        foe.Cheated();
+        foe.Halt(0.10f);
+        Burst(foe.Exchange, foe.Middle, way, costs, 2, 3f, foe.Wide);
+        Tell(What.Cheated, foe.Which, Player, there, way, 0.5f, costs);
+    }
+
+    /// <summary>A blow finds whoever is played, from one of the others or from whatever came down.</summary>
+    private void Strike(Foe? foe, in Blow blow)
+    {
+        Body body = who.Body;
+        int by = foe?.Which ?? Nobody;
+        Vector3 chest = body.At + new Vector3(0f, 1.05f, 0f);
+        if (who.Mercy > 0f || body.Stance == Stance.Cast || body.Stance == Stance.Slip && body.Since < _t.Slips) return;
+        float content = who.Exchange.Content, w = who.Exchange.Weight;
+        if (content <= _t.Nothing)
+        {
+            who.Exchange.LoseAll(chest, Vector3.Zero);
+            who.CastOff();
+            who.Halt(0.14f);
+            Tell(What.CastOff, Player, by, chest, blow.Way, 1f, content);
+            return;
+        }
+        bool breaks = blow.Heavy && w > _t.Brimful && blow.Behind >= _t.Breaks * content;
+        float bites = breaks ? 1f : _t.Bites(blow.Behind, content), loss = breaks ? content : MathF.Min(content, blow.Loss * bites), hard = MathF.Min(1f, 0.15f + loss / 14f);
+        bool robs = foe?.Kind == Kind.Moult;
+        if (robs) who.Exchange.Lose(loss, chest, blow.Way * 3f, 0.9f, foe!.Exchange);
+        else Burst(who.Exchange, chest, blow.Way, loss, breaks ? 10 : loss > 4f ? 4 : 2, 4f + 3f * hard, 0.3f);
+        float thrown = _t.Thrown(content) * MathF.Sqrt(bites);
+        who.Reel(blow.Way * (blow.Push * thrown) + new Vector3(0f, blow.Lift * MathF.Min(thrown, 1.6f) + (content < 6f ? 2f : 0f), 0f), _t.Reels.At(w) * (0.4f + 0.6f * bites), _t.Mercy);
+        who.Halt(blow.Stops);
+        foe?.Halt(blow.Stops);
+        Tell(breaks ? What.Broke : robs ? What.Robbed : What.Struck, Player, by, chest, blow.Way, hard, loss);
+    }
+
+    /// <summary>What was knocked out of somebody flies on the way the blow went, spread out like a fan. It leaves them on the far side, or it would only fall back into them.</summary>
+    /// <param name="at">The middle of them, at the height at which it was.</param>
+    private static void Burst(Exchange of, Vector3 at, Vector3 way, float much, int lumps, float fast, float wide)
+    {
+        if (much <= 0f) return;
+        var side = new Vector3(way.Z, 0f, -way.X);
+        for (int i = 0; i < lumps; i++)
+        {
+            float off = lumps == 1 ? 0f : 2f * i / (lumps - 1) - 1f, flat = 1f - 0.35f * off * off;
+            Vector3 goes = Unit(way + side * (off * 0.9f));
+            of.Lose(much / lumps, at + goes * (wide + 0.35f), goes * (fast * flat * (0.75f + 0.25f * ((i * 7) % 3))) + new Vector3(0f, 2.6f + 1.1f * ((i * 5) % 3), 0f), 0.75f);
+        }
+    }
+}
