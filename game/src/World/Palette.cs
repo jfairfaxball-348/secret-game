@@ -54,10 +54,13 @@ public sealed record Palette(string Name)
         (new(0.34f, 0.255f, 0.225f), new(0.058f, 0.056f, 0.066f), new(0.37f, 0.32f, 0.29f)),
     ];
 
+    public (Vector3 Bone, Vector3 Slate, Vector3 Dust) Shade(ulong? land) =>
+        Shades[land is { } seed ? Core.Util.Rng.For(seed, "shade").Next(Shades.Length) : 0];
+
     /// <summary>Gives the rock the shade that belongs to a land with this number, or the usual one.</summary>
     public void Tint(ulong? land)
     {
-        var (bone, slate, dust) = Shades[land is { } seed ? Core.Util.Rng.For(seed, "shade").Next(Shades.Length) : 0];
+        var (bone, slate, dust) = Shade(land);
         RenderingServer.GlobalShaderParameterSet("bone", bone);
         RenderingServer.GlobalShaderParameterSet("slate", slate);
         RenderingServer.GlobalShaderParameterSet("dust", dust);

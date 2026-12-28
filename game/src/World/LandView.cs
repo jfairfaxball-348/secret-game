@@ -361,6 +361,10 @@ public sealed partial class LandView : Node3D, IShows
     /// <summary>Whether it is on its way from one land to another. Until it is there neither of them is fit to be seen, and nobody may be on it.</summary>
     public bool Enters => _coming != null;
 
+    /// <summary>While travelling the old land ends with its last outstanding step. The new one waits for the traveller.</summary>
+    public bool Sleeps { get; set; }
+    public bool Asleep => Sleeps && !_helper.Busy && !Enters;
+
     /// <summary>
     /// Shows another land from now on. Everything in it that takes long has been made elsewhere, and what is left is done a little in each of the next frames, so that none of them takes longer than usual.
     /// Nothing is built or taken apart: all lands are drawn by the same shapes and materials, and only the pictures change.
@@ -437,6 +441,11 @@ public sealed partial class LandView : Node3D, IShows
             Laps.Begin();
             Change(staged);
             Laps.Lap(2);
+            return;
+        }
+        if (Sleeps)
+        {
+            if (_helper.Busy && (Exact || _helper.Ready)) TakeOver();
             return;
         }
         _clock += delta;

@@ -134,7 +134,7 @@ public sealed partial class PlayScene : Node3D
             fray = new Fray(View.Land, View.Seen, new Somebody(View.Seen, exchange), null, _options.Seed);
             Others(fray);
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
-            AddChild(Player = new Player(View, Heavens, Controls, fray, _camera, hints));
+            AddChild(Player = new Player(View, Heavens, Controls, fray, _camera, hints, Travels));
             AddChild(_pausing = new Pausing(Controls, sketch, _options.Text("act", "").StartsWith("random:")) { Changed = Follow, Hides = hints });
             Loading.Done("whoever is played");
             if (!alone)
@@ -153,7 +153,6 @@ public sealed partial class PlayScene : Node3D
                 };
             }
             else if (_view != null || _options.Has("turn")) Player.Filmed = _ => Fixed();
-            Player.Travels = Travels;
             if (Travels)
             {
                 // Close to what is there, so that all of it is in the first picture.
@@ -169,6 +168,11 @@ public sealed partial class PlayScene : Node3D
         if (Crossing != null)
         {
             (Crossing.View, Crossing.Player, Crossing.Exact) = (View, Player, View.Exact);
+            Crossing.Drop = _options.Number("drop", 0f);
+            Crossing.Route = _options.Text("route", _options.Has("bot") ? "102" : "");
+            if (_options.Has("drop") && (!(Crossing.Drop >= Dive.Shortest) || Crossing.Drop > 6000f))
+                throw new ArgumentException("Use --drop=1200 to 6000 metres.");
+            if (Crossing.Route.Any(c => c is < '0' or > '2')) throw new ArgumentException("Use only 0, 1, 2 in --route.");
             if (Player == null) Crossing.Stays = _options.Number("stay", 0f);
             Crossing.Settle = shard =>
             {
@@ -248,9 +252,11 @@ public sealed partial class PlayScene : Node3D
         var facts = new Godot.Collections.Dictionary { ["done"] = string.Join(" ", Controls.Preferences.Known.Order()), ["paused"] = GetTree().Paused };
         if (_shard != null) facts["land"] = $"{_shard.Form} {_shard.Seed}";
         if (Crossing != null) facts["lands"] = new Godot.Collections.Array<string>(Crossing.Told);
+        if (Crossing != null) facts["dives"] = new Godot.Collections.Array<string>(Crossing.Dives);
         if (Player == null) return facts;
         facts["at"] = Player.Body.At.Out();
         facts["weight"] = Math.Round(Player.Body.Weight, 3);
+        if (Player.Air?.Flight is { } dive) facts["flight"] = Crossing.Describe(dive);
         facts["yaw"] = Math.Round(Mathf.RadToDeg(Player.Eye.Yaw), 1);
         facts["others"] = string.Join(" ", Player.Fray.Foes.Select(f => $"{f.Kind}:{f.Mood}:{f.Weight:0.00}"));
         return facts;

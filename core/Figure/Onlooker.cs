@@ -59,12 +59,19 @@ public sealed class Onlooker
     public Vector2 Meant(Vector2 stick) => Right * stick.X + Ahead * stick.Y;
 
     /// <summary>Begins anew, looking in this direction, in radians from z towards x.</summary>
-    public void Begin(Body body, float yaw)
+    public void Begin(Body body, float yaw, bool fromDive = false)
     {
         (_yaw, _pitch, _distance, _turn, _still, _shake, _raised, _fov, _sides, _unseen) = (yaw, Slant, Usual, 0f, 0f, 0f, 0f, Wide, 0f, 0f);
         (_focus, _focusSpeed, _lead) = (body.At + new Vector3(0f, Chest, 0f), Vector3.Zero, Vector2.Zero);
+        if (fromDive)
+        {
+            (_pitch, _distance) = (Approach, High);
+            _focusSpeed = body.Speed;
+        }
         Place();
     }
+
+    public const float Approach = 62f, High = Usual + 9f;
 
     /// <summary>Something heavy has come down: 0.1 is a step, 1 the hardest slam there is.</summary>
     public void Shake(float strength) => _shake = MathF.Min(1f, MathF.Max(_shake, strength));

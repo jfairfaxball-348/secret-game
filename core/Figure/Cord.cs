@@ -35,7 +35,7 @@ public sealed class Cord
     }
 
     /// <summary>Twice round the top of the ring.</summary>
-    private void Wind(Pose pose, out Vector3 leaves, out Vector3 away)
+    internal void Wind(Pose pose, out Vector3 leaves, out Vector3 away)
     {
         Vector3 head = pose[Joint.Head], crown = pose[Joint.Crown], up = Vector3.Normalize(crown - head), front = pose.Fronts[(int)Bone.Head];
         front = Vector3.Normalize(front - up * Vector3.Dot(front, up));

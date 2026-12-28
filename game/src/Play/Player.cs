@@ -57,8 +57,9 @@ public sealed partial class Player : Node3D
 
     /// <summary>Whether there is another land to fall to. Without one, whoever goes over an edge comes back to the same.</summary>
     public bool Travels { get; set; }
-    /// <summary>They have left the land. Nobody sees anything or moves until <see cref="Arrive"/>.</summary>
+    /// <summary>They have left the land. While away only the air has the hands and the eye.</summary>
     public bool Away { get; private set; }
+    public Descent? Air { get; }
 
     public Body Body => _who.Body;
     /// <summary>Everybody who is there.</summary>
@@ -70,7 +71,7 @@ public sealed partial class Player : Node3D
     public Func<Fray, Wish>? Led { get; set; }
 
     /// <param name="fray">With everybody in it who will ever be there.</param>
-    public Player(LandView view, Heavens heavens, Controls controls, Fray fray, Camera3D camera, Hints hints)
+    public Player(LandView view, Heavens heavens, Controls controls, Fray fray, Camera3D camera, Hints hints, bool travels)
     {
         (_view, _controls, _camera, _fray, _who) = (view, controls, camera, fray, fray.Who);
         AddChild(_hints = hints);
@@ -84,6 +85,8 @@ public sealed partial class Player : Node3D
         view.Know(_likeness.Picture);
         AddChild(_traces = new Traces(view, heavens, controls, fray, _foes, Eye, _likeness));
         AddChild(_veil = new Veil(heavens));
+        Travels = travels;
+        if (travels) AddChild(Air = new Descent(heavens, controls, camera, _figure, _tether, _veil));
     }
 
     /// <summary>Puts it somewhere above the land, looking that way.</summary>
@@ -110,16 +113,33 @@ public sealed partial class Player : Node3D
     public void Arrive(Num2 at, float facing)
     {
         SeenLand land = _view.Seen;
-        (Away, _stood, _haze) = (false, 0f, 1f);
+        bool flew = Air?.Flight != null;
+        (Away, _stood, _haze) = (false, 0f, flew ? 0f : 1f);
         _safe = _safer = new Num3(at.X, land.GroundAt(at.X, at.Y) + land.DepthAt(at.X, at.Y), at.Y);
-        Appear(_safe + new Num3(0f, Voyage.High, 0f), new Num3(0f, -Body.Tuning.Fastest.At(Body.Weight), 0f), facing, facing);
+        Num3 above = _safe + new Num3(0f, Voyage.High, 0f);
+        float speed = Body.Tuning.Fastest.At(_who.Exchange.Weight);
+        if (Air?.Flight is { } flight)
+        {
+            speed = flight.Speed;
+            flight.Arrive(_who.Exchange, _view.Land, above, new(MathF.Sin(facing), MathF.Cos(facing)));
+            _view.Sleeps = false;
+            _view.Visible = _hints.Visible = _foes.Visible = _wakes.Visible = _traces.Visible = true;
+        }
+        Air?.End();
+        Appear(above, new Num3(0f, -speed, 0f), facing, facing, flew);
+    }
+
+    public void Leave(ulong seed, float metres, int side)
+    {
+        _view.Visible = _hints.Visible = _foes.Visible = _traces.Visible = _husk.Visible = _wakes.Visible = false;
+        Air!.Begin(new Dive(seed, metres, _who.Exchange), side);
     }
 
     /// <summary>From one step to the next it is somewhere else.</summary>
-    private void Appear(Num3 at, Num3 speed, float facing, float yaw)
+    private void Appear(Num3 at, Num3 speed, float facing, float yaw, bool flew = false)
     {
         _who.Begin(at, speed, facing);
-        Eye.Begin(Body, yaw);
+        Eye.Begin(Body, yaw, flew);
         _cord.Begin(Body, _who.Bearing.Pose);
         _plumb.Begin(Body, _who.Bearing.Pose);
         (_held, _swung) = (0f, _plumb.At - Body.At);
@@ -190,7 +210,12 @@ public sealed partial class Player : Node3D
         if (Away)
         {
             _clock = 0;
-            Draw(1f);
+            if (Air?.Flight != null)
+            {
+                Air.Advance(delta, Eye.ShakeShare);
+                _view.Visible = Air.ShowsLand;
+            }
+            else Draw(1f);
             Laps.Lap(1);
             return;
         }
@@ -249,7 +274,7 @@ public sealed partial class Player : Node3D
         }
         // Whoever is cast off falls the other way, into the same haze.
         bool cast = Body.Stance == Stance.Cast;
-        _haze = cast ? MathF.Max(_haze, (Body.Since - 0.9f) / (up - 0.9f)) : Body.Lost > 0f ? MathF.Max(_haze, Body.Lost / gone) : MathF.Max(0f, _haze - Body.StepSeconds / back);
+        _haze = cast ? MathF.Max(_haze, (Body.Since - 0.9f) / (up - 0.9f)) : Body.Lost > 0f ? MathF.Max(_haze, Body.Lost / gone * (Travels ? Descent.Cloud : 1f)) : MathF.Max(0f, _haze - Body.StepSeconds / back);
         if (cast ? Body.Since < up : Body.Lost < gone) return;
         if (Away = Travels && !cast) return;
         // High enough to see where it comes down, and to choose.
