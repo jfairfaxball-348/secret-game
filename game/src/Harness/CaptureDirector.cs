@@ -120,7 +120,7 @@ public sealed partial class CaptureDirector : Node
     {
         GD.PrintErr($"ERROR: {reason}");
         _done = true;
-        GetTree().Quit(WrongSize);
+        Main.Finish(GetTree(), WrongSize);
     }
 
     private void AfterDraw()
@@ -189,7 +189,7 @@ public sealed partial class CaptureDirector : Node
             Check(slit.SavePng(Path.Combine(_folder, "slit.png")));
         }
         SaveReport();
-        GetTree().Quit();
+        Main.Finish(GetTree());
     }
 
     private void SaveSheet()

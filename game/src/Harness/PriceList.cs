@@ -103,7 +103,7 @@ public sealed partial class PriceList : Node
             return;
         }
         GD.Print($"video memory {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB");
-        GetTree().Quit();
+        Main.Finish(GetTree());
     }
 
     private void BuildList()

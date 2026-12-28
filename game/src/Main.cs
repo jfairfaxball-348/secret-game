@@ -8,13 +8,41 @@ namespace SecretGame.Game;
 /// <summary>Entry point. Reads what this run was asked for and starts it.</summary>
 public sealed partial class Main : Node
 {
+    private PlayScene _scene = null!;
+    private bool _ending;
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationWMCloseRequest) Finish(GetTree());
+    }
+
+    /// <summary>Stop the mixer while it still has a chance to give up the stream. Waiting in _ExitTree is too late.</summary>
+    public static void Finish(SceneTree tree, int code = 0)
+    {
+        var main = (Main)tree.CurrentScene;
+        if (main._ending) return;
+        main._ending = true;
+        tree.Paused = true;
+        ulong playing = main._scene.Silence();
+        if (playing == 0) { tree.Quit(code); return; }
+        ulong by = Time.GetTicksMsec() + 400;
+        tree.ProcessFrame += Done;
+        void Done()
+        {
+            if (IsInstanceIdValid(playing) && Time.GetTicksMsec() < by) return;
+            tree.ProcessFrame -= Done;
+            tree.Quit(code);
+        }
+    }
+
     public override void _Ready()
     {
+        GetTree().AutoAcceptQuit = false;
         Loading.Done("the engine");
         Rubbish.Wait();
         Ahead.Begin();
         RunOptions options = RunOptions.FromCommandLine();
-        var scene = new PlayScene(options);
+        var scene = _scene = new PlayScene(options);
         AddChild(scene);
         if (options.Has("prices")) AddChild(new PriceList(scene, options.Size("size", new Vector2I(1920, 1080)), options.Text("only", "")));
         else if (options.Has("react")) AddChild(new Reaction(scene, options.Whole("react", 20), options.Frames("rates", [60, 30])));

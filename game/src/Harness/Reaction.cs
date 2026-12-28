@@ -111,7 +111,7 @@ public sealed partial class Reaction : Node
         _heard.Clear();
         _seen.Clear();
         _graphics.Clear();
-        if (++_rate >= _rates.Length) GetTree().Quit();
+        if (++_rate >= _rates.Length) Main.Finish(GetTree());
         else Engine.MaxFps = _rates[_rate];
     }
 }

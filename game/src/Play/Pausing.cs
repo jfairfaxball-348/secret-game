@@ -100,8 +100,9 @@ public sealed partial class Pausing : CanvasLayer
         }
         if (_choosing.Leaves)
         {
+            SetProcess(false);
             _controls.Save();
-            GetTree().Quit();
+            Main.Finish(GetTree());
             return;
         }
         if (!_choosing.Open)

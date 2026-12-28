@@ -24,6 +24,7 @@ public sealed partial class PlayScene : Node3D
     private readonly float[][] _near;
     private Camera3D _camera = null!;
     private Pausing? _pausing;
+    private Breath? _breath;
     private string _quality = "";
     private double _time;
     private int _place;
@@ -45,6 +46,7 @@ public sealed partial class PlayScene : Node3D
     public Player? Player { get; private set; }
     public DirectionalLight3D Sun => Heavens.Sun;
     public Environment Environment => Heavens.Environment;
+    public ulong Silence() => _breath?.Silence() ?? 0;
 
     /// <summary>
     /// The land: --land=voyage for one after another, as in play, --stay=seconds for how long on each if a bot plays or nobody does. Or only one: "made" for whatever a seed makes, a <see cref="Form"/>
@@ -135,6 +137,7 @@ public sealed partial class PlayScene : Node3D
             Others(fray);
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
             AddChild(Player = new Player(View, Heavens, Controls, fray, _camera, hints, Travels));
+            AddChild(_breath = new Breath(Player, _options.Seed));
             AddChild(_pausing = new Pausing(Controls, sketch, _options.Text("act", "").StartsWith("random:")) { Changed = Follow, Hides = hints });
             Loading.Done("whoever is played");
             if (!alone)
@@ -254,6 +257,8 @@ public sealed partial class PlayScene : Node3D
         if (Crossing != null) facts["lands"] = new Godot.Collections.Array<string>(Crossing.Told);
         if (Crossing != null) facts["dives"] = new Godot.Collections.Array<string>(Crossing.Dives);
         if (Player == null) return facts;
+        facts["audio_frames"] = _breath!.Samples;
+        facts["audio_skips"] = _breath.Skips;
         facts["at"] = Player.Body.At.Out();
         facts["weight"] = Math.Round(Player.Body.Weight, 3);
         if (Player.Air?.Flight is { } dive) facts["flight"] = Crossing.Describe(dive);
