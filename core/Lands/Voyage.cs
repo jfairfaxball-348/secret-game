@@ -12,7 +12,23 @@ public sealed class Voyage(ulong seed)
     public const float High = 62f;
 
     /// <summary>So many lands lie between two of the same form at least.</summary>
-    private const int Between = 4;
+    // Two consecutive groups of three must have no form in common.
+    private const int Between = 5;
+
+    /// <summary>The three seen below a departing traveller, left to right. The first departure is 0.</summary>
+    public (ulong Seed, Form Form) Below(int departure, int side) => this[1 + 3 * departure + side];
+
+    /// <summary>Everything in the air depends on where one came from, even when the lands ahead are the same.</summary>
+    public static ulong Air(ulong from) => Rng.For(from, "through the air").NextULong();
+
+    /// <summary>The first opens wide enough to see all three. The long ones are rare and never two in a row.</summary>
+    public float Distance(int departure)
+    {
+        if (departure == 0) return 1200f;
+        Rng rng = Rng.For(seed, $"depth {departure}");
+        if (departure % 3 == 2 && rng.Chance(0.4f)) return 2880f;
+        return 1200f + 120f * rng.Next(5);
+    }
 
     /// <summary>What somebody sees who has never seen any: a land that one understands at a glance.</summary>
     private static readonly Form[] First = [Form.Stair, Form.Bowl, Form.Slab, Form.Shell];

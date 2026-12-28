@@ -80,6 +80,16 @@ public sealed class Exchange(Land land, IShows? shows = null, float most = Vesse
 
     /// <summary>What is carried, in the land's units. Only between two steps.</summary>
     public long Carried => _carried;
+    public long Capacity => _most;
+
+    /// <summary>What returns from a dive. Use only between steps, as the new land is entered. No rounding through a float.</summary>
+    public void Bring(long units)
+    {
+        if (units < 0 || units > _most) throw new ArgumentOutOfRangeException(nameof(units));
+        _seen = _carried = units;
+        _owed = 0;
+        Weigh();
+    }
 
     /// <summary>How much came with the last step's drawing, as a share of what was wanted. Nothing, if there was nothing to draw.</summary>
     public float Came { get; private set; }
