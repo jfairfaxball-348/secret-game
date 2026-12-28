@@ -137,7 +137,8 @@ public sealed partial class PlayScene : Node3D
             Others(fray);
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
             AddChild(Player = new Player(View, Heavens, Controls, fray, _camera, hints, Travels));
-            AddChild(_breath = new Breath(Player, _options.Seed));
+            // A capture skips most pictures and stops to encode the rest. It has no audio clock.
+            if (!View.Exact) AddChild(_breath = new Breath(Player, _options.Seed));
             AddChild(_pausing = new Pausing(Controls, sketch, _options.Text("act", "").StartsWith("random:")) { Changed = Follow, Hides = hints });
             Loading.Done("whoever is played");
             if (!alone)
@@ -218,6 +219,11 @@ public sealed partial class PlayScene : Node3D
     {
         if (!_options.Has("bot")) return;
         string skill = _options.Text("bot", "average");
+        if (skill == "diver")
+        {
+            Player!.Led = Diver.Leave(_options.Number("stay", 0.45f));
+            return;
+        }
         _bot = new Fighter(skill == "careless" ? Skill.Careless : skill == "skilled" ? Skill.Skilled : Skill.Average, Habit.None, _options.Seed + (ulong)((Crossing?.Which ?? -1) + 1)) { Scout = _shard != null ? new Scout(_shard.Land) : null };
         float stays = _options.Number("stay", 0f);
         int left = (int)(stays / Core.Figure.Body.StepSeconds);
@@ -257,8 +263,12 @@ public sealed partial class PlayScene : Node3D
         if (Crossing != null) facts["lands"] = new Godot.Collections.Array<string>(Crossing.Told);
         if (Crossing != null) facts["dives"] = new Godot.Collections.Array<string>(Crossing.Dives);
         if (Player == null) return facts;
-        facts["audio_frames"] = _breath!.Samples;
-        facts["audio_skips"] = _breath.Skips;
+        if (_breath != null)
+        {
+            facts["audio_frames"] = _breath.Samples;
+            facts["audio_skips"] = _breath.Skips;
+        }
+        facts["landings"] = Player.Landings;
         facts["at"] = Player.Body.At.Out();
         facts["weight"] = Math.Round(Player.Body.Weight, 3);
         if (Player.Air?.Flight is { } dive) facts["flight"] = Crossing.Describe(dive);

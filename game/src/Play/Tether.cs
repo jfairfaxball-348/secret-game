@@ -37,7 +37,7 @@ public sealed partial class Tether : Node3D
         _cord = Part(Lines.Tube(), _cordLook = Look("cord"), true);
         _cordLook.SetShaderParameter("points", _points);
         _drop = Part(new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 20, Rings = 10 }, silver, false);
-        _bob = Part(Lathe([(0f, 0.034f), (0.006f, 0.030f), (0.007f, 0.018f), (0.022f, 0.010f), (0.027f, 0f), (0.024f, -0.012f), (0.010f, -0.055f), (0f, -0.088f)], 14), silver, true);
+        _bob = Part(BobMesh(14), silver, true);
         _line = Part(Ribbon(), _lineLook = Look("line", false), false);
     }
 
@@ -71,6 +71,9 @@ public sealed partial class Tether : Node3D
     }
 
     private static readonly StringName Soaked = "soaked", From = "from", To = "to";
+
+    internal static ArrayMesh BobMesh(int sides) =>
+        Lathe([(0f, 0.034f), (0.006f, 0.030f), (0.007f, 0.018f), (0.022f, 0.010f), (0.027f, 0f), (0.024f, -0.012f), (0.010f, -0.055f), (0f, -0.088f)], sides);
 
     private static ArrayMesh Lathe((float Radius, float Height)[] outline, int sides)
     {

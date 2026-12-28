@@ -45,6 +45,7 @@ public class DiveTests
                     Dive dive = new(seed, 1200f, who);
                     while (!dive.Done && dive.Time < 125f) dive.Step(Diver.Decide(dive, side));
                     Assert.True(dive.Done);
+                    Assert.Equal(0, dive.StepsHeld);
                     Assert.Equal(side, dive.Near);
                     Assert.Equal(dive.Below(side), dive.At);
                     Assert.Equal(who.Carried, dive.Carried + dive.Lost);
@@ -81,11 +82,60 @@ public class DiveTests
         Dive dive = new(2, 1200f, VesselAt(1));
         for (int i = 0; i < 7200; i++) dive.Step(default, false, false);
         Assert.False(dive.Caught);
+        int held = dive.StepsHeld;
+        Assert.True(held > 0);
         for (int i = 0; i < 7200; i++) dive.Step(default, true, false);
         Assert.True(dive.Caught);
+        Assert.True(dive.StepsHeld > held);
         Assert.False(dive.Done);
         for (int i = 0; i < 6000; i++) dive.Step(default);
         Assert.True(dive.Done);
+    }
+
+    [Fact]
+    public void Below_the_catch_one_can_swing_but_the_land_is_chosen()
+    {
+        Dive left = new(5, 1200f, VesselAt(1)), right = new(5, 1200f, VesselAt(1));
+        while (!left.Caught)
+        {
+            Wish wish = Diver.Decide(left, 1);
+            left.Step(wish);
+            right.Step(wish);
+        }
+        Assert.Equal(1, left.Near);
+        float apart = 0f;
+        while (!left.Done)
+        {
+            left.Step(new(-Vector2.UnitX));
+            right.Step(new(Vector2.UnitX));
+            apart = Math.Max(apart, right.At.X - left.At.X);
+            Assert.Equal(1, left.Near);
+            Assert.Equal(1, right.Near);
+        }
+        Assert.True(apart > 25f);
+        Assert.Equal(left.Below(1), right.At);
+        Assert.Equal(right.At, left.At);
+    }
+
+    [Fact]
+    public void The_arms_open_when_light_and_keep_their_length_through_a_blow()
+    {
+        DivePose pose = new();
+        float Span(float weight, float time, float struck)
+        {
+            pose.Place(Vector3.Zero, Vector3.UnitZ, time, weight, new(0.7f, 0.5f), new(-8f, 3f), 0f, 0f, 0f, Vector2.UnitX, struck);
+            var p = pose.Pose;
+            Assert.Equal(Build.Default.Arm, Vector3.Distance(p[Joint.ShoulderR], p[Joint.ElbowR]), 5);
+            Assert.Equal(Build.Default.Forearm, Vector3.Distance(p[Joint.WristL], p[Joint.ElbowL]), 5);
+            Assert.True(float.IsFinite(pose.Bob.LengthSquared()));
+            Assert.All(pose.Cord.At, point => Assert.True(float.IsFinite(point.LengthSquared())));
+            return Vector3.Distance(p[Joint.FingersL], p[Joint.FingersR]);
+        }
+        for (int i = 0; i < 24; i++)
+        {
+            float struck = i / 23f;
+            Assert.True(Span(0f, i, struck) > Span(1f, i, struck) + 0.4f);
+        }
     }
 
     [Fact]

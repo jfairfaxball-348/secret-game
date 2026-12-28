@@ -16,7 +16,7 @@ public sealed class DivePose
         float free = 1f - land, turn = time * 2.65f, floaty = 1f - weight + weight * hanging * 0.55f;
         float spread = (0.09f + 0.91f * floaty) * free;
         float roll = free * (0.47f * lean.X + 0.012f * wind.X + 0.07f * MathF.Sin(turn) + struck * 0.94f);
-        float dip = free * (0.34f + 0.95f * floaty + 0.27f * lean.Y - 0.42f * hanging + 0.05f * MathF.Sin(turn * 1.3f));
+        float dip = free * (0.34f + 0.75f * floaty + 0.27f * lean.Y - 0.42f * hanging + 0.06f * MathF.Sin(turn * 1.3f));
         var (sin, cos) = MathF.SinCos(dip);
         Vector3 y = Vector3.UnitY, right = Vector3.Cross(forward, y), spine = y * cos + forward * sin, face = forward * cos - y * sin;
         Vector3 left = -right * MathF.Cos(roll) - face * MathF.Sin(roll);
@@ -25,7 +25,7 @@ public sealed class DivePose
         Pose[Joint.Pelvis] = foot + y * b.Leg;
         Pose[Joint.Waist] = Pose[Joint.Pelvis] + b.Belly * spine;
         Pose[Joint.Neck] = Pose[Joint.Waist] + b.Chest * spine;
-        Vector3 head = Vector3.Normalize(spine + face * (free * 0.48f));
+        Vector3 head = Vector3.Normalize(spine + face * free * (0.44f - 0.65f * floaty));
         Pose[Joint.Head] = Pose[Joint.Neck] + b.Neck * head;
         Pose[Joint.Crown] = Pose[Joint.Head] + b.Head * head;
         for (int i = 0; i < 2; i++)
@@ -39,8 +39,8 @@ public sealed class DivePose
             Pose[Joint.ElbowL + i] = Pose[Joint.ShoulderL + i] + b.Arm * arm;
             Pose[Joint.WristL + i] = Pose[Joint.ElbowL + i] + b.Forearm * fore;
             Pose[Joint.FingersL + i] = Pose[Joint.WristL + i] + b.Hand * Vector3.Normalize(fore - face * free * 0.25f);
-            Vector3 thigh = Vector3.Normalize(-spine + side * (0.035f + 0.31f * spread) + free * face * (0.09f + 0.14f * beat));
-            Vector3 shin = Vector3.Normalize(thigh - face * (0.10f + spread * (0.34f + 0.19f * beat)));
+            Vector3 thigh = Vector3.Normalize(-spine + side * (0.035f + 0.29f * spread) + free * face * (0.09f + 0.14f * beat));
+            Vector3 shin = Vector3.Normalize(thigh - face * (0.10f + spread * (0.36f + 0.27f * beat)));
             Pose[Joint.HipL + i] = Pose[Joint.Pelvis] + side * b.Hips - spine * 0.03f;
             Pose[Joint.KneeL + i] = Pose[Joint.HipL + i] + b.Thigh * thigh;
             Pose[Joint.AnkleL + i] = Pose[Joint.KneeL + i] + b.Shin * shin;

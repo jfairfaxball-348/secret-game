@@ -17,7 +17,7 @@ internal sealed partial class FallField : Node3D
     private readonly ShaderMaterial _stones = new() { Shader = Shaders.Load("res://shaders/fall.gdshader") };
     private static readonly StringName Travel = "travel", Strength = "strength";
     private static readonly Aabb Bounds = new(-5000f, -9000f, -5000f, 10000f, 18000f, 10000f);
-    private readonly Many _rims, _near;
+    private readonly Many _rims, _near, _plumb;
     private readonly Vector3[] _motes = new Vector3[540];
     private float _time;
     private Num2 _drift;
@@ -30,13 +30,13 @@ internal sealed partial class FallField : Node3D
         private readonly float[] _data;
         private int _count;
 
-        public Many(FallField field, int room, int sides)
+        public Many(FallField field, int room, Mesh mesh)
         {
             _data = new float[16 * room];
             _mesh = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true,
-                Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = sides, Rings = 5 },
+                Mesh = mesh,
                 InstanceCount = room, CustomAabb = Bounds,
             };
             field.AddChild(View = new MultiMeshInstance3D { Multimesh = _mesh, MaterialOverride = field._stones, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
@@ -76,9 +76,10 @@ internal sealed partial class FallField : Node3D
             Mesh = new QuadMesh { Size = new Vector2(2, 2) }, MaterialOverride = _sky,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = Bounds,
         });
-        _rims = new Many(this, 4500, 10);
-        _near = new Many(this, 1100, 8);
-        foreach (Many batch in (ReadOnlySpan<Many>)[_near, _rims])
+        _rims = new Many(this, 3200, new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 10, Rings = 5 });
+        _near = new Many(this, 1100, new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 9, Rings = 6 });
+        _plumb = new Many(this, 1, Tether.BobMesh(60));
+        foreach (Many batch in (ReadOnlySpan<Many>)[_near, _rims, _plumb])
         {
             batch.Put(new(0, 0, 0), Vector3.One, 0f, 0f, 0);
             batch.Send();
@@ -123,6 +124,16 @@ internal sealed partial class FallField : Node3D
             _rims.Put(new Vector3(MathF.Sin(a) * radius, -rng.Range(-170f, dive.Distance + 340f), MathF.Cos(a) * radius),
                 new Vector3(size, rng.Range(0.5f, 2.7f) * size, 1.45f * size), a + rng.NextFloat(), rng.NextFloat(), 0);
         }
+        if (dive.Distance >= 1800f)
+        {
+            // On the long way down one goes by the very thing that hangs at one's hip, three thousand times as large.
+            rng = Rng.For(dive.Seed, "the other line");
+            Vector3 at = new(rng.Chance(0.5f) ? 183f : -183f, -0.34f * dive.Distance, -464f);
+            _plumb.Put(at, Vector3.One * 3000f, 0f, rng.NextFloat(), 5);
+            _rims.Put(at + Vector3.Up * 508f, new(4.5f, 430f, 4.5f), 0f, 0.3f, 6);
+            _rims.Put(at - Vector3.Up * 276f, new(4.8f, 24f, 4.8f), 0f, 0.7f, 2);
+        }
+        _plumb.Send();
         _rims.Send();
     }
 
@@ -136,7 +147,7 @@ internal sealed partial class FallField : Node3D
         Vector3 away = new(-at.X, down, at.Y);
         _sky.SetShaderParameter(Travel, new Vector4(at.X, down, -at.Y, (dive.Seed % 251) * 0.1f));
         _sky.SetShaderParameter(Strength, open);
-        _rims.View.Position = away;
+        _rims.View.Position = _plumb.View.Position = away;
         _stones.SetShaderParameter(Strength, open);
         for (int i = dive.First; i < dive.Stones.Length; i++)
         {

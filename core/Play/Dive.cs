@@ -21,7 +21,7 @@ public sealed class Dive
     private readonly long _capacity;
     private double _down;
     private int _steps, _next;
-    private Vector2 _speed, _atCatch;
+    private Vector2 _speed, _atCatch, _swing;
     private float _since = 10f;
 
     public ulong Seed { get; }
@@ -29,6 +29,7 @@ public sealed class Dive
     public float Down => (float)_down;
     public float Left => Distance - Down;
     public float Time => _steps * Dt;
+    public int StepsHeld { get; private set; }
     public float Speed { get; private set; }
     public Vector2 At { get; private set; }
     public Vector2 Wind { get; private set; }
@@ -109,6 +110,7 @@ public sealed class Dive
         float want = float.Lerp(fast, Drag.At(w), Hangs) * (1f - 0.55f * Pours);
         Speed += (want - Speed) * 3.6f * Dt;
         float until = !seen ? Catch + 360f : !ready ? 140f : 0f;
+        if (until > 0f && _down + Speed / 120.0 > Distance - until) StepsHeld++;
         _down = Math.Max(_down, Math.Min(Distance - until, _down + Speed / 120.0));
 
         Vector2 move = wish.Move;
@@ -127,7 +129,12 @@ public sealed class Dive
                 if (Vector2.DistanceSquared(At, Below(i)) < Vector2.DistanceSquared(At, Below(Near))) Near = i;
             if (Left <= Catch) (Caught, _atCatch) = (true, At);
         }
-        if (Caught) At = Vector2.Lerp(_atCatch, Below(Near), Guided);
+        // One can still swing from side to side all the way down the line. It shortens at the very end.
+        if (Caught)
+        {
+            _swing += (move * 18f + 0.4f * Wind - _swing) * (1.6f * Dt);
+            At = Vector2.Lerp(_atCatch, Below(Near), Guided) + _swing * (4f * Guided * (1f - Guided));
+        }
     }
 
     // A pour strings itself out on the line. Drawing takes that back first, then wrings out the mist.

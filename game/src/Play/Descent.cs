@@ -25,7 +25,7 @@ public sealed partial class Descent : Node3D
     private bool _seen;
     private double _clock;
     private Num2 _before;
-    private float _left, _pull;
+    private float _left, _pull, _sight;
     private Num2 _bob;
 
     public Dive? Flight { get; private set; }
@@ -42,6 +42,7 @@ public sealed partial class Descent : Node3D
     public void Begin(Dive dive, int side)
     {
         (Flight, _side, _clock, _seen, _before, _left, _pull, _bob) = (dive, side, 0, false, default, dive.Left, 0, default);
+        _sight = 0f;
         ReadyBelow = ShowsLand = false;
         foreach (var one in _below) one.Visible = false;
         _field.Begin(dive);
@@ -95,10 +96,11 @@ public sealed partial class Descent : Node3D
         Num2 at = Num2.Lerp(_before, dive.At, share);
         float down = dive.Distance - left, fast = dive.Speed / 60f;
         float opening = Ramp(t / 2.1f), landing = Ramp(1f - left / 103f), fold = Ramp(1f - left / 48f);
-        float see = _seen ? Ramp((1010f - left) / 220f) : 0f;
+        if (_seen && _sight == 0f) _sight = Mathf.Max(0.001f, t);
+        float see = _seen ? Ramp((1010f - left) / 220f) * Ramp((t - _sight) / 1.25f) : 0f;
         float take = dive.Caught ? Ramp((Dive.Catch - left) / 171f) : 0f;
         Outcrop chosen = _below[dive.Near];
-        float yaw = Mathf.LerpAngle(-0.55f, chosen.Yaw, take);
+        float yaw = Mathf.LerpAngle(1.72f, chosen.Yaw, take);
         Vector3 forward = new(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
         Basis axes = new(forward.Cross(Vector3.Up), Vector3.Up, -forward);
         Vector3 foot = new(0f, left + Voyage.High, 0f);
@@ -124,7 +126,7 @@ public sealed partial class Descent : Node3D
         Vector3 hand = _pose.Pose[Joint.FingersR].Out();
         _field.Draw(dive, at, down, (axes.Transposed() * (hand - foot)), 1f - fold);
         // Early on the eye looks out. As the three become distinct it comes directly over the shoulder.
-        float tilt = 22f + MathF.Sin(t * 0.14f) * 15f + 10f * fast;
+        float tilt = 23f + MathF.Sin(t * 0.14f) * 12f + 10f * fast;
         float pitch = Mathf.Lerp(86f, Mathf.Lerp(tilt, 74f, Ramp((1190f - left) / 477f)), opening);
         pitch = Mathf.DegToRad(Mathf.Lerp(pitch, Onlooker.Approach, landing));
         float far = Mathf.Lerp(Mathf.Lerp(32f + 32f * fast, 5.7f + 0.57f * fast + 0.41f * MathF.Sin(t * 0.42f), opening), Onlooker.High, landing);

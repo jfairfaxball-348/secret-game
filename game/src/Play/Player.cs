@@ -56,10 +56,12 @@ public sealed partial class Player : Node3D
     private float _haze;
 
     /// <summary>Whether there is another land to fall to. Without one, whoever goes over an edge comes back to the same.</summary>
-    public bool Travels { get; set; }
+    public bool Travels { get; }
     /// <summary>They have left the land. While away only the air has the hands and the eye.</summary>
     public bool Away { get; private set; }
     public Descent? Air { get; }
+    private bool _touch;
+    public int Landings { get; private set; }
 
     public Body Body => _who.Body;
     /// <summary>Everybody who is there.</summary>
@@ -120,6 +122,7 @@ public sealed partial class Player : Node3D
         float speed = Body.Tuning.Fastest.At(_who.Exchange.Weight);
         if (Air?.Flight is { } flight)
         {
+            _touch = true;
             speed = flight.Speed;
             flight.Arrive(_who.Exchange, _view.Land, above, new(MathF.Sin(facing), MathF.Cos(facing)));
             _view.Sleeps = false;
@@ -131,6 +134,7 @@ public sealed partial class Player : Node3D
 
     public void Leave(ulong seed, float metres, int side)
     {
+        RenderingServer.GlobalShaderParameterSet(Standing, Vector4.Zero);
         _view.Visible = _hints.Visible = _foes.Visible = _traces.Visible = _husk.Visible = _wakes.Visible = false;
         Air!.Begin(new Dive(seed, metres, _who.Exchange), side);
     }
@@ -212,6 +216,7 @@ public sealed partial class Player : Node3D
             _clock = 0;
             if (Air?.Flight != null)
             {
+                if (_hints.Visible) _hints.Visible = false;
                 Air.Advance(delta, Eye.ShakeShare);
                 _view.Visible = Air.ShowsLand;
             }
@@ -238,6 +243,7 @@ public sealed partial class Player : Node3D
                     Laps.Lap(2);
                 }
                 _fray.Step(does);
+                if (_touch && Body.OnGround) { _touch = false; Landings++; }
                 _foes.Step();
                 tidings |= Body.Tidings;
                 _cord.Step(Body, _who.Bearing.Pose, _who.Ground, _who.Hoisted);
@@ -276,7 +282,7 @@ public sealed partial class Player : Node3D
         bool cast = Body.Stance == Stance.Cast;
         _haze = cast ? MathF.Max(_haze, (Body.Since - 0.9f) / (up - 0.9f)) : Body.Lost > 0f ? MathF.Max(_haze, Body.Lost / gone * (Travels ? Descent.Cloud : 1f)) : MathF.Max(0f, _haze - Body.StepSeconds / back);
         if (cast ? Body.Since < up : Body.Lost < gone) return;
-        if (Away = Travels && !cast) return;
+        if (Away = Travels && !cast) { _touch = false; return; }
         // High enough to see where it comes down, and to choose.
         float fast = Body.Tuning.Fastest.At(Body.Weight), high = Math.Clamp(1.5f * fast, 22f, 60f);
         Num3 over = _safe with { Y = land.GroundAt(_safe.X, _safe.Z) + high };

@@ -16,6 +16,8 @@ public sealed class FrameLog
     private readonly Laps[] _laps;
     private readonly Rid _viewport;
     private long _last, _bytes;
+    private double _slowest;
+    private int _long;
     private int _collections, _large;
     private TimeSpan _paused;
 
@@ -58,6 +60,7 @@ public sealed class FrameLog
         _late.Clear();
         _doing.Clear();
         _last = 0;
+        (_slowest, _long) = (0, 0);
     }
 
     /// <summary>Managed memory allocated on this thread per frame. Should stay near zero in play: rubbish makes pauses.</summary>
@@ -75,7 +78,10 @@ public sealed class FrameLog
         }
         if (_last != 0)
         {
-            _frame.Add(Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds - (Apart?.Invoke() ?? 0));
+            double raw = Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds;
+            _slowest = Math.Max(_slowest, raw);
+            if (raw > 50) _long++;
+            _frame.Add(raw - (Apart?.Invoke() ?? 0));
             _cpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(_viewport) + RenderingServer.GetFrameSetupTimeCpu());
             _gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(_viewport));
             foreach (Laps laps in _laps) foreach (double taken in laps.Taken) _parts.Add(taken);
@@ -97,6 +103,8 @@ public sealed class FrameLog
         ["render_gpu_ms"] = Spread(_gpu),
         ["over_16_7_ms"] = _frame.FindAll(t => t > 16.8).Count,
         ["over_50_ms"] = _frame.FindAll(t => t > 50).Count,
+        ["slowest_including_bot_ms"] = Math.Round(_slowest, 3),
+        ["over_50_including_bot"] = _long,
         ["managed_kb_per_frame"] = Math.Round(KilobytesPerFrame, 2),
         ["collections"] = GC.CollectionCount(0) - _collections,
         ["large_collections"] = GC.CollectionCount(2) - _large,

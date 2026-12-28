@@ -21,9 +21,11 @@ void vertex() {
 		}
 	} else if (kind < 2.5) {
 		pos.xz *= 0.75 + 0.55 * pos.y;
+	} else if (kind > 5.5) {
+		pos.xz = normalize(pos.xz + vec2(0.00001)) * (1.0 - smoothstep(0.70, 1.0, pos.y));
 	}
 	float dist = length(MODEL_MATRIX[3].xyz - CAMERA_POSITION_WORLD);
-	float fades = kind == 1.0 ? 1.0 - smoothstep(445.0, 570.0, dist) : (1.0 - smoothstep(800.0, 1120.0, dist)) * strength;
+	float fades = kind == 1.0 ? 1.0 - smoothstep(445.0, 570.0, dist) : (1.0 - smoothstep(850.0, 1160.0, dist)) * strength;
 	world = (MODEL_MATRIX * vec4(pos * fades, 1.0)).xyz;
 	where = pos;
 	own = INSTANCE_CUSTOM.xyz;
@@ -49,10 +51,25 @@ void fragment() {
 	} else if (kind < 3.5) {
 		float wet = texture(matter, where.xy * vec2(0.32, 0.55) + number + vec2(0.0, moment * 0.32)).b;
 		colour = glow_tint * (0.55 + 1.8 * wet + normal.y * 0.38);
+	} else if (kind > 5.5) {
+		colour = mix(slate * 0.31, sky_veil, smoothstep(0.87, 0.92, fract(where.y * 24.0)));
+	} else if (kind > 4.5) {
+		vec3 p = where * 51.0;
+		vec4 plates = texture(matter, p.xy * 0.63 + number);
+		vec4 grain = texture(matter, p.zy * 0.24 + number);
+		float level = p.y + 0.06 * (plates.g - 0.5) + 0.14 * (grain.g - 0.5);
+		float vein = 1.0 - smoothstep(0.0, 0.065, min(plates.r, grain.r));
+		float band = smoothstep(0.03, 0.06, abs(level + 0.62));
+		float wet = 1.0 - smoothstep(-1.22, -1.11, level);
+		vec3 clay = mix(bone * (0.53 + 0.42 * grain.g), slate * 0.39, wet);
+		float rim = pow(max(0.0, 1.0 - dot(view, normal)), 3.0);
+		colour = clay * (sky_shed(normal) + sun_tint * max(0.0, dot(normal, sun_towards)) * 0.55);
+		colour = mix(colour, glow_tint * (0.25 + wet * 1.53), max(vein * wet, 1.0 - band));
+		colour += sky_veil * rim * 0.55;
 	} else {
 		colour = sky_veil * (0.47 + number * 1.4);
 	}
-	float veil = 1.0 - exp(-far * (kind == 2.0 ? 0.003 : 0.00186));
+	float veil = 1.0 - exp(-far * (kind > 4.5 ? 0.0011 : kind == 2.0 ? 0.003 : 0.00186));
 	vec3 fog = mix(sky_deep, sky_mist * 1.48, 1.0 - 0.62 * abs(view.y));
 	ALBEDO = mix(colour, fog, veil);
 }

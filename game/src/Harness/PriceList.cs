@@ -61,6 +61,7 @@ public sealed partial class PriceList : Node
 
     private void AfterDraw()
     {
+        if (_index >= _items.Count) return;
         // The first pictures after a change include one-off work, such as compiling its shaders.
         int settle = _index < 0 ? WarmUp : Settle;
         _frame++;
