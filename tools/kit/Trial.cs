@@ -163,6 +163,8 @@ internal sealed class Trial
         if (late.Length > 0) Console.WriteLine($"On {late.Length} it took longer until all was full: {string.Join(", ", late.Take(12).Select(i => $"{names[i]} {all[i].Fills:F0} s longer, then {all[i].Later.Deepest:F1} m deep and {all[i].Later.Wet:P0} wet"))}.");
         foreach (var form in Enumerable.Range(0, all.Length).GroupBy(i => names[i].Split(' ')[1]))
             Console.WriteLine($"  {form.Key,-9} hidden {100f * form.Average(i => all[i].Trips.Average(j => j.Trip.Look.Hidden)):F2}%, for more than half a second on {form.Count(i => all[i].Trips.Any(j => j.Trip.Look.Longest > 0.5f))} of {form.Count()}, wet {100f * form.Average(i => all[i].Later.Wet):F0}%, at most {100f * form.Max(i => all[i].Later.Wet):F0}%, deepest {form.Max(i => all[i].Later.Deepest):F1} m");
+        bool good = all.All(t => t.Wrong == null) && fell <= 0.01f * trips && all.Sum(t => t.Woke.Length) <= 0.01f * all.Sum(t => t.Lie) && all.All(t => t.Strayed < 4f);
+        if (all.Length == 1) return good;
         // Every land with every other.
         var nearest = new (float Apart, int Other)[all.Length];
         Parallel.For(0, all.Length, i =>
@@ -174,6 +176,6 @@ internal sealed class Trial
         int[] order = Enumerable.Range(0, all.Length).OrderBy(i => nearest[i].Apart).ToArray();
         Console.WriteLine($"How different the most similar other one is: {nearest[order[all.Length / 2]].Apart:F2} in the middle, {nearest[order[0]].Apart:F2} at least. Below {alike:F2} two would pass for the same: {order.Count(i => nearest[i].Apart < alike)} do.");
         foreach (int i in order.Where(i => i < nearest[i].Other || nearest[nearest[i].Other].Other != i).Take(12)) Console.WriteLine($"  {names[i]} and {names[nearest[i].Other]}: {nearest[i].Apart:F2}");
-        return all.All(t => t.Wrong == null) && order.All(i => nearest[i].Apart >= alike) && fell <= 0.01f * trips && all.Sum(t => t.Woke.Length) <= 0.01f * all.Sum(t => t.Lie) && all.All(t => t.Strayed < 4f);
+        return good && order.All(i => nearest[i].Apart >= alike);
     }
 }

@@ -31,6 +31,7 @@ public sealed class Onlooker
     private float _yaw, _pitch = Slant, _distance = Usual, _turn, _still, _shake, _shakeTime, _raised, _fov = Wide;
     /// <summary>Where it goes round to because from here it cannot see the body at all, and for how much longer it keeps to that.</summary>
     private float _side, _sides, _unseen;
+    private bool _over;
 
     /// <summary>Where the eye is, what it looks at, and how wide it sees from top to bottom, in degrees.</summary>
     public Vector3 Eye { get; private set; }
@@ -79,7 +80,7 @@ public sealed class Onlooker
     /// <param name="nudge">From the player, if they care: right and up, -1 to 1.</param>
     public void Step(Body body, IGround ground, Vector2 nudge = default)
     {
-        if (body.Lost > 0f) { LookAfter(body); return; }
+        if (body.Lost > 0f) { LookAfter(body, ground); return; }
         if (body.Stance == Stance.Cast) { LookUp(body); return; }
         Vector2 level = body.Level;
         float speed = level.Length();
@@ -174,13 +175,20 @@ public sealed class Onlooker
     }
 
     /// <summary>It does not fall with whoever falls off the land. It leans out over the rim and looks down after them.</summary>
-    private void LookAfter(Body body)
+    private void LookAfter(Body body, IGround ground)
     {
         Vector2 ahead = Ahead;
-        var over = new Vector3(body.At.X - ahead.X * 1.1f, body.Rim + 11f, body.At.Z - ahead.Y * 1.1f);
-        Eye += (over - Eye) * Share(0.26f);
+        Vector3 chest = body.At + new Vector3(0f, Chest, 0f);
+        // A narrow crack may hide the entire departure. Come over the gap and stay there.
+        if (body.Lost <= Dt) _over = false;
+        _over |= !Clear(ground, Eye, chest);
+        float back = _over ? 0f : 1.1f;
+        var over = new Vector3(body.At.X - ahead.X * back, body.Rim + 11f, body.At.Z - ahead.Y * back);
+        Vector3 step = (over - Eye) * Share(_over ? 0.060f : 0.26f);
+        Eye += step / MathF.Max(1f, step.Length() / (56f * Dt));
+        if (_over && Vector3.DistanceSquared(Eye, over) < 0.01f) Eye = over;
         _fov += (Wide + 14f - _fov) * Share(0.5f);
-        Target += (body.At + new Vector3(0f, Chest, 0f) - Target) * Share(0.09f);
+        Target += (chest - Target) * Share(0.09f);
     }
 
     /// <summary>Nor does it rise with whoever falls upwards. It stays below, and looks up after them.</summary>

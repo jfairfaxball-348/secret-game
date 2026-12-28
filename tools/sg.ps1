@@ -171,11 +171,11 @@ switch ($command) {
         }
         # Twice with rubbish cleared all the time, side by side: with everything done in it, and going over from land to land. What we let go of while the engine still uses it fails here, and otherwise only
         # once in a long while.
-        $tries = @{ rubbish = @('--play=14', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere; lands = @('--play=42', '--collect=10', '--bot=average', '--stay=1', '--route=2') }
+        $tries = @{ rubbish = @('--play=14', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere; lands = @('--play=120', '--landings=1', '--collect=10', '--bot=average', '--stay=1', '--route=2') }
         $workers = foreach ($try in $tries.Keys) {
             Start-Job -Name $try -ArgumentList $KitExe, $ExportExe, (Join-Path $Captures "export-smoke-$try"), "$BuildDir\smoke-$try.log", "$StageHome-$try", $tries[$try] {
                 param($kit, $program, $out, $log, $home_, $options)
-                & $kit stage --seconds 110 --strict --quiet --bare --log $log --home $home_ -- $program --audio-driver Dummy --disable-vsync --windowed -- "--out=$out" @options 2>&1 | Out-Null
+                & $kit stage --seconds 170 --strict --quiet --bare --log $log --home $home_ -- $program --audio-driver Dummy --disable-vsync --windowed -- "--out=$out" @options 2>&1 | Out-Null
                 $LASTEXITCODE
             }
         }
@@ -186,7 +186,7 @@ switch ($command) {
         $workers | Remove-Job
         $trip = (Get-Content (Join-Path $Captures 'export-smoke-lands\report.json') -Raw | ConvertFrom-Json).facts
         $went = @($trip.lands).Count
-        if ($went -lt 2 -or -not ($trip.dives -like '*side 2,*')) { Fail "nobody came down on the right land in time ($went)" }
+        if ($went -lt 2 -or $trip.landings -ne 1 -or -not ($trip.dives -like '*side 2,*')) { Fail "nobody came down on the right land in time ($went)" }
         Write-Host "Played with rubbish cleared all the time, and went over to $went lands, without an error."
         # And once as it is really used: without any option, on the whole screen, walked about with, paused and left by its own keys.
         # The program ends well only if it heard every one of them, and it has to remember what the player learned.

@@ -190,6 +190,9 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The body that stays, the weight that carves, waking above, going back.
 - Save system: continuous, atomic, versioned, with backups and migration.
 - Resume at the exact moment.
+- *From Session 08:* the air can take minutes. Save the voyage seed, actual land number and form, departure count and chosen side along with the crossing phase. `Voyage.Below` offers three at once. A departure count alone no longer says where somebody came down. Rebuild unvisited lands and their distant likenesses from those numbers.
+  - Before putting the old land aside, take the copy that is to remain. `Crossing` replaces it **while still falling**. Until `Player.Arrive`, the authoritative purse is `Dive`, including the paid-out thread, rain still available and whatever a blow scattered. On arrival what is on the thread enters `Flights` exactly once. Test killing the process on either side of that handover.
+  - Keep step count and fractional step, position and velocity, steering, speed, hanging, pour and draw, rock index and last blow, catch point and swing. Restore the actual eye and cord too. Compare the same hands all the way past the first contact with the ground, including a save after the thread catches. `DiveTests` already checks the lands before and after a crossing through `LandFile`. It cannot yet save a traveller.
 - *From Session 02:* `LandFile` saves a land exactly, with a version and a checksum. It takes 18 ms, so copy the arrays on the main thread and pack them on another. `Version_1_still_opens` in the tests is the pattern for every later format.
 - *From Session 04:* the settings are a small file of their own (`Preferences`), written when the pause closes and when the program ends. They must stay readable when saves change.
 - *From Session 05:* a land's file is version 2 and holds sinkers and fluid in the air, 320 KB for the toy land. Whoever is played is in no file yet: what they carry (`Exchange.Carried`), body, posture, eye.
@@ -228,6 +231,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Replace any title or menu: the program starts falling.
 - Create the character by what you steer into: build, proportions, material, cloth, one strange feature. Give a quiet way to alter it later.
 - First landing, and first pour taught without a tutorial.
+- *From Session 08:* the very first arrival still begins 62 m over one land. `Descent` provides the air, `DivePose` the body and `Onlooker.Begin` the move into play. Change that first departure separately from subsequent choices. Rehearse all shapes in the first picture.
 - The turn: something gets up.
 - *From Session 04:* the program already starts with a fall, without a menu, and hints without words exist (`Hinting`, `Hints`). They cost nothing of the ten words. The body is made from measures (`Build`) and given its skin while loading (`Idol`, about 0.3 s each, so make it on another thread). The pause shows its six words only to whoever opens it.
 - *From Session 06:* getting up out of the ground is there (`Mood.Rises`, 1.25 s), with earth that flies and a shake that can be felt. The first one to do so should have the whole picture to itself. On the toy land one may be looking elsewhere.
@@ -385,6 +389,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The endless tone, complete, with its resolution ready.
 - Music generated from flow, depth and basins, changing with each depth and in fights.
 - Full sound pass on weight, body, land, creatures and Silts. Mix and volume settings.
+- *From Session 08:* `Air` already sounds continuously beneath the land, in flight and through arrival, with wind, passing blows and the first falling tone. Keep its phase. `Breath` sends one stream to the mixer. The private desktop uses dummy audio. Test the signal and the transitions as well as counting buffer misses.
 - *From Session 04:* nothing sounds yet. `Traces` is the one place that hears of every step, landing, slam, skid and splash, with how hard it was, and it already asks for shaking and rumbling there. The volume becomes another word in the pause (`Choosing.Words`).
 - *From Session 05:* `Sinkers.News` and `Flights.News` say what came down where and how hard, and `Exchange.Came` how much is being drawn.
 - *From Session 06:* `Fray.News` says everything that happens in a fight, with how hard it was. The brief wants every blow that is coming to be heard as well: `Foe.Mood` becomes `Gathers` when one begins, and `Foe.Tell` says how far it is.

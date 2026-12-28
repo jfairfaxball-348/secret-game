@@ -46,7 +46,7 @@ public sealed partial class PlayScene : Node3D
     public Player? Player { get; private set; }
     public DirectionalLight3D Sun => Heavens.Sun;
     public Environment Environment => Heavens.Environment;
-    public ulong Silence() => _breath?.Silence() ?? 0;
+    public bool Silence() => _breath?.Silence() ?? false;
 
     /// <summary>
     /// The land: --land=voyage for one after another, as in play, --stay=seconds for how long on each if a bot plays or nobody does. Or only one: "made" for whatever a seed makes, a <see cref="Form"/>

@@ -23,13 +23,17 @@ public sealed partial class Main : Node
         if (main._ending) return;
         main._ending = true;
         tree.Paused = true;
-        ulong playing = main._scene.Silence();
-        if (playing == 0) { tree.Quit(code); return; }
-        ulong by = Time.GetTicksMsec() + 400;
+        // That worker may itself wait for a quiet interval to end before staging another land.
+        main._scene.Crossing?.Stop();
+        Rubbish.Wait();
+        if (!main._scene.Silence()) { tree.Quit(code); return; }
+        // Allow two complete mixer periods even with the slow dummy driver. Asking about a
+        // disposed object's id here makes another managed binding while the mixer drops it.
+        ulong by = Time.GetTicksMsec() + 250;
         tree.ProcessFrame += Done;
         void Done()
         {
-            if (IsInstanceIdValid(playing) && Time.GetTicksMsec() < by) return;
+            if (Time.GetTicksMsec() < by) return;
             tree.ProcessFrame -= Done;
             tree.Quit(code);
         }
@@ -47,8 +51,11 @@ public sealed partial class Main : Node
         if (options.Has("prices")) AddChild(new PriceList(scene, options.Size("size", new Vector2I(1920, 1080)), options.Text("only", "")));
         else if (options.Has("react")) AddChild(new Reaction(scene, options.Whole("react", 20), options.Frames("rates", [60, 30])));
         else if (options.Has("out"))
+        {
+            int landings = options.Whole("landings", 0);
             AddChild(new CaptureDirector(options.Text("out", ""), options.Frames("frames", [60]), options.Whole("columns", 3), options.Size("size", new Vector2I(1920, 1080)), options.Number("play", 0f), options.Has("draw-all"))
             {
+                Enough = landings > 0 ? () => scene.Player?.Landings >= landings : null,
                 Laps = scene.Player is { } player ? [player.Laps, scene.View.Laps, scene.View.Aside] : [scene.View.Laps, scene.View.Aside],
                 Facts = scene.Facts,
                 Doings = scene.Crossing is { } crossing ? (() => crossing.Doing, Crossing.Doings) : null,
@@ -56,6 +63,7 @@ public sealed partial class Main : Node
                 Crop = options.Numbers("crop") is [var left, var top, var wide, var tall] ? new Rect2I((int)left, (int)top, (int)wide, (int)tall) : null,
                 Slit = options.Numbers("slit") is [var x0, var y0, var x1, var y1] ? [new Vector2I((int)x0, (int)y0), new Vector2I((int)x1, (int)y1)] : null,
             });
+        }
         Rubbish.Clear();
         if (options.Has("collect")) Rubbish.AllTheTime(options.Whole("collect", 0), () => scene.Crossing is { Hands: true });
     }

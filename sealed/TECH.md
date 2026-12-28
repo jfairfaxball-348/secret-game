@@ -10,7 +10,7 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 |---|---|---|
 | `.\sg setup` | Fetches the pinned engine, SDK and export templates into `.local\tools`, checked by SHA-512. Once per clone. | 2 to 3 min |
 | `.\sg build` | Compiles everything, and prepares assets if any changed | 2 to 8 s |
-| `.\sg test` | Runs every test. `.\sg test Deep` runs those whose full name contains the word | 35 s |
+| `.\sg test` | Runs every test. `.\sg test Deep` runs those whose full name contains the word. `--built` skips the build, so use only after building the tests | 35 s |
 | `.\sg run` | Plays in real time on a private desktop and prints how smooth it was, also while the next land is made and while one gives way to another, where the time went, its slowest frames, how long each part of loading took, and what was drawn for the first time too late. `--seconds=15`. `--exported` plays the program that `sg export` has made: see "Traps", on code that runs for the first time. To compare with earlier sessions add `--land=toys`. To go through many lands add `--bot=average --stay=5`. Like everything that measures time, it says CAREFUL in the end if something else was using the processor | that + 5 s |
 | `.\sg capture NAME` | Saves chosen frames, one contact sheet and a report in `captures\NAME` | 5 to 15 s |
 | `.\sg export` | Builds the Windows program into `build\secret-game`, then proves five starts with no developer tools on the path: one as on a machine that has never seen the program, a second one, two side by side while rubbish is cleared all the time (see "Handing things to the engine"), of which one does every act and one goes over from land to land, and one without any option, in full screen, that is walked about in, paused and left by real key messages. Afterwards its settings must remember what was done | 95 s |
@@ -66,6 +66,7 @@ More options, for `capture` and `run`:
 | `--route=102` | Through the air only, let a bot steer for the middle, left and right in turn, taking on weight. Give any sequence of 0, 1 and 2. With `--bot` it does this by default. Without either the hands are yours. For the first departure almost at once try `--at=53,0,2,90` |
 | `--bot=diver` | Looks for an open edge on foot, jumps off, steers through the air and repeats. Waits `--stay=0.45` seconds after touching ground on each land. Takes little time to think. For a timed chain use `sg run --exported --seconds=300 --bot=diver --drop=1200 --weight=1`. Check `facts.landings`, `timing.slowest_including_bot_ms` and `timing.over_50_including_bot` in `captures/run/report.json` |
 | `--drop=1200` | Fix every distance in the air, 1200 to 6000 m. Without it the first is 1200, later ones are sometimes longer. `facts.dives` reports each complete crossing and `facts.flight` the one in progress |
+| `--landings=10` | End a timed run on this many actual contacts with the ground after a dive, or at `--seconds` if sooner. Check the count. The first arrival counts for nothing. The fourth launch in `sg export` uses this with 1, since deliberately clearing memory continuously varies the time to get there enormously |
 | `--hints` | Shows the hints in pictures too. They are off there, and on in `sg run` |
 | `--near=x,z,turn,distance,rise/...` | The distance the game is played at: looks at that place on the ground from that direction (degrees), with the figure standing there. Several places take turns of half a second. `--nobody` leaves the figure out |
 | `--do="pour:x,z,radius,m³/s@from-to; draw:x,z,reach,m³/s@from-to; press:x,z,radius,metres@from-to"` | Timed actions, in seconds of the land's own clock |
@@ -383,16 +384,27 @@ A step with everything around it takes 4 to 7 ms, and now and then 20 or more. S
 
 ## From one land to the next
 
-`game/src/Play/Crossing.cs`. As soon as one has arrived on a land, a thread of the lowest priority makes the next one, with everything that has to be worked out for the eye (`Staged`). That takes about a second. When whoever is played has gone over the edge and the haze before the eye has closed (`Player.Away`), everybody goes over to it, one part in each of eight frames or so (`LandView.Change`), and they come out of the haze 62 m above the new one (`Player.Arrive`). Whoever leaves before it is ready falls through haze until it is.
+`game/src/Play/Crossing.cs`. On arrival a single thread at the lowest priority makes the next three lands in succession, including the work for the eye (`Staged`). `Voyage.Below(departure, side)` names them. The first departure is 0, sides are 0 through 2 from left to right. `Voyage.Air` takes the seed of the land one left. In an empty scene with no traveller, `--stay` still walks the old list in order.
+
+1. After 1.3 s past the rim the land sleeps. `Player.Leave` borrows the figure, tether, veil and camera. The three `Outcrop` meshes take actual height, depth, shore, colour, facing and starting place from the finished lands. Nothing in the air requires the old land to run.
+2. `core/Play/Dive.cs` steps at 120 Hz, taking the same `Wish` as on foot. Move across or ahead, hang on jump, pour to brake or draw to fall faster. The bob points to the nearest of three centres, 123 m apart. At 286 m left the thread catches there. Swing until the thread shortens. In case preparation is exceptionally late the air continues at 646 m until all three can be offered, or at 140 m until the view has changed. `steps held` in the report counts every such step. Steering and the sound go on.
+3. While the thread shortens, `LandView.Change` puts the chosen land in place over several frames. `Descent` turns the air and eye together to match it. At 110 m left, through thin cloud, the live surface takes over from its likeness. At zero, 62 m over the starting place, `Player.Arrive` hands the actual speed and line back to ordinary play. `Onlooker.Begin` matches the last angle, distance and speed. One can still move before touching down.
 
 **It begins the same way.** Before there is any land there is `Staged.Nowhere`: a small round piece of rock with one sinker over it and one foe of each kind on it (`PlayScene.Others`), which has one of everything that will ever be drawn. The first pictures are drawn there with the haze closed, while the graphics driver prepares everything, and that takes so long that the first land is made meanwhile. After three pictures it is entered like any other. So nobody waits for the first land, whoever is played always comes out of the haze, and what would be drawn or run for the first time in play is done with. **Something new that is drawn on lands belongs on `Nowhere` too.**
 
 - **Nothing is built and nothing is taken apart.** All lands are drawn by the same shapes and materials. So there is no need for `Rubbish.Wait` here, and nothing new for the graphics driver.
 - **There is room from the start for the most there can be:** 40 sinkers, 16 others and all three kinds of their shapes. What is not needed is not shown. `LandMaker` makes no land with more.
 - **Whatever is new and belongs to a land** needs the same: room for the most of it made while loading, and a `Take()` that shows those of the land that is seen now. Call it in the function that `PlayScene` gives to `Crossing`. That runs while nobody works on any land, with `LandView.Seen` already the new one. What only remembers something of the old land needs a `Forget()`.
-- What somebody carries goes with them, to the unit (`Exchange.Enter`). `Playing.Enter` does the same for bots and tests, and `Playing.Arrive` lets them come down as in play, from 62 m (`Voyage.High`) and as fast as they fall.
+- What somebody carries goes with them, to the unit. On foot, `Exchange` owns it. In flight, `Dive.Carried + Thread + Rain + Lost` stays equal to the starting amount plus one vessel. Draw takes back the thread first. At handover `Dive.Arrive` settles the new balance in `Exchange` and sends the thread into the new land's `Flights`. Save before or after the handover. Counting both copies doubles the weight. `Playing.Arrive` still lets bots test the last 62 m alone.
 - `report.json` has the lands that a run went through, how long each took to make, at which try it was good, and how long going over to it took.
-- Pictures (`Exact`) wait for the next land, so that the same frame is always the same picture. Play never waits.
+- Pictures (`Exact`) wait for the new lands to be made before stepping, so the same frame gives the same picture. Use `sg run` to measure time. `timing.frame_ms` subtracts the thinking time of the bot on foot. The two fields ending in `including_bot_ms` and `including_bot` measure the full interval between render callbacks. The last PNG is encoded after the last measured frame.
+
+## Air and sound
+
+- `FallField` uses three multimeshes and the cloud shader. Stones are the very ones in `Dive.Stones`. The rims, distant falls, passing dust, droplets at the hand, chips from a blow and the great weight are drawn in the traveller's frame of reference. `Descent` and all three `Outcrop` nodes are already present for the first pictures at `Nowhere`.
+- `core/Sound/Air.cs` writes stereo in blocks of 96 samples at 24 kHz. `Breath` keeps one generator playing across all lands. Speed changes the loudness and rate of descent of six overlapping tones an octave apart. Wind shifts the noise to one side. Drawing and impacts change its colour. Pause stops the stream with the scene.
+- `sg test AirTests` exercises the actual samples. `sg run` uses the dummy audio driver. Inspect `facts.audio_frames` and `audio_skips`. The 0.13 s buffer leaves room for the driver's large mix periods. Forced collections can overwhelm it. Fixed-step captures omit the stream because their clock jumps over most pictures and stops to write the others.
+- At shutdown, stop the land worker before `Rubbish.Wait` or it may wait forever for `Rubbish.Quiet`. `Main.Finish` stops the sound and allows the mixer a quarter second to let go before quitting. Querying a disposed playback by id can create another binding as the last one is being freed. The fourth launch in `sg export` caught this.
 
 ## How it looks
 
@@ -541,6 +553,7 @@ It should teach one idea about weight, have one thing about it that is wrong, an
 | `Crosser.cs` | Walking from place to place, straight on or by a `Guide`. `sg walk` and `sg lands --deep` |
 | `Tinker.cs`, `Handiwork.cs` | Changing a land: the toy land with one list of things to do, a land that was made with what each of its machines is for. `sg tinker` |
 | `Fighter.cs` | Fighting, and with a `Scout` going from one place to the next until nobody is left, or leaving the land (`Leaves`). `sg spar`, and `--bot` in the engine |
+| `Diver.cs` | `Leave` heads for an open rim on foot. `Decide` steers for the selected land, goes round stones and can draw. They go through `Wish` just as the hands do |
 
 ## Hands, hints and the pause
 

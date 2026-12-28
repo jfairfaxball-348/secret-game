@@ -100,6 +100,25 @@ public sealed class OnlookerTests
     }
 
     [Fact]
+    public void A_fall_hugging_the_side_of_the_rock_stays_in_sight()
+    {
+        var land = new Place((_, _) => 0f, half: 12f);
+        var body = new Body { Weight = 0f };
+        body.Drop(new Vector3(0f, 0.1f, 12.004f));
+        var eye = new Onlooker(Sun);
+        eye.Begin(body, 0f);
+        for (int i = 0; i < 210; i++)
+        {
+            Vector3 before = eye.Eye;
+            body.Step(default, land);
+            eye.Step(body, land);
+            Assert.True(Vector3.Distance(before, eye.Eye) < 0.5f);
+            if (body.Lost > 0.55f) Assert.True(Sees(land, eye.Eye, body.At + 1.2f * Vector3.UnitY));
+        }
+        Assert.True(body.Lost > 1.3f);
+    }
+
+    [Fact]
     public void It_climbs_over_a_wall_that_comes_in_between()
     {
         // Running along a wall towards the eye's side: the wall is between them as soon as the body is behind it.

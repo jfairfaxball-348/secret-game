@@ -61,6 +61,8 @@ public sealed partial class CaptureDirector : Node
 
     /// <summary>What a scene knows at the end and wants in the report.</summary>
     public Func<Godot.Collections.Dictionary>? Facts { get; init; }
+    /// <summary>For a timed run that is to end at a particular moment, with the duration as a backstop.</summary>
+    public Func<bool>? Enough { get; init; }
 
     /// <param name="play">When above zero: ignore the frame list and play for this many real seconds.</param>
     /// <param name="drawAll">Draw every frame, for things that only move when drawn, such as particles.</param>
@@ -139,7 +141,7 @@ public sealed partial class CaptureDirector : Node
         if (_play > 0)
         {
             _log.Tick();
-            if (Report.SinceLaunch() - _firstPicture > _play * 1000 && Keep("last")) Finish();
+            if ((Enough?.Invoke() == true || Report.SinceLaunch() - _firstPicture > _play * 1000) && Keep("last")) Finish();
             return;
         }
         if (Slit is [var from, var to] && _frame >= _frames[0]) AddRow(from, to);

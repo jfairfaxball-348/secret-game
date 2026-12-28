@@ -23,17 +23,16 @@ public sealed partial class Breath : AudioStreamPlayer
         Stream = new AudioStreamGenerator { MixRate = Air.Rate, BufferLength = 0.13f };
     }
 
-    public ulong Silence()
+    public bool Silence()
     {
-        if (_playback == null) return 0;
-        ulong id = _playback.GetInstanceId();
+        if (_playback == null) return false;
         Stop();
         AudioStream stream = Stream;
         Stream = null;
         _playback.Dispose();
         _playback = null;
         stream.Dispose();
-        return id;
+        return true;
     }
 
     public override void _Process(double delta)

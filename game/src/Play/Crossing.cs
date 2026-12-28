@@ -53,7 +53,9 @@ public sealed partial class Crossing : Node
         _maker.Start();
     }
 
-    public override void _ExitTree()
+    public override void _ExitTree() => Stop();
+
+    public void Stop()
     {
         _quitting = true;
         _maker.Dispose();
