@@ -203,9 +203,9 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 **Done when**
 
-- [ ] Killing the process at 100 random moments never loses more than two seconds or corrupts a save.
-- [ ] A death site is still there, changed, many lands later.
-- [ ] Quit and resume restores position, fluid, enemies and speed.
+- [x] Killing the process at 100 random moments never loses more than two seconds or corrupts a save.
+- [x] A death site is still there, changed, many lands later.
+- [x] Quit and resume restores position, fluid, enemies and speed.
 
 ### Session 10: First critique
 
@@ -213,6 +213,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Fix the worst five. Cut what does not earn its place.
 - Tune movement, camera and combat against the feel numbers.
 - Rewrite sessions 11 to 14 if the evidence calls for it.
+- *From Session 09.* Watch a loss and a return as well as a win. Can you follow the two bodies as they part, see what the clay did to the land, and recognise the way back from high up? Try an unprompted draw by the old feet. For the long bot run use a fresh `--record=N` on a voyage so it includes continuous saving. The first two commands under “Trying a loss and a return” in `TECH.md` make a short repeatable case.
 - *From Session 04:* `sg walk --feel` prints how moving feels as a table. Compare with the one in the log of Session 04 before changing anything. For the 30 minutes, `--act=random:N` plays by itself, in the pause too.
 - *From Session 05:* a random run never leaves any more, so 30 minutes of one are possible. Three questions to begin with: does anybody find out that a sinker can be ridden or filled, does a pour go where one meant it to, and is there a reason to do any of it?
 - *From Session 06:* there is a reason now, but nobody's hands have felt a fight. Bots with one habit show that no single one wins everywhere, not that changing between them is fun. Look at these first: does anybody think of pouring on a foe without being told? Is it a pleasure to drain a `Toller`, or a wait? Is `Focus` ever needed? Does it matter that a sinker which hangs close to the eye is neither avoided nor seen through? `--bot=average` with `sg capture` shows whole fights as pictures.
@@ -231,6 +232,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Replace any title or menu: the program starts falling.
 - Create the character by what you steer into: build, proportions, material, cloth, one strange feature. Give a quiet way to alter it later.
 - First landing, and first pour taught without a tutorial.
+- *From Session 09.* Only a new book gets the opening. A traveller can be back on the first land with no departures. Persist the chosen measures and the appearance at the first death. Match the clay to its owner. The journey and visit formats are both at 1. Keep fixtures before changing either.
 - *From Session 08:* the very first arrival still begins 62 m over one land. `Descent` provides the air, `DivePose` the body and `Onlooker.Begin` the move into play. Change that first departure separately from subsequent choices. Rehearse all shapes in the first picture.
 - The turn: something gets up.
 - *From Session 04:* the program already starts with a fall, without a menu, and hints without words exist (`Hinting`, `Hints`). They cost nothing of the ten words. The body is made from measures (`Build`) and given its skin while loading (`Idol`, about 0.3 s each, so make it on another thread). The pause shows its six words only to whoever opens it.
@@ -248,6 +250,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Use-based growth for the body, with small physical signs.
 - Three gear slots, twelve distinct pieces, growth through use, changes of form at milestones.
 - Fit or absorb on the spot. No inventory.
+- *From Session 09.* Save changes to capacity and measures before restoring a vessel. The loader checks the capacity that was in force when the dive began. Test a restart with the thread paid out.
 - *From Session 04:* small signs on the body are cheap through `figure.gdshader`, which knows for every point of the skin where it lies on the resting body and how full it is. Other measures (`Build`) are other bodies with the same movements.
 - *From Session 06:* a piece for the hand can be another set of `SweepTuning`s, and what grows a changed copy of `FightTuning` (`with { ... }`): every `Fray` takes one. `sg spar` then says at once whether it makes any habit win everywhere.
 
@@ -308,6 +311,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The view into the depths: a wordless vertical map that is lovely to look at.
 - Benefits and tensions that travel downstream.
 - The Chorus: spreading, efficient and eerie.
+- *From Session 09.* `Journey.Past` has the latest immutable visit per seed. `Here` takes precedence over an earlier visit to the same place. At present only places with a body are offered again. Keep a way back by the cut thread. When reclaiming space account for every one of the four generations and the writer in progress.
 - *From Session 02:* overflow is counted exactly, fluid and silt apart, for every stretch of 8 cells of rim (`Grid.RimUnits`, `RimSiltUnits`, `StretchAt`).
 - *From Session 07:* the rim runs anywhere now, and is always 1024 places along closed lines (`Verge`), 128 stretches of 8. Where one lies is still in `StretchAt`.
 - *From Session 05:* what falls off in the air or inside a sinker is counted apart from the rim (`Flights.LostUnits`, `Sinkers.LostUnits`). A sinker that is pushed over the rim is `Gone`. It ought to come down on the land below.
@@ -322,6 +326,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 - Growth over real time with fast early gain and a flat tail. Handle clock changes safely.
 - Choose the single most interesting change and show it wordlessly.
+- *From Session 09.* Presently a restart costs zero steps. A chosen visit advances the land 160 steps while approaching. Keep a precise resume for brief interruptions, especially after the thread catches. Decide how to age the other lands once without modifying any file a backup names.
 - The gentle return after a long absence.
 - *From Session 02:* the full simulation covers 100 seconds of one land in about one second. It can fill in a few minutes, but not days.
 

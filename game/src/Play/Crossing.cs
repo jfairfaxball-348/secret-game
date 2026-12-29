@@ -41,6 +41,7 @@ public sealed partial class Crossing : Node
     public List<string> Told { get; } = [];
     public List<string> Dives { get; } = [];
     public int Which { get; private set; } = -1;
+    public double Elapsed => Which >= 0 && Player?.Waiting != true ? _book?.Seconds ?? 0 : 0;
     public LandView View { get; set; } = null!;
     public Action<Shard, Place?, bool> Settle { get; set; } = null!;
     public Action<Shard> Arrive { get; set; } = null!;
@@ -159,6 +160,9 @@ public sealed partial class Crossing : Node
                 {
                     (Which, _from, _form) = (open.Departures, open.From, open.Form);
                     View.Sleeps = true;
+                    // The rehearsal land shares the cast. Let its last Act finish
+                    // before replacing those vessels with the ones in the file.
+                    View.Settle();
                     Player!.Resume(open);
                     _book!.Check(open, Player, View);
                     for (int i = 0; i < 3; i++) Player.Air!.Offer(i, _made[i]!.Shard);

@@ -73,6 +73,33 @@ public class JourneyTests
         }
     }
 
+    [Fact]
+    public void The_blow_right_before_a_quit_is_not_given_twice()
+    {
+        Exchange vessel = new(new Land(new FlowGrid(32, 32)));
+        vessel.Carry(0.75f);
+        for (ulong seed = 1; seed <= 40; seed++)
+        {
+            Dive dive = new(seed, 1200f, vessel);
+            while (!dive.Done && dive.Blows == 0) dive.Step(default);
+            if (dive.Blows == 0) continue;
+            Assert.True(dive.Lost > 0 && dive.Broken >= 0);
+            Dive resumed = Dive.Load(dive.Save(), vessel);
+            Assert.Equal(dive.Save(), resumed.Save());
+            for (int step = 0; step < 18000 && !dive.Done; step++)
+            {
+                var wish = new Wish(Vector2.UnitX, Pour: step < 40 ? 1 : 0, Draw: step is > 50 and < 70 ? 1 : 0);
+                dive.Step(wish);
+                resumed.Step(wish);
+                if (step < 20 || step % 120 == 0) Assert.Equal(dive.Save(), resumed.Save());
+            }
+            Assert.True(dive.Done);
+            Assert.Equal(dive.Save(), resumed.Save());
+            return;
+        }
+        Assert.Fail("No blow to replay.");
+    }
+
     [Theory, InlineData(0), InlineData(1), InlineData(2)]
     public void Save_in_the_air_on_both_sides_of_the_catch_then_past_contact(int side)
     {

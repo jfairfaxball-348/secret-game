@@ -150,14 +150,16 @@ internal sealed partial class FallField : Node3D
     public void Unwound(Vector3 root, float time, float share)
     {
         if (share <= 0f) return;
-        for (int i = 0; i < 24; i++)
+        for (int i = 0; i < 56; i++)
         {
-            float t = (i + 0.5f) / 24f;
+            float t = (i + 0.5f) / 56f;
             float a = t * 5f + time * 0.39f;
-            float width = (1.65f - 0.65f * t) * share;
-            Vector3 p = root + new Vector3(MathF.Cos(a) * 9f * t, 145f * t, MathF.Sin(a) * 8f * t);
-            _near.Put(p, new(width, 4.3f, width), 0f, t, 6);
-            if (i % 4 == 3) _near.Put(p, new(width * 1.1f, 1.3f, width * 1.1f), 0f, t, 3);
+            float width = (2.85f - 0.9f * t) * share;
+            // Let the wind take the loose end out to one side. A vertical thread
+            // disappears end-on precisely when somebody is looking right at it.
+            Vector3 p = root + new Vector3((MathF.Cos(a) * 10f - 52f * t) * t, 145f * t, MathF.Sin(a) * 16f * t);
+            _near.Put(p, new(width, 2.5f, width), 0f, t, 6);
+            if (i % 8 == 7) _near.Put(p, new(width * 1.18f, 2.2f, width * 1.18f), 0f, t, 3);
         }
     }
 

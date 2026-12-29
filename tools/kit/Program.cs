@@ -12,6 +12,7 @@ return args[0] switch
     "state" => MachineState.Print(),
     "stage" => Stage.Run(rest),
     "interrupt" => Interrupt.Run(rest),
+    "match" => Matching.Run(rest),
     "bench" => Bench.Run(rest),
     "lab" => Lab.Run(rest),
     "lands" => Atlas.Run(rest),

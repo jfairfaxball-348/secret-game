@@ -53,9 +53,13 @@ public sealed partial class Main : Node
         else if (options.Has("out"))
         {
             int landings = options.Whole("landings", 0);
+            float until = options.Number("until", 0);
+            if (options.Has("until") && (!options.Has("record") || until <= 0 || scene.Player == null))
+                throw new System.ArgumentException("--until requires a positive time and --record.");
             AddChild(new CaptureDirector(options.Text("out", ""), options.Frames("frames", [60]), options.Whole("columns", 3), options.Size("size", new Vector2I(1920, 1080)), options.Number("play", 0f), options.Has("draw-all"))
             {
-                Enough = landings > 0 ? () => scene.Player?.Landings >= landings : null,
+                Enough = until > 0 ? () => scene.Crossing!.Elapsed >= until - 1e-6 :
+                    landings > 0 ? () => scene.Player?.Landings >= landings : null,
                 Laps = scene.Player is { } player ? [player.Laps, scene.View.Laps, scene.View.Aside] : [scene.View.Laps, scene.View.Aside],
                 Facts = scene.Facts,
                 Doings = scene.Crossing is { } crossing ? (() => crossing.Doing, Crossing.Doings) : null,

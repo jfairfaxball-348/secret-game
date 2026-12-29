@@ -36,7 +36,7 @@ internal static class Interrupt
             }
             else options.Add("--bot=" + (mode == "travel" ? "diver" : "average"));
             double restored = -1, last = -1;
-            int delay = 1050 + rng.Next(2951);
+            int delay = mode == "edge" ? 0 : 1050 + rng.Next(2951);
             bool before = false, after = false;
             string stage = "";
             int Cut(string line)
