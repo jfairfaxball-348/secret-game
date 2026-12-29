@@ -30,6 +30,27 @@ public sealed class OnlookerTests
     }
 
     [Fact]
+    public void One_thing_within_reach_keeps_both_hands_in_view_without_wandering_off()
+    {
+        var (body, eye) = Begin(Place.Flat);
+        eye.Heeds = new Vector2(0f, 4.6f);
+        for (int i = 0; i < 1200; i++)
+        {
+            var was = eye.Eye;
+            eye.Step(body, Place.Flat);
+            Assert.InRange(Vector3.Distance(eye.Eye, was), 0, 0.16f);
+            Vector3 look = Vector3.Normalize(eye.Target - eye.Eye);
+            foreach (Vector3 end in new[] { body.At, body.At + new Vector3(0f, 3f, 4.6f) })
+                Assert.True(Vector3.Dot(look, Vector3.Normalize(end - eye.Eye)) > MathF.Cos(eye.Fov * MathF.PI / 360f));
+        }
+        Assert.InRange(eye.Distance, 12f, 13f);
+        Assert.InRange(MathF.Abs(eye.Yaw), 0.38f, 0.50f);
+        eye.Throng = 1f;
+        for (int i = 0; i < 600; i++) eye.Step(body, Place.Flat);
+        Assert.True(eye.Distance > Onlooker.Usual);
+    }
+
+    [Fact]
     public void Up_on_the_stick_is_away_from_the_eye_and_right_is_right()
     {
         foreach (float yaw in new[] { 0f, 1f, -2.4f })

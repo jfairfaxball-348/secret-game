@@ -18,6 +18,7 @@ public sealed partial class SinkerView : Node3D
     {
         public readonly MeshInstance3D Lump = lump, Long = long_, Short = short_, Patch = patch;
         public Tow Tow = new(0);
+        public float Full, Change;
 
         public void Shows(bool so)
         {
@@ -52,6 +53,7 @@ public sealed partial class SinkerView : Node3D
         ShaderMaterial clay = Look("clay"), cord = Look("cord"), under = Look("under", 1);
         cord.SetShaderParameter("points", _points);
         cord.SetShaderParameter("soaked", 0.25f);
+        cord.SetShaderParameter("hanging", true);
         var kinds = new ArrayMesh[LoomWeight.Kinds];
         for (int k = 0; k < kinds.Length; k++) kinds[k] = Made(Ahead.Lumps[k].Result);
         ArrayMesh line = Lines.Tube();
@@ -84,6 +86,8 @@ public sealed partial class SinkerView : Node3D
             if (k >= _many) continue;
             SeenSinker s = _seen.SinkerAt(k);
             one.Tow = new Tow(k);
+            (one.Full, one.Change) = (s.Full, 0f);
+            one.Lump.SetInstanceShaderParameter(Change, 0f);
             one.Lump.SetInstanceShaderParameter(Size, s.Radius);
             foreach (MeshInstance3D part in (ReadOnlySpan<MeshInstance3D>)[one.Long, one.Short])
             {
@@ -106,7 +110,7 @@ public sealed partial class SinkerView : Node3D
         return new ArrayMesh().Take(arrays);
     }
 
-    private static readonly StringName Level = "level", Where = "where", Size = "size", Coarse = "coarse";
+    private static readonly StringName Level = "level", Where = "where", Size = "size", Coarse = "coarse", Change = "change";
 
     public override void _Process(double delta)
     {
@@ -131,6 +135,12 @@ public sealed partial class SinkerView : Node3D
             one.Lump.Transform = new Transform3D(new Basis(turned).Scaled(Vector3.One) * Basis.FromScale(new Vector3(s.Radius, s.Tall / LoomWeight.Tall, s.Radius)), at);
             // The height in the world up to which it is full. The level stays level, however it leans.
             one.Lump.SetInstanceShaderParameter(Level, at.Y + s.Tall * Mathf.Lerp(-0.10f, 1.08f, s.Full));
+            // A wet edge shows where fluid actually entered or left, even in the shade.
+            float before = one.Change;
+            one.Change = Math.Clamp(before * MathF.Exp(-dt * 6f) + (s.Full - one.Full) * 10f, -1f, 1f);
+            one.Full = s.Full;
+            if (MathF.Abs(one.Change) < 0.001f) one.Change = 0f;
+            if (before != one.Change) one.Lump.SetInstanceShaderParameter(Change, one.Change);
             Num3? over = s.Hung is { } hung ? new Num3(hung.X, Over, hung.Y) : null;
             one.Tow.Step(dt, s, new System.Numerics.Quaternion(turned.X, turned.Y, turned.Z, turned.W), _seen, over);
             Write(points.Slice(2 * k * Tow.Points, Tow.Points), one.Tow.Long, s.At);

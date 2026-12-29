@@ -29,6 +29,7 @@ public sealed partial class Traces : Node3D
     private readonly Likeness _likeness;
     private readonly Num3[] _dragged;
     private float _trail;
+    private bool _brim;
     private int _sprays;
 
     /// <summary>How much what is in whoever is played stirs, 0 to 1: a blow has just found them, or one more would be too much.</summary>
@@ -60,7 +61,7 @@ public sealed partial class Traces : Node3D
     {
         foreach (Swarm all in (System.ReadOnlySpan<Swarm>)[_prints, _breaks, _puffs, _clods, _drops]) all.Forget();
         System.Array.Clear(_dragged);
-        (_trail, Stirs) = (0f, 0f);
+        (_trail, Stirs, _brim) = (0f, 0f, false);
     }
 
     /// <summary>Call after every step of theirs.</summary>
@@ -70,6 +71,14 @@ public sealed partial class Traces : Node3D
         Bearing bearing = _who.Bearing;
         float w = body.Weight, now = _heavens.Now;
         Stirs = Mathf.Max(Stirs - Body.StepSeconds / 0.18f, 0.45f * Mathf.SmoothStep(0.86f, 0.93f, w) * (0.75f + 0.25f * Mathf.Sin(now * 11f)));
+        // Trying to draw when full squeezes the silver up through the clay once.
+        bool full = _who.Drawing > 0f && _who.Pouring == 0f && _who.Exchange.Weight >= 1f;
+        if (full && !_brim)
+        {
+            Stirs = 1f;
+            _controls.Rumble(0.05f, 0.28f, 0.11f);
+        }
+        _brim = full;
         foreach (Tale tale in _fray.News) Told(tale, now);
         foreach (Gout gout in _who.Exchange.Gouts) _drops.Fly(gout, now);
         foreach (Foe foe in _fray.Foes) if (foe.Mood != Mood.Gone || foe.Exchange.Gouts.Count > 0) Others(foe, _foes[foe.Which], now);

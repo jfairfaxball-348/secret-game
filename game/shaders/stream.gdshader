@@ -26,6 +26,13 @@ float strand(float turn, float born, float blur) {
 	return mix(textureLod(matter, vec2(turn * 0.25, born * 3.0), blur).b, textureLod(matter, vec2((turn - 1.0) * 0.25, born * 3.0), blur).b, share);
 }
 
+// A thick bead with a dark hollow just behind it. Both follow the age of the
+// actual parcels, including around bends. Exactly 19 pass in an eight-second turn.
+float bead(float born) {
+	float crest = cos(TAU * 19.0 * born);
+	return smoothstep(0.40, 1.0, crest);
+}
+
 void vertex() {
 	float age = UV.y * UV.y * (float(ROWS) - 3.0) * step_seconds;
 	float back = max((1.0 - blend) + age / step_seconds, 0.0);
@@ -55,6 +62,7 @@ void vertex() {
 	float flutes = strand(share, born, 3.0);
 	outwards = side * cos(turn) + front * sin(turn);
 	radius *= (0.72 + 0.56 * flutes) * mix(sqrt(smoothstep(0.0, 0.35, age)), 1.0, hand.w);
+	radius *= mix(0.89, 1.32, bead(born));
 	// Where it lands it spreads into what is there, on each side as low as that lies there.
 	vec3 edge = centre + outwards * radius;
 	vec4 here, along_x, along_z;
@@ -85,4 +93,6 @@ void fragment() {
 	sun_here = sunlit(world);
 	ALBEDO = silver_emission(flakes, folds, normal, flake, view, sky_at(reflect(-view, normal)), 1.0, 0.0)
 		+ sun_tint * sun_here * silver_lit(normal, flake, view, sun_towards, vec4(flakes, 0.95));
+	float glint = bead(born), hollow = bead(born - 0.012);
+	ALBEDO = ALBEDO * (0.86 - 0.60 * hollow) + glow_tint * glint * (0.40 + 0.50 * folds);
 }

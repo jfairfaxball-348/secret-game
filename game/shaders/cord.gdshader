@@ -8,6 +8,7 @@ render_mode unshaded, skip_vertex_transform;
 // UV: along and angle. UV2: which of the loose strands at its end, 0 for the cord itself, and how far along that strand.
 uniform sampler2D points : filter_nearest, repeat_disable; // a row for each cord
 uniform float soaked = 0.0;
+uniform bool hanging = false;
 instance uniform int row = 0;
 instance uniform float coarse = 1.0; // how many times as thick as that of a figure
 const float LAST = 30.0, WOUND = 12.0, FRAYS = 25.4;
@@ -51,6 +52,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (hanging && PROJECTION_MATRIX[3][3] < 0.5 && hides_hands(world, FRAGCOORD.xy, CAMERA_POSITION_WORLD)) discard;
 	// Three yarns twisted round each other.
 	float turns = UV.y * 3.0 - UV.x * mix(0.9, 2.6, step(WOUND, UV.x)), yarn = abs(fract(turns) - 0.5) * 2.0;
 	float seen = 1.0 - smoothstep(0.15, 0.6, fwidth(turns));

@@ -9,6 +9,7 @@ shader_type spatial;
 instance uniform float level = 0.0; // up to which height in the world it is full
 instance uniform float own = 0.0;   // a number of its own
 instance uniform float size = 1.5;  // the radius of its foot
+instance uniform float change = 0.0; // signed rise or fall of the wet edge
 const float TALL = 1.37;
 const float THUMB = 0.40;
 
@@ -40,19 +41,8 @@ vec4 clay_at(float often, float begins) {
 	return round_it * share.x + texture(matter, at.xz + begins + 0.37) * share.y + texture(matter, at.xy + begins + 0.61) * share.z;
 }
 
-// Whatever stands between the eye and whoever is played opens, more the nearer it is to the eye.
-bool in_the_way(vec2 pixel, vec3 eye) {
-	if (standing.w < 0.5) return false;
-	vec3 chest = standing.xyz + vec3(0.0, 1.0, 0.0), to = chest - eye, off = world - eye;
-	float far = length(to), along = dot(off, to) / far;
-	if (along > far - 0.5) return false;
-	float away = length(off - to / far * along), wide = 0.35 + 1.55 * along / far;
-	float seen = smoothstep(wide * 0.72, wide * 1.15, away + 0.25 * (texture(matter, pixel * 0.004).g - 0.5));
-	return seen < fract(52.9829189 * fract(dot(floor(pixel), vec2(0.06711056, 0.00583715)))) + 0.002;
-}
-
 void fragment() {
-	if (in_the_way(FRAGCOORD.xy, CAMERA_POSITION_WORLD)) discard;
+	if (PROJECTION_MATRIX[3][3] < 0.5 && hides_hands(world, FRAGCOORD.xy, CAMERA_POSITION_WORLD)) discard;
 	vec3 normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), view = normalize(CAMERA_POSITION_WORLD - world);
 	vec3 at = rest * size;
 	float blur = fwidth(at.y) + fwidth(at.x) + 0.002;
@@ -91,6 +81,13 @@ void fragment() {
 	float facing = max(dot(normal, view), 0.0);
 	vec3 rim = (sky_mist * 0.6 + sky_veil * 0.25) * pow(1.0 - facing, 3.0) * mix(0.25, 0.8, full);
 	EMISSION = glow_tint * (vein * (0.50 + 0.75 * near_level) + near_level * 0.10 + dish * 0.8) + rim;
+	// Silver catches in the turning grooves and leaks upwards along the cracks.
+	// Most of the seam goes dark once the contents have settled.
+	float lip = under + (plates.g - 0.5) * 0.105 + broad_crack * 0.065;
+	float seam = 1.0 - smoothstep(0.012, 0.032 + min(blur, 0.025), abs(lip));
+	float wetting = abs(change);
+	float runs = smoothstep(-0.48, -0.08, under) * (1.0 - smoothstep(0.12, 0.44, under));
+	EMISSION += glow_tint * (seam * (0.18 + 1.15 * wetting) + wetting * broad_crack * runs);
 	AO = 0.30 + 0.60 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
 }
 
