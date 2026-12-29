@@ -140,6 +140,10 @@ public sealed partial class LandView : Node3D, IShows
     /// <summary>The land that is shown, or the last one while it goes over to another. It may only be touched when <see cref="BeforeWork"/> says so.</summary>
     public Land Land => _land;
 
+    // Appended only in BeforeWork. Both the posture and the site are fixed.
+    public System.Collections.Generic.IReadOnlyList<Remnant> Remains => _land.Remains;
+    public long SeenSteps => _steps;
+
     public LandView(Staged staged, Heavens heavens)
     {
         Land land = _land = staged.Land;

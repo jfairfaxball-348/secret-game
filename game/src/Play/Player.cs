@@ -82,6 +82,8 @@ public sealed partial class Player : Node3D
         AddChild(_figure = new Figurine(Build.Default, heavens, view) { Inked = 1f });
         AddChild(_tether = new Tether(heavens, view));
         AddChild(_husk = new Figurine(_figure, heavens, view));
+        for (int i = 0; i < _stone.Length; i++)
+            view.AddChild(_stone[i] = new Figurine(_figure, heavens, view) { Visible = false });
         AddChild(_foes = new FoeView(fray, view, heavens));
         AddChild(_wakes = new Wakes(1 + Fray.Most, heavens));
         view.Know(_likeness.Picture);
@@ -105,6 +107,8 @@ public sealed partial class Player : Node3D
     /// <summary>Everybody here belongs to another land now. Call it while they are <see cref="Away"/>, once the others are on that one.</summary>
     public void Enter()
     {
+        Array.Clear(_shownSites);
+        foreach (Figurine figure in _stone) figure.Visible = false;
         _foes.Take();
         _traces.Forget();
         _wakes.Forget();
@@ -311,6 +315,7 @@ public sealed partial class Player : Node3D
         }
         _wakes.Send(share);
         _foes.Show(share);
+        ShowSites(at);
         var (eye, target, fov) = Filmed?.Invoke(at) ?? (Num3.Lerp(_before.Eye, _now.Eye, share).Out(), Num3.Lerp(_before.Target, _now.Target, share).Out(), Mathf.Lerp(_before.Fov, _now.Fov, share));
         _camera.Fov = fov;
         // Looking straight down a crack, keep the old bearing at the top of the picture.

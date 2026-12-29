@@ -44,6 +44,7 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
     private readonly FightTuning _t = tuning ?? FightTuning.Default;
     private readonly HashSet<int> _swept = [];
     private int _sweep = -1;
+    private Remnant? _clay;
     private float _time, _began = -9f, _fallen;
 
     public Somebody Who => who;
@@ -89,6 +90,7 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
     {
         (land, seed) = (other, luck);
         Foes.Clear();
+        _clay = null;
         News.Clear();
         _swept.Clear();
         (_sweep, _began, _fallen) = (-1, _time - 9f, 0f);
@@ -99,6 +101,11 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
     /// <summary>On the thread of whoever steps everybody, between two steps of the land.</summary>
     public void HandOver()
     {
+        if (_clay != null)
+        {
+            land.Remains.Add(_clay with { Began = land.Grid.Steps });
+            _clay = null;
+        }
         who.Exchange.HandOver();
         foreach (Foe foe in Foes) foe.Exchange.HandOver();
     }
@@ -449,6 +456,9 @@ public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tu
         float content = who.Exchange.Content, w = who.Exchange.Weight;
         if (content <= _t.Nothing)
         {
+            _clay = Remnant.Of(body, who.Bearing.Pose);
+            // Whatever the hands had called for must cease, even if the blow interrupted a draw.
+            who.Exchange.Want(new Order { Of = -1, Rides = -1 });
             who.Exchange.LoseAll(chest, Vector3.Zero);
             who.CastOff();
             who.Halt(0.14f);

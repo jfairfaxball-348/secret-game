@@ -14,6 +14,7 @@ uniform ivec2 arms = ivec2(4, 9); // the bones from the first to the last of the
 uniform float sways = 1.0;       // how much the slope of the level counts in those, for some reach far out
 uniform float inked = 0.0;       // how much darker it gets towards its edges than others do: whoever is played has to be found at a glance
 instance uniform int first = 0;      // the row of its first bone
+instance uniform float fired = 0.0;  // how much of the last silver has run out of the clay
 instance uniform float level = 1.0;  // up to which height of the figure at rest it is full
 instance uniform vec2 slosh = vec2(0.0); // how the level slopes, along x and z of the figure at rest
 instance uniform float stirs = 0.0;  // how much the silver in it stirs, 0 to 1: a blow has gone in, or it is about to strike
@@ -83,6 +84,16 @@ void fragment() {
 	EMISSION += glow_tint * stirs * (1.0 - smoothstep(0.05, 0.42 + min(blur * 26.0, 0.3), plates.r)) * (1.1 + 0.5 * sin(moment * 38.0 + rest.y * 14.0));
 	// Its own limbs keep some of the sky from it, most from below. Thin clay passes on what light there is, so that it is the palest thing in any shade.
 	AO = (0.35 + 0.45 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0)) * mix(1.7, 1.0, full);
+	if (fired > 0.0) {
+		// It hardens from the head down. The same bands that lie in the land run
+		// straight through the pose regardless of how it was bent.
+		float height = world.y - MODEL_MATRIX[3].y + 0.03 * plates.g;
+		float band = smoothstep(0.72, 0.88, sin(height * 37.0 + sin(height * 9.0)));
+		float dry = smoothstep(-0.16, 0.12, height - (1.0 - fired) * 2.1);
+		ALBEDO = mix(dark, mix(vec3(0.08, 0.09, 0.10), pale, 0.22 + 0.60 * band), dry);
+		EMISSION = rim * 0.48 + glow_tint * vein * (1.0 - dry) * 0.9;
+		ROUGHNESS = 0.92;
+	}
 }
 
 void light() {

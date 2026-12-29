@@ -20,7 +20,8 @@ public static class LandFile
     /// <summary>
     /// 1: Session 02. 2: Session 05, whatever stands on the land, hangs over it or flies, after everything else. 3: Session 07, where the land ends, after the kind of rim.
     /// </summary>
-    public const ushort Version = 3;
+    // 4: Session 09. The clay that stays, in the posture of the last blow.
+    public const ushort Version = 4;
     private const int HeadLength = 16;
     private const float PerFine = 256f;
     private static ReadOnlySpan<byte> Magic => "SGLD"u8;
@@ -50,6 +51,8 @@ public static class LandFile
         if (bytes.Length < HeadLength || !bytes[..4].SequenceEqual(Magic)) throw new InvalidDataException("This is not a saved land.");
         ushort version = BinaryPrimitives.ReadUInt16LittleEndian(bytes[4..]);
         if (version > Version) throw new InvalidDataException($"This land was saved by a newer version ({version}).");
+        if (version == 0 || BinaryPrimitives.ReadInt32LittleEndian(bytes[12..]) is < 0 or > 128 * 1024 * 1024)
+            throw new InvalidDataException("Invalid land version or size.");
         if (BinaryPrimitives.ReadUInt32LittleEndian(bytes[8..]) != Checksum.Crc32(bytes[12..])) throw new InvalidDataException("This saved land is damaged.");
         var plain = new byte[BinaryPrimitives.ReadInt32LittleEndian(bytes[12..])];
         using (var unpack = new BrotliStream(new MemoryStream(bytes[HeadLength..].ToArray()), CompressionMode.Decompress)) unpack.ReadExactly(plain);
@@ -89,6 +92,8 @@ public static class LandFile
             foreach (float v in (ReadOnlySpan<float>)[l.At.X, l.At.Y, l.At.Z, l.Speed.X, l.Speed.Y, l.Speed.Z, l.Radius, l.Age]) w.Write(v);
             w.Write(l.Units);
         }
+        w.Write(land.Remains.Count);
+        foreach (Remnant site in land.Remains) site.Write(w);
     }
 
     /// <summary>These are not whole numbers, so they are written bit by bit as they are.</summary>
@@ -153,6 +158,9 @@ public static class LandFile
                 At = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), Speed = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()),
                 Radius = r.ReadSingle(), Age = r.ReadSingle(), Units = r.ReadInt64(),
             });
+        if (version >= 4)
+            for (int i = r.ReadInt32(); i > 0; i--) land.Remains.Add(Remnant.Read(r));
+        if (r.BaseStream.Position != r.BaseStream.Length) throw new InvalidDataException("Unexpected land data.");
         return land;
     }
 

@@ -19,6 +19,7 @@ public sealed class Land
     public readonly FlowGrid Grid;
     public readonly List<Spring> Springs = [];
     public readonly List<Drain> Drains = [];
+    public readonly List<Remnant> Remains = [];
     /// <summary>Whatever stands on this land, or hangs over it, and holds weight of its own.</summary>
     public readonly Sinkers Sinkers;
     /// <summary>Fluid that has been thrown and is still in the air.</summary>
@@ -123,6 +124,7 @@ public sealed class Land
         foreach (Spring s in Springs) SprungUnits += Grid.Pour(CellX(s.X), CellY(s.Y), Cells(s.Radius), s.UnitsPerStep);
         foreach (Drain d in Drains)
             if (!Sinkers.Stop(d)) DrainedUnits += Grid.Draw(CellX(d.X), CellY(d.Y), Cells(d.Radius), d.UnitsPerStep);
+        foreach (Remnant site in Remains) site.Step(this);
         Flights.Step();
         Sinkers.Block();
         Grid.Step();
@@ -140,6 +142,11 @@ public sealed class Land
         foreach (Spring s in Springs) Mix((ulong)s.UnitsPerStep);
         foreach (Drain d in Drains) Mix((ulong)d.UnitsPerStep);
         foreach (long total in (long[])[PouredUnits, DrawnUnits, SprungUnits, DrainedUnits]) Mix((ulong)total);
+        foreach (Remnant site in Remains)
+        {
+            Mix((ulong)site.Began);
+            foreach (float v in (ReadOnlySpan<float>)[site.At.X, site.At.Y, site.At.Z, site.Ahead.X, site.Ahead.Y]) Mix(BitConverter.SingleToUInt32Bits(v));
+        }
         Sinkers.Mix(Mix);
         Flights.Mix(Mix);
         return h;
