@@ -32,6 +32,7 @@ public sealed partial class Toller(int which, Land land, SeenLand seen, FightTun
         if (Exchange.Weight < Tuning.Full && Ground.DepthAt(Tip.X, Tip.Z) > 0.08f && Mood is Mood.Seeks or Mood.Rests) Drinking = 0.17f;
         if (Mood != Mood.Seeks)
         {
+            if (Mood == Mood.Gathers && !Other && Tell >= Fight.BellHigh && Loose(fray)) return;
             Blows(fray, Other ? 0.6f : 0.82f, at =>
             {
                 var off = new Vector2(at.X - Bulk.At.X, at.Z - Bulk.At.Z);
@@ -54,6 +55,25 @@ public sealed partial class Toller(int which, Land land, SeenLand seen, FightTun
         }
         if (far > 2.6f) Go(way, 1f);
         else { Bulk.Turn(way, Tuning.Turns.At(Weight)); Stand(); }
+    }
+
+    // For a moment the head hangs free. Take the weight out of it then, before it starts down.
+    // A full body has no room for that rush. The low sweep never lifts the head clear.
+    private bool Loose(Fray fray)
+    {
+        Somebody who = fray.Who;
+        if (who.Aim.Out != Which || who.Drawing < Fight.BellPull || who.Halts > 0f ||
+            Vector3.DistanceSquared(At, who.Body.At) > Fight.BellReach * Fight.BellReach ||
+            who.Exchange.Most - who.Exchange.Content < Fight.BellRush || Exchange.Content < Fight.BellRush) return false;
+
+        Vector3 to = who.Body.At + Vector3.UnitY - Tip;
+        Vector3 way = to / MathF.Max(to.Length(), 0.01f);
+        Exchange.Lose(Fight.BellRush, Tip, to / 0.24f + Vector3.UnitY * (0.12f * Flights.Pull), into: who.Exchange);
+        fray.Tell(What.Robbed, Which, Fray.Player, Tip, way, 0.9f, Fight.BellRush);
+        Cheated();
+        Halt(0.075f);
+        Stand();
+        return true;
     }
 
     private void Idle()

@@ -16,7 +16,7 @@ public sealed record BodyTuning
     /// <summary>How quickly it gets going, m/s².</summary>
     public ByWeight Speeding { get; init; } = new(62f, 58f, 30f);
     /// <summary>How quickly it stops when nothing is asked of it. The light one slides on a little, the heavy one is planted.</summary>
-    public ByWeight Stopping { get; init; } = new(30f, 50f, 62f);
+    public ByWeight Stopping { get; init; } = new(50f, 60f, 68f);
     /// <summary>How quickly speed above a run is lost, such as after a slip.</summary>
     public ByWeight Calming { get; init; } = new(9f, 16f, 26f);
     /// <summary>How fast it turns to where it is going, radians a second.</summary>

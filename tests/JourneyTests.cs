@@ -73,6 +73,47 @@ public class JourneyTests
         }
     }
 
+    [Theory, InlineData(1), InlineData(2), InlineData(3)]
+    public void A_bot_can_catch_the_bell_and_strike_on_a_bank_even_across_both_quits(int seed)
+    {
+        var (number, form) = new Voyage((ulong)seed)[0];
+        Shard shard = LandMaker.Make(number, form);
+        var start = shard.Start;
+        Playing live = new(shard.Land, start.X, start.Y, weight: 0.33f);
+        live.For(0.3f);
+        Foe foe = live.Fray.Add(Kind.Toller, start.X, start.Y + 3.2f, awake: true, facing: MathF.PI);
+        long all = live.Everything;
+        for (int i = 0; i < 60 && foe.Tell < 0.55f; i++) live.Step(default);
+        Assert.Equal(Mood.Gathers, foe.Mood);
+        Playing Reload() => Open(JourneyFile.Read(JourneyFile.Write(Take(shard, live, (int)live.Land.Grid.Steps), 1)));
+        var copy = Reload();
+        bool opened = false, struck = false;
+        for (int i = 0; i < 54; i++)
+        {
+            Deeds press = i == 15 ? Deeds.Heavy : Deeds.None;
+            var wish = new Wish(default, press, press, Draw: i < 14 ? 1f : 0f);
+            var input = wish;
+            live.Let(() =>
+            {
+                struck |= live.Fray.News.Any(t => t.Who == foe.Which && t.What == What.Struck);
+                Wish send = input;
+                input = input.Again;
+                return send;
+            });
+            copy.Step(wish);
+            if (!opened && foe.Mood == Mood.Open)
+            {
+                Same(live, copy);
+                copy = Reload(); // the direct transfer has been ordered, but has not yet run
+                opened = true;
+            }
+        }
+        Assert.True(opened);
+        Assert.True(struck);
+        Assert.Equal(all, live.Everything);
+        Same(live, copy);
+    }
+
     [Fact]
     public void The_blow_right_before_a_quit_is_not_given_twice()
     {

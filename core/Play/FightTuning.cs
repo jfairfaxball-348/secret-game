@@ -111,6 +111,12 @@ public sealed record FightTuning
     /// <summary>How fast they draw out of somebody, as a share of the usual, and from how far away.</summary>
     public float Drains { get; init; } = 0.5f;
     public float DrainsFrom { get; init; } = 4.8f;
+    /// <summary>At the top of its lift the bell can be pulled loose. Share of the lift, distance between feet,
+    /// least draw and room needed for the rush into the hands, in m³.</summary>
+    public float BellHigh { get; init; } = 0.72f;
+    public float BellReach { get; init; } = 4.1f;
+    public float BellPull { get; init; } = 0.65f;
+    public float BellRush { get; init; } = 8f;
     /// <summary>From how far away they can turn to somebody on purpose, and when they lose them again.</summary>
     public float Heeds { get; init; } = 17f;
     public float Forgets { get; init; } = 24f;

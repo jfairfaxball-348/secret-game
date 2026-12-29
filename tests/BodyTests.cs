@@ -65,6 +65,17 @@ public sealed class BodyTests
         Assert.Equal(Stance.Stand, body.Stance);
     }
 
+    [Theory, MemberData(nameof(Weights))]
+    public void Letting_go_on_a_bank_stops_even_an_empty_runner_in_a_metre(float weight)
+    {
+        Body body = Standing(weight, Place.Flat);
+        Go(body, Place.Flat, 0.5f, new Wish(On));
+        float bank = body.At.X;
+        Go(body, Place.Flat, 0.22f, default);
+        Assert.InRange(body.At.X - bank, 0.1f, 1f);
+        Assert.Equal(0f, body.Speed.X, 3);
+    }
+
     [Fact]
     public void It_answers_in_the_very_step_in_which_it_is_asked()
     {

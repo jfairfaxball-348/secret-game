@@ -59,6 +59,41 @@ public class FrayTests
         }
     }
 
+    [Theory]
+    [InlineData(0.33f, 1f, 0.60f, 1.15f, true)]
+    [InlineData(0.33f, 0.4f, 0.60f, 1.15f, false)]
+    [InlineData(0.33f, 1f, 0f, 0.45f, false)]
+    [InlineData(0.33f, 1f, 1.2f, 1.5f, false)]
+    [InlineData(0.92f, 1f, 0.60f, 1.15f, false)]
+    public void Pulling_down_the_raised_bell_takes_room_and_a_firm_draw(float weight, float pull, float from, float to, bool works)
+    {
+        Playing play = On(weight);
+        Foe foe = play.Fray.Add(Kind.Toller, 0f, 3.55f, awake: true, facing: MathF.PI);
+        long all = play.Everything;
+        for (int i = 0; i < 40 && foe.Mood == Mood.Seeks; i++) play.Step(default);
+        Assert.Equal(Mood.Gathers, foe.Mood);
+        Assert.False(foe.Other);
+        float began = play.Seconds;
+        var tales = Tales(play, 1.6f, () => new Wish(default, Draw: play.Seconds - began >= from && play.Seconds - began < to ? pull : 0f));
+        Assert.Equal(all, play.Everything);
+        Assert.Equal(works, foe.Mood == Mood.Open);
+        Assert.Equal(works ? 1 : 0, tales.Count(t => t.What == What.Robbed && t.Who == foe.Which && t.By == Fray.Player));
+        Assert.Equal(!works, tales.Any(t => t.What == What.Fell));
+        if (works) Assert.True(play.Exchange.Content > weight * play.Exchange.Most + T.BellRush);
+    }
+
+    [Fact]
+    public void The_low_sweep_cannot_be_pulled_out_of_the_air()
+    {
+        Playing play = On(0.33f);
+        Foe foe = play.Fray.Add(Kind.Toller, 0f, 2.5f, awake: true);
+        for (int i = 0; i < 50 && foe.Mood == Mood.Seeks; i++) play.Step(default);
+        Assert.True(foe.Other);
+        var tales = Tales(play, 1.8f, () => new Wish(default, Draw: 1f));
+        Assert.DoesNotContain(tales, t => t.What == What.Robbed);
+        Assert.Contains(tales, t => t.What == What.Struck && t.Who == Fray.Player);
+    }
+
     [Fact]
     public void The_same_fight_goes_the_same_way_twice()
     {
