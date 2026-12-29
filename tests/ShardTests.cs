@@ -87,6 +87,18 @@ public class ShardTests
         Assert.True(wrong.Count <= 1, string.Join("\n", wrong));
     }
 
+    [Theory]
+    [InlineData(1, Form.Stair)]
+    [InlineData(12, Form.Dunes)]
+    public void The_climb_works_from_a_bank_below_the_first_step_and_over_a_rounded_lip(int seed, Form form)
+    {
+        var shard = LandMaker.Make((ulong)seed, form);
+        int which = Enumerable.Range(0, shard.Works.Count).First(i => shard.Works[i].Work == Work.Mesa);
+        Handiwork.Result result = Handiwork.Try(shard, which, (ulong)seed);
+        Assert.True(result.Done, string.Join("\n", result.Diary));
+        Assert.Equal(0, shard.Land.Unaccounted);
+    }
+
     [Fact]
     public void Somebody_who_goes_to_everybody_on_a_land_gets_rid_of_them()
     {

@@ -41,6 +41,7 @@ public sealed partial class Crossing : Node
     public List<string> Told { get; } = [];
     public List<string> Dives { get; } = [];
     public int Which { get; private set; } = -1;
+    public int Writes => _book?.Writes ?? 0;
     public double Elapsed => Which >= 0 && Player?.Waiting != true ? _book?.Seconds ?? 0 : 0;
     public LandView View { get; set; } = null!;
     public Action<Shard, Place?, bool> Settle { get; set; } = null!;

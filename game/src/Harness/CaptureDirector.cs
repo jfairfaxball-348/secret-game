@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using SecretGame.Game.Play;
 using SecretGame.Game.World;
 
 namespace SecretGame.Game.Harness;
@@ -64,6 +65,12 @@ public sealed partial class CaptureDirector : Node
     /// <summary>For a timed run that is to end at a particular moment, with the duration as a backstop.</summary>
     public Func<bool>? Enough { get; init; }
 
+    /// <summary>During a long trial, record progress and memory once a second without keeping a history in memory.</summary>
+    public PlayScene? Watch { get; init; }
+    private StreamWriter? _watch;
+    private double _seconds;
+    private int _nextSample = 1;
+
     /// <param name="play">When above zero: ignore the frame list and play for this many real seconds.</param>
     /// <param name="drawAll">Draw every frame, for things that only move when drawn, such as particles.</param>
     public CaptureDirector(string folder, int[] frames, int columns, Vector2I size, float play, bool drawAll)
@@ -83,7 +90,12 @@ public sealed partial class CaptureDirector : Node
         Directory.CreateDirectory(_folder);
         // The scene waits until the window has its final size, so that frame 1 is always its first step.
         GetTree().Paused = true;
-        _log = new FrameLog(GetViewport(), Laps) { Doings = Doings, Apart = Apart };
+        _log = new FrameLog(GetViewport(), Laps) { Doings = Doings, Apart = Apart, Capacity = Watch == null ? int.MaxValue : 8192 };
+        if (Watch != null)
+        {
+            _watch = new StreamWriter(Path.Combine(_folder, "watch.csv")) { AutoFlush = true };
+            _watch.WriteLine("second,frame,elapsed,writes,landings,left,x,y,z,weight,pour,draw,paused,managed,after_gc,gen2,resident,private,video");
+        }
         Fit();
         RenderingServer.FramePostDraw += AfterDraw;
     }
@@ -91,6 +103,7 @@ public sealed partial class CaptureDirector : Node
     public override void _ExitTree()
     {
         RenderingServer.FramePostDraw -= AfterDraw;
+        _watch?.Dispose();
         RenderingServer.RenderLoopEnabled = true;
     }
 
@@ -98,7 +111,24 @@ public sealed partial class CaptureDirector : Node
     {
         if (!_ready || _done) return;
         _frame++;
+        if (_watch != null && (_seconds += delta) >= _nextSample)
+        {
+            _nextSample++;
+            Observe(Watch!, _watch);
+        }
         RenderingServer.RenderLoopEnabled = _drawAll || Enough?.Invoke() == true || _next >= _frames.Length || _frames[_next] - _frame <= Lead || Slit != null && _next > 0;
+    }
+
+    private void Observe(PlayScene scene, StreamWriter writer)
+    {
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        var at = scene.Player?.Body.At ?? default;
+        var who = scene.Player?.Fray.Who;
+        var gc = GC.GetGCMemoryInfo();
+        ulong video = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed);
+        writer.Write(FormattableString.Invariant($"{_seconds:F3},{_frame},{scene.Crossing?.Elapsed ?? 0:F3},{scene.Crossing?.Writes ?? 0},{scene.Player?.Landings ?? 0},{scene.Player?.Air?.Flight?.Left ?? -1:F2},"));
+        writer.Write(FormattableString.Invariant($"{at.X:F3},{at.Y:F3},{at.Z:F3},{scene.Player?.Body.Weight ?? 0:F4},{who?.Pouring ?? 0:F2},{who?.Drawing ?? 0:F2},{GetTree().Paused},"));
+        writer.WriteLine(FormattableString.Invariant($"{GC.GetTotalMemory(false)},{gc.HeapSizeBytes - gc.FragmentedBytes},{GC.CollectionCount(2)},{process.WorkingSet64},{process.PrivateMemorySize64},{video}"));
     }
 
     private void Fit()

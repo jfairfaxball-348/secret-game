@@ -14,10 +14,15 @@ public sealed class FrameLog
     /// <summary>One number for each part of each frame, frame after frame.</summary>
     private readonly List<double> _parts = [];
     private readonly Laps[] _laps;
+    private readonly int _width;
     private readonly Rid _viewport;
     private long _last, _bytes;
-    private double _slowest;
-    private int _long;
+    private double _slowest, _worst;
+    private int _long, _over, _hitches, _seen;
+    private readonly List<int> _numbers = [];
+    private readonly Random _pick = new(1);
+    /// <summary>For a long watch keep a uniform sample for percentiles. Counts and worst frame still cover the entire run.</summary>
+    public int Capacity { get; init; } = int.MaxValue;
     private int _collections, _large;
     private TimeSpan _paused;
 
@@ -45,11 +50,12 @@ public sealed class FrameLog
     public FrameLog(Viewport viewport, params Laps[] laps)
     {
         _laps = laps;
+        _width = laps.Sum(l => l.Taken.Length);
         _viewport = viewport.GetViewportRid();
         RenderingServer.ViewportSetMeasureRenderTime(_viewport, true);
     }
 
-    public int Count => _frame.Count;
+    public int Count => _seen;
 
     public void Clear()
     {
@@ -60,11 +66,12 @@ public sealed class FrameLog
         _late.Clear();
         _doing.Clear();
         _last = 0;
-        (_slowest, _long) = (0, 0);
+        _numbers.Clear();
+        (_slowest, _worst, _long, _over, _hitches, _seen) = (0, 0, 0, 0, 0, 0);
     }
 
     /// <summary>Managed memory allocated on this thread per frame. Should stay near zero in play: rubbish makes pauses.</summary>
-    private double KilobytesPerFrame => _frame.Count == 0 ? 0 : (GC.GetAllocatedBytesForCurrentThread() - _bytes) / 1024.0 / _frame.Count;
+    private double KilobytesPerFrame => Count == 0 ? 0 : (GC.GetAllocatedBytesForCurrentThread() - _bytes) / 1024.0 / Count;
 
     /// <summary>Call once a frame.</summary>
     public void Tick()
@@ -73,7 +80,7 @@ public sealed class FrameLog
         for (int k = 0; k < Preparing.Length; k++)
         {
             ulong count = RenderingServer.GetRenderingInfo(Preparing[k].Count);
-            if (_last != 0 && count > _prepared[k]) _late.Add($"frame {_frame.Count}: {count - _prepared[k]} for {Preparing[k].For}");
+            if (_last != 0 && count > _prepared[k]) _late.Add($"frame {Count}: {count - _prepared[k]} for {Preparing[k].For}");
             _prepared[k] = count;
         }
         if (_last != 0)
@@ -81,11 +88,13 @@ public sealed class FrameLog
             double raw = Stopwatch.GetElapsedTime(_last, now).TotalMilliseconds;
             _slowest = Math.Max(_slowest, raw);
             if (raw > 50) _long++;
-            _frame.Add(raw - (Apart?.Invoke() ?? 0));
-            _cpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeCpu(_viewport) + RenderingServer.GetFrameSetupTimeCpu());
-            _gpu.Add(RenderingServer.ViewportGetMeasuredRenderTimeGpu(_viewport));
-            foreach (Laps laps in _laps) foreach (double taken in laps.Taken) _parts.Add(taken);
-            _doing.Add(Doings?.Now() ?? 0);
+            double took = raw - (Apart?.Invoke() ?? 0);
+            _worst = Math.Max(_worst, took);
+            if (took > 16.8) _over++;
+            if (took > 50) _hitches++;
+            int index = _seen++;
+            int slot = index < Capacity ? index : _pick.Next(_seen);
+            if (slot < Capacity) Sample(slot, index, took);
         }
         else
         {
@@ -95,14 +104,32 @@ public sealed class FrameLog
         _last = now;
     }
 
+    private void Sample(int slot, int index, double took)
+    {
+        static void Put<T>(List<T> list, int at, T value)
+        {
+            if (at == list.Count) list.Add(value);
+            else list[at] = value;
+        }
+
+        Put(_numbers, slot, index);
+        Put(_frame, slot, took);
+        Put(_cpu, slot, RenderingServer.ViewportGetMeasuredRenderTimeCpu(_viewport) + RenderingServer.GetFrameSetupTimeCpu());
+        Put(_gpu, slot, RenderingServer.ViewportGetMeasuredRenderTimeGpu(_viewport));
+        int part = slot * _width;
+        foreach (Laps laps in _laps) foreach (double taken in laps.Taken) Put(_parts, part++, taken);
+        Put(_doing, slot, Doings?.Now() ?? 0);
+    }
+
     public Godot.Collections.Dictionary Summary() => new()
     {
-        ["frames"] = _frame.Count,
-        ["frame_ms"] = Spread(_frame),
+        ["frames"] = Count,
+        ["sampled_frames"] = _frame.Count,
+        ["frame_ms"] = Spread(_frame, _worst),
         ["render_cpu_ms"] = Spread(_cpu),
         ["render_gpu_ms"] = Spread(_gpu),
-        ["over_16_7_ms"] = _frame.FindAll(t => t > 16.8).Count,
-        ["over_50_ms"] = _frame.FindAll(t => t > 50).Count,
+        ["over_16_7_ms"] = _over,
+        ["over_50_ms"] = _hitches,
         ["slowest_including_bot_ms"] = Math.Round(_slowest, 3),
         ["over_50_including_bot"] = _long,
         ["managed_kb_per_frame"] = Math.Round(KilobytesPerFrame, 2),
@@ -146,18 +173,18 @@ public sealed class FrameLog
         var lines = new Godot.Collections.Array<string>();
         int parts = _laps.Sum(l => l.Names.Length);
         foreach (int i in Enumerable.Range(0, _frame.Count).OrderByDescending(i => _frame[i]).Take(5))
-            lines.Add(FormattableString.Invariant($"frame {i}: {_frame[i]:F1} ms, preparing to draw {_cpu[i]:F1}, graphics {_gpu[i]:F1}, parts as above {string.Join(" + ", _parts.Skip(i * parts).Take(parts).Select(t => t.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)))}"));
+            lines.Add(FormattableString.Invariant($"frame {_numbers[i]}: {_frame[i]:F1} ms, preparing to draw {_cpu[i]:F1}, graphics {_gpu[i]:F1}, parts as above {string.Join(" + ", _parts.Skip(i * parts).Take(parts).Select(t => t.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)))}"));
         return lines;
     }
 
     public double MedianGpu => Percentile(_gpu, 0.5);
     public double MedianFrame => Percentile(_frame, 0.5);
 
-    private static Godot.Collections.Dictionary Spread(List<double> values) => new()
+    private static Godot.Collections.Dictionary Spread(List<double> values, double? worst = null) => new()
     {
         ["median"] = Math.Round(Percentile(values, 0.5), 3),
         ["p99"] = Math.Round(Percentile(values, 0.99), 3),
-        ["max"] = Math.Round(Percentile(values, 1.0), 3),
+        ["max"] = Math.Round(worst ?? Percentile(values, 1.0), 3),
     };
 
     private static double Percentile(List<double> values, double p)

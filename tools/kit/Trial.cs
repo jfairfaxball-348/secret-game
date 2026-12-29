@@ -156,6 +156,12 @@ internal sealed class Trial
         int fell = all.Sum(t => t.Trips.Count(j => j.Trip.Fell)), trips = all.Sum(t => t.Trips.Count);
         int[] blind = Enumerable.Range(0, all.Length).OrderByDescending(i => all[i].Trips.Max(j => j.Trip.Look.Longest)).Take(4).ToArray();
         Console.WriteLine($"{fell} of {trips} fell off on the way. The eye did not see whoever went there for {100f * looks.Average(l => l.Hidden):F2}% of the time, and longest on {string.Join(", ", blind.Select(i => $"{names[i]} ({all[i].Trips.Max(j => j.Trip.Look.Longest):F1} s)"))}.");
+        if (fell > 0)
+        {
+            var falls = all.SelectMany((trial, i) => trial.Trips.Where(j => j.Trip.Fell)
+                .Select(j => $"{names[i]} at weight {j.Weight:F2} after {j.Trip.Seconds:F2} s"));
+            Console.WriteLine($"Falls on {string.Join(", ", falls.Take(12))}.");
+        }
         int[] woke = Enumerable.Range(0, all.Length).Where(i => all[i].Woke.Length > 0).ToArray(), strayed = Enumerable.Range(0, all.Length).Where(i => all[i].Strayed > 2f).ToArray();
         Console.WriteLine($"{all.Sum(t => t.Woke.Length)} of {all.Sum(t => t.Lie)} got up although nobody came: {string.Join("; ", woke.Take(12).Select(i => $"{names[i]} {string.Join(", ", all[i].Woke)}"))}");
         Console.WriteLine($"Whoever came down as heavy as can be and then did nothing ended more than 2 m away on {strayed.Length}: {string.Join(", ", strayed.OrderByDescending(i => all[i].Strayed).Take(12).Select(i => $"{names[i]} {all[i].Strayed:F1} m"))}");

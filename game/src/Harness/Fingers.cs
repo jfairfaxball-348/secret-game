@@ -30,6 +30,9 @@ public sealed partial class Fingers : Node
     private readonly List<Doing> _parts = [];
     private readonly Dictionary<Source, float> _now = [], _next = [];
     private double _time;
+    private Rng _random;
+    private double _inventAt = double.PositiveInfinity;
+    private double _pausedFor;
 
     public Fingers(Controls controls, string script, Device by)
     {
@@ -39,7 +42,8 @@ public sealed partial class Fingers : Node
         ProcessMode = ProcessModeEnum.Always;
         if (script.StartsWith("random:"))
         {
-            Invent(Rng.For(ulong.Parse(script[7..], CultureInfo.InvariantCulture), "fingers"));
+            _random = Rng.For(ulong.Parse(script[7..], CultureInfo.InvariantCulture), "fingers");
+            _inventAt = 0.5;
             return;
         }
         if (script.StartsWith('@')) script = System.IO.File.ReadAllText(script[1..]);
@@ -68,11 +72,14 @@ public sealed partial class Fingers : Node
     }
 
     /// <summary>Goes somewhere for a while, and does something else about every second. Now and then it pauses, and presses whatever it likes there too.</summary>
-    private void Invent(Rng rng)
+    private void Invent(ref Rng rng)
     {
         Act[] likes = [Act.Jump, Act.Jump, Act.Jump, Act.Jump, Act.Slip, Act.Slip, Act.Heavy, Act.Heavy, Act.Pour, Act.Pour, Act.Draw, Act.Draw, Act.EyeLeft, Act.EyeUp, Act.Strike, Act.Focus, Act.Gear, Act.Depths];
-        for (double t = 0.5; t < 600;)
+        // Carry presses across each refill. Even on a long run there is only a little to look through each frame.
+        _parts.RemoveAll(part => part.To <= _time);
+        while (_inventAt < _time + 10)
         {
+            double t = _inventAt;
             double end = t + rng.Range(0.4f, 3.5f);
             if (rng.Chance(0.88f))
             {
@@ -89,7 +96,7 @@ public sealed partial class Fingers : Node
                 _parts.Add(new Doing(Act.Pause, 1f, end, end + 0.1));
                 _parts.Add(new Doing(Act.Pause, 1f, back, back + 0.1));
             }
-            t = end;
+            _inventAt = end;
         }
     }
 
@@ -99,6 +106,18 @@ public sealed partial class Fingers : Node
     {
         // The scene stands still until the window has its size.
         if (GetTree().Paused && _time == 0) return;
+        if (_time >= _inventAt) Invent(ref _random);
+        // A slip can already have backed out before the planned second press, opening the
+        // pause again. Give random hands another press after the longest intended pause.
+        if (_inventAt < double.PositiveInfinity)
+        {
+            _pausedFor = GetTree().Paused ? _pausedFor + delta : 0;
+            if (_pausedFor > 4.5)
+            {
+                _parts.Add(new Doing(Act.Pause, 1f, _time, _time + 0.1));
+                _pausedFor = 3.75;
+            }
+        }
         _next.Clear();
         foreach (Doing part in _parts)
         {

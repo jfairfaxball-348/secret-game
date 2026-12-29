@@ -62,6 +62,7 @@ public sealed partial class Main : Node
                     landings > 0 ? () => scene.Player?.Landings >= landings : null,
                 Laps = scene.Player is { } player ? [player.Laps, scene.View.Laps, scene.View.Aside] : [scene.View.Laps, scene.View.Aside],
                 Facts = scene.Facts,
+                Watch = options.Has("watch") ? scene : null,
                 Doings = scene.Crossing is { } crossing ? (() => crossing.Doing, Crossing.Doings) : null,
                 Apart = scene.Player is { } somebody ? () => somebody.Laps.Taken[2] : null,
                 Crop = options.Numbers("crop") is [var left, var top, var wide, var tall] ? new Rect2I((int)left, (int)top, (int)wide, (int)tall) : null,

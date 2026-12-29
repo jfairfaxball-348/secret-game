@@ -65,7 +65,7 @@ public static class Handiwork
         private Result Told(string did, string of, double before, double after, bool done) => new(work.Work, did, of, before, after, done, bot.Play.Seconds, bot.Diary);
 
         /// <summary>Goes to a place from which it is about so far to another, if it can be on that side of it.</summary>
-        private bool Near(Vector2 to, float far, Vector2? side = null, float patience = 60f)
+        private bool Near(Vector2 to, float far, Vector2? side = null, float patience = 60f, bool jump = false)
         {
             Scout scout = bot.Scout!;
             Reach reach = scout.For(Weight);
@@ -75,11 +75,14 @@ public static class Handiwork
             for (int i = 0; i < ways.Length; i++)
             {
                 if (ways[i] > 1e6f || !reach.Stands(i)) continue;
-                Vector2 off = reach.Middle(i) - to;
+                Vector2 place = reach.Middle(i), off = place - to;
                 float away = off.Length(), miss = MathF.Abs(away - far);
-                if (miss > 2.5f || land.Inside(reach.Middle(i).X, reach.Middle(i).Y) < 1.2f) continue;
+                if (miss > 2.5f || land.Inside(place.X, place.Y) < 1.2f) continue;
                 // Rather from above than from below.
-                float cost = 3f * miss + 0.03f * ways[i] + 1.5f * MathF.Max(high - land.GroundAt(reach.Middle(i).X, reach.Middle(i).Y) - 0.5f, 0f) + (side is { } way ? 3f * (1f - Vector2.Dot(off, way) / MathF.Max(away, 0.1f)) : 0f);
+                float ground = land.GroundAt(place.X, place.Y);
+                float cost = 3f * miss + 0.03f * ways[i] + 1.5f * MathF.Max(high - ground - 0.5f, 0f) + (side is { } way ? 3f * (1f - Vector2.Dot(off, way) / MathF.Max(away, 0.1f)) : 0f);
+                // Two sides of a hanging step can be a whole jump apart on a terraced land.
+                if (jump) cost += 12f * MathF.Max(0f, Thing().Top - Body.Tuning.Jump.At(Weight) - ground);
                 if (cost < least) (least, best) = (cost, i);
             }
             return best >= 0 && bot.Go(reach.Middle(best), 0.9f, patience);
@@ -135,13 +138,13 @@ public static class Handiwork
             bool up = false;
             for (int tries = 0; tries < 3 && !up; tries++)
             {
-                if (!Near(Of(), 3.2f)) break;
+                if (!Near(Of(), 3.2f, jump: true)) break;
                 bot.Look(work.First);
                 if (!bot.Leap(Of(), work.First)) continue;
                 bot.Look(work.First + 1);
                 if (!bot.Leap(Of(1), work.First + 1)) continue;
-                Vector2 on = top + Vector2.Normalize(Of(1) - top) * MathF.Max(wide - 1.6f, 0f);
-                bot.Leap(on);
+                // Aim well past the lip. The rounded edge can be several metres below the top.
+                bot.Leap(top);
                 up = Body.At.Y > wanted - 2 && Vector2.Distance(At, top) < wide + 2.5f;
             }
             return Told("climbs up", "m high", before, Body.At.Y, up);
