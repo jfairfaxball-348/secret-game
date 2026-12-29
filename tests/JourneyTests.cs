@@ -2,6 +2,7 @@ using System.Numerics;
 using SecretGame.Core.Bots;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
+using SecretGame.Core.Hands;
 using SecretGame.Core.Lands;
 using SecretGame.Core.Play;
 using SecretGame.Core.Saving;
@@ -71,6 +72,37 @@ public class JourneyTests
             if (live.Fray.Lost && live.Who.Body.Since > 0.4f)
                 foreach (var p in new[] { live, other }) p.Who.Begin(new(0, 15, 0));
         }
+    }
+
+    [Theory, InlineData(1), InlineData(2), InlineData(3)]
+    public void The_first_two_invitations_work_from_where_you_land_even_after_a_quit(int seed)
+    {
+        var (number, form) = new Voyage((ulong)seed)[0];
+        Shard shard = LandMaker.Make(number, form);
+        Playing live = new(shard.Land, shard.Start.X, shard.Start.Y, facing: shard.Facing);
+        live.For(1.6f);
+        long all = live.Everything;
+        var copy = Open(JourneyFile.Read(JourneyFile.Write(Take(shard, live, 48), 1)));
+        foreach (Playing p in new[] { live, copy })
+        {
+            Somebody who = p.Who;
+            Assert.Equal(Invitation.Fill, who.Aim.Invites(who, p.Fray.Nearest, false, false));
+            p.For(0.2f, new Wish(default, Pour: 1f));
+            int pot = who.Aim.Into;
+            Assert.True(pot >= 0);
+            long began = p.Land.Sinkers.All[pot].Held;
+            p.For(0.94f, new Wish(default, Pour: 1f));
+            p.For(0.5f);
+            long filled = p.Land.Sinkers.All[pot].Held;
+            Assert.True(filled > began);
+            Assert.Equal(Invitation.Lift, who.Aim.Invites(who, p.Fray.Nearest, true, false));
+            p.For(0.1f, new Wish(default, Draw: 1f));
+            Assert.Equal(pot, who.Aim.Of);
+            p.For(0.3f, new Wish(default, Draw: 1f));
+            Assert.True(p.Land.Sinkers.All[pot].Held < filled);
+            Assert.Equal(all, p.Everything);
+        }
+        Same(live, copy);
     }
 
     [Theory, InlineData(1), InlineData(2), InlineData(3)]

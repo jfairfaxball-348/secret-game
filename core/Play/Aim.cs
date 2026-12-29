@@ -1,6 +1,7 @@
 using System.Numerics;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
+using SecretGame.Core.Hands;
 
 namespace SecretGame.Core.Play;
 
@@ -61,6 +62,31 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
             if (cost < least && turn < aside * (one.Which == before ? 1.3f : 1f)) (least, found, best) = (cost, one.Which, one);
         }
         return found;
+    }
+
+    /// <summary>What either hand could do here without turning or taking a step. Use the very
+    /// same cones as a first press, without changing the target of a pour or draw in progress.</summary>
+    public Invitation Invites(Somebody who, float near, bool knowsPour, bool knowsDraw)
+    {
+        Body body = who.Body;
+        if (!body.OnGround || knowsPour && knowsDraw) return Invitation.None;
+        var at = new Vector2(body.At.X, body.At.Z);
+        Vector2 ahead = body.Ahead;
+        float hand = body.At.Y + 1.25f;
+        bool pour = !knowsPour && who.Exchange.Weight > 0.18f, draw = !knowsDraw && who.Exchange.Weight < 0.85f;
+        float reach = Nearest + (Farthest - Nearest) * MathF.Pow(Begins, 1.25f) + 2.5f;
+        if (near < Hinting.Close)
+        {
+            if (pour && Toward(at, ahead, 0.4f, reach, who.Heeds, -1, false, out Other light) >= 0 &&
+                light.Awake && light.Exchange.Weight < 0.14f && MathF.Abs(light.Middle.Y - hand) < 3f) return Invitation.Drench;
+            if (draw && (who.Heeds >= 0 || Deep(at) <= 0.2f) &&
+                Toward(at, ahead, 0.5f, fight.DrainsFrom, who.Heeds, -1, true, out Other heavy) >= 0 &&
+                heavy.Awake && heavy.Exchange.Weight > 0.6f && MathF.Abs(heavy.Middle.Y - hand) < 3f) return Invitation.Drain;
+            return Invitation.None;
+        }
+        if (pour && Faced(at, ahead, 0.45f, reach, who.Rides, -1, hand, false, out var jar) >= 0 && jar.Full < 0.5f) return Invitation.Fill;
+        if (draw && Faced(at, ahead, 0.6f, Draws, -1, -1, hand, true, out jar) >= 0 && jar.Full > 0.24f) return Invitation.Lift;
+        return Invitation.None;
     }
 
     // ---- pouring ---------------------------------------------------------------------------------------

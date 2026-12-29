@@ -19,6 +19,7 @@ public sealed partial class Hints : CanvasLayer
     private readonly Hinting _hinting;
     private readonly Sheet _sheet;
     private Act _act;
+    private Invitation _target;
     /// <summary>How thick the strokes are, 0 to 1.</summary>
     private float _share;
     private float _time, _did, _moved, _poured, _drawn;
@@ -51,14 +52,15 @@ public sealed partial class Hints : CanvasLayer
         if ((tidings & (Tidings.Slammed | Tidings.Stamped)) != 0) _hinting.Learn(Act.Heavy);
         if (_poured > 0.5f) _hinting.Learn(Act.Pour);
         if (_drawn > 0.5f) _hinting.Learn(Act.Draw);
-        _hinting.Step(seconds, new Doings(body.OnGround && body.Down <= 0f && body.Lost <= 0f, moves, wet, body.Weight, near));
-
         if (!Shows) return;
+        var known = _controls.Preferences.Known;
+        var ahead = who.Aim.Invites(who, near, known.Contains(Act.Pour), known.Contains(Act.Draw));
+        _hinting.Step(seconds, new Doings(body.OnGround && body.Down <= 0f && body.Lost <= 0f, moves, wet, body.Weight, near, ahead));
         if (_hinting.Now is { } now)
         {
-            if (_share <= 0f || _act == now)
+            if (_share <= 0f || _act == now && _target == _hinting.Target)
             {
-                if (_share <= 0f) (_act, _time, _did) = (now, 0f, 0f);
+                if (_share <= 0f) (_act, _time, _did, _target) = (now, 0f, 0f, _hinting.Target);
                 _share = MathF.Min(1f, _share + seconds / Comes);
             }
             else _share = MathF.Max(0f, _share - seconds / Goes);
@@ -86,7 +88,7 @@ public sealed partial class Hints : CanvasLayer
         bool four = _act == Act.Up;
         float wide = four ? High * 0.72f * 1.12f * 3f : bindings.Shown(_act, device) is { } its ? Signs.Wide(its, make, High) : High;
         // Two of them need more room than one.
-        bool two = _act is Act.Strike or Act.Focus;
+        bool two = _act is Act.Strike or Act.Focus || _target != Invitation.None;
         float gap = two ? 212f : 118f, half = two ? 2.5f : 1.6f;
         var foot = new Vector2(room.X * 0.5f + (wide + gap) * 0.5f, room.Y * 0.925f);
         var middle = new Vector2(foot.X - gap - wide * 0.5f, foot.Y - High * 0.62f);
@@ -98,7 +100,7 @@ public sealed partial class Hints : CanvasLayer
         {
             var pen = new Pen(sheet.Ink, edge, _share);
             pen.Line(foot + new Vector2(-half * Metre, 0f), foot + new Vector2(half * Metre, 0f), 1.6f);
-            _sketch.Draw(pen, _act, picture, foot, Metre);
+            _sketch.Draw(pen, _act, picture, foot, Metre, _target);
             if (four) Signs.DrawFour(pen, bindings, device, [Act.Up, Act.Left, Act.Down, Act.Right], make, middle, High * 0.72f, Mathf.PosMod(_time * 2.2f, Mathf.Tau));
             else if (bindings.Shown(_act, device) is { } source) Signs.Draw(pen, source, make, middle, High, down);
         }

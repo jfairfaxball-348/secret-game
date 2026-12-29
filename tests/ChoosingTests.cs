@@ -196,6 +196,38 @@ public sealed class ChoosingTests
         Assert.True(begins[2] - begins[1] > begins[1] - begins[0]);
     }
 
+    [Theory]
+    [InlineData(Invitation.Fill, Act.Pour, 999f)]
+    [InlineData(Invitation.Lift, Act.Draw, 999f)]
+    [InlineData(Invitation.Drench, Act.Pour, 4f)]
+    [InlineData(Invitation.Drain, Act.Draw, 4f)]
+    public void A_first_invitation_works_without_knowing_how_to_walk_and_goes_quiet_when_followed(Invitation target, Act act, float near)
+    {
+        var hint = new Hinting(new Preferences(new Bindings(Usual)));
+        var here = new Doings(true, false, false, 0.5f, near, target);
+        for (int i = 0; i < 95; i++) hint.Step(1f / 60f, here);
+        Assert.Equal(act, hint.Now);
+        Assert.Equal(target, hint.Target);
+        Assert.True(hint.Learn(act));
+        Assert.Null(hint.Now);
+        for (int i = 0; i < 900; i++)
+        {
+            hint.Step(1f / 60f, here);
+            Assert.NotEqual(act, hint.Now);
+        }
+    }
+
+    [Fact]
+    public void Passing_glances_do_not_add_up_to_an_invitation()
+    {
+        var hint = new Hinting(new Preferences(new Bindings(Usual)));
+        for (int i = 0; i < 90; i++)
+        {
+            hint.Step(0.1f, new Doings(true, false, false, 0.5f, Ahead: i % 10 == 0 ? Invitation.None : Invitation.Fill));
+            Assert.Equal(Invitation.None, hint.Target);
+        }
+    }
+
     [Fact]
     public void A_hint_goes_as_soon_as_it_has_been_followed_and_the_next_comes_later()
     {

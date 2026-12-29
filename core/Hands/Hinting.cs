@@ -1,11 +1,14 @@
 namespace SecretGame.Core.Hands;
 
+/// <summary>An actual target in front of the hands, while it is within reach.</summary>
+public enum Invitation { None, Fill, Lift, Drench, Drain }
+
 /// <summary>What there is to be known about whoever is played, to choose a hint by.</summary>
 /// <param name="Stands">It is on the ground, and nothing keeps it from doing things.</param>
 /// <param name="Moves">It goes where the player wants.</param>
 /// <param name="Wet">There is something at its feet to draw from.</param>
 /// <param name="Near">How far away the nearest is who is up to something, in metres. Very far if nobody is.</param>
-public readonly record struct Doings(bool Stands, bool Moves, bool Wet, float Weight, float Near = 999f);
+public readonly record struct Doings(bool Stands, bool Moves, bool Wet, float Weight, float Near = 999f, Invitation Ahead = Invitation.None);
 
 /// <summary>
 /// Decides when to show the player what a button is for. Whoever finds out by themselves is never told: a hint comes only after something could have been done
@@ -17,7 +20,7 @@ public sealed class Hinting(Preferences preferences)
     public static readonly Act[] Told = [Act.Up, Act.Strike, Act.Jump, Act.Slip, Act.Focus, Act.Draw, Act.Pour, Act.Heavy];
 
     /// <summary>With somebody this near there is no time for anything that does not help against them.</summary>
-    private const float Close = 9f;
+    public const float Close = 9f;
 
     /// <summary>For how long a hint is shown to somebody who does not do it, and how long nothing is said between two.</summary>
     public const float Stays = 9f, Quiet = 2.5f;
@@ -26,9 +29,12 @@ public sealed class Hinting(Preferences preferences)
     private readonly int[] _shown = new int[Told.Length];
     private int _now = -1;
     private float _time, _quiet;
+    private Invitation _waiting;
+    private float _faced, _away;
 
     /// <summary>What to show, if anything.</summary>
     public Act? Now => _now < 0 ? null : Told[_now];
+    public Invitation Target { get; private set; }
 
     /// <summary>Whether it was just done, so that the hint may show that before it goes.</summary>
     public bool Did { get; private set; }
@@ -43,18 +49,31 @@ public sealed class Hinting(Preferences preferences)
         return true;
     }
 
-    private void End(bool did) => (_now, _time, _quiet, Did) = (-1, 0f, Quiet, did);
+    private void End(bool did) => (_now, _time, _quiet, Did, Target, _faced, _away) = (-1, 0f, Quiet, did, Invitation.None, 0f, 0f);
 
     public void Step(float seconds, in Doings who)
     {
+        // In reach of something that will answer, let it speak before the general lessons.
+        // Time looking elsewhere never counts towards it. Do not keep asking after it goes away.
+        Invitation ahead = who.Stands ? who.Ahead : Invitation.None;
+        Act hand = ahead is Invitation.Fill or Invitation.Drench ? Act.Pour : Act.Draw;
+        int at = Array.IndexOf(Told, hand);
+        if (Knows(hand) || _shown[at] > 0) ahead = Invitation.None;
+        if (_waiting != ahead) (_waiting, _faced) = (ahead, 0f);
+        if (ahead != Invitation.None) _faced += seconds;
         if (_now >= 0)
         {
-            // It is of no use where it cannot be done, but it does not flicker either.
-            bool could = Could(Told[_now], who);
-            if (!could && who.Near < Close && who.Stands)
+            bool offered = Target != Invitation.None;
+            bool could = offered ? ahead == Target : Could(Told[_now], who);
+            _away = could ? 0f : _away + seconds;
+            bool urgent = who.Near < Close && who.Stands && !could;
+            bool combat = Target is Invitation.Drench or Invitation.Drain;
+            bool lostTarget = _away > (combat ? 0.65f : 0.25f) || urgent && !combat;
+            if (offered ? lostTarget : urgent || _faced > 0.55f)
             {
+                if (offered && _time > 1.5f) _shown[_now]++;
                 End(false);
-                _quiet = 0.5f;
+                if (!offered) _quiet = 0.5f;
                 return;
             }
             _time += could ? seconds : seconds * 3f;
@@ -65,6 +84,12 @@ public sealed class Hinting(Preferences preferences)
             return;
         }
         _quiet -= seconds;
+        if (ahead != Invitation.None)
+        {
+            float wait = ahead is Invitation.Drench or Invitation.Drain ? 0.48f : 1.45f;
+            if (_quiet <= 0f && _faced >= wait) (_now, _time, Did, Target) = (at, 0f, false, ahead);
+            return;
+        }
         for (int i = 0; i < Told.Length; i++)
         {
             if (preferences.Known.Contains(Told[i]) || !Could(Told[i], who)) continue;

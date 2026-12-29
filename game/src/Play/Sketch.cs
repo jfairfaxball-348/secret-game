@@ -56,7 +56,7 @@ public sealed class Sketch
 
     /// <param name="foot">Where the feet of somebody who stands there would be.</param>
     /// <param name="metre">How large a metre is drawn.</param>
-    public void Draw(in Pen pen, Act act, int picture, Vector2 foot, float metre)
+    public void Draw(in Pen pen, Act act, int picture, Vector2 foot, float metre, Invitation target = Invitation.None)
     {
         float line = MathF.Max(metre * Thin, 1.6f);
         if (act == Act.Pause)
@@ -71,6 +71,13 @@ public sealed class Sketch
             return;
         }
         Showing.Picture now = showing[picture];
+        if (target != Invitation.None)
+        {
+            foot.X -= 1.3f * metre;
+            DrawTransfer(pen, target, now, picture, foot, metre, line);
+            DrawLimbs(pen, showing.Limbs(picture), foot, metre, line);
+            return;
+        }
         float up = now.Above * metre;
         if (act is Act.Up or Act.Slip or Act.Jump)
         {
@@ -120,6 +127,51 @@ public sealed class Sketch
             }
         }
         DrawLimbs(pen, showing.Limbs(picture), foot + new Vector2(now.Off * metre, -up), metre, line);
+    }
+
+    // The same little scene as in the pause, with the receiving end of the stream in view.
+    // Follow the widening of the stroke to see which way it runs.
+    private void DrawTransfer(in Pen pen, Invitation target, Showing.Picture now, int picture, Vector2 foot, float metre, float line)
+    {
+        bool pours = target is Invitation.Fill or Invitation.Drench;
+        float wet = now.Pool, high = 1.15f * (1f - Mathf.SmoothStep(0.16f, 0.84f, wet));
+        Vector2 there = foot + new Vector2(2.62f, -high) * metre;
+        Vector2 into = there - new Vector2(0f, 1.03f * metre);
+        if (target is Invitation.Fill or Invitation.Lift)
+        {
+            Vector2 neck = into - new Vector2(0f, 0.38f * metre);
+            pen.Line(neck, there with { Y = foot.Y - 3f * metre }, line);
+            foreach (float dir in (ReadOnlySpan<float>)[-1f, 1f])
+            {
+                var rim = into + new Vector2(dir * 0.41f, 0f) * metre;
+                pen.Path([neck, rim, there + new Vector2(dir * 0.65f, 0f) * metre, there], line * 1.3f);
+            }
+            pen.Line(into - Vector2.Right * 0.41f * metre, into + Vector2.Right * 0.41f * metre, line);
+            for (int i = 1; i <= 8 * wet; i++)
+            {
+                var centre = there - new Vector2(0f, i * 0.117f * metre);
+                var across = new Vector2((0.52f - i * 0.028f) * metre, 0f);
+                pen.Line(centre - across, centre + across, 0.125f * metre);
+            }
+        }
+        else
+        {
+            // The second silhouette gains or loses the very weight leaving or entering the first.
+            var other = _showings[pours ? Act.Draw : Act.Pour];
+            DrawLimbs(pen, other.Limbs(picture), there, metre, line);
+        }
+        if (now.Runs <= 0.05f) return;
+        Vector2 hand = On(now.Hand, foot, metre);
+        Vector2 bend = new((hand.X + into.X) * 0.5f, MathF.Min(hand.Y, into.Y) - 0.72f * metre);
+        Vector2 last = hand;
+        for (int i = 1; i <= 14; i++)
+        {
+            float t = i / 14f;
+            Vector2 next = hand.Lerp(bend, t).Lerp(bend.Lerp(into, t), t);
+            float surge = MathF.Pow(MathF.Max(0f, MathF.Cos((pours ? t : 1f - t) * Mathf.Tau - picture * 0.36f)), 4f);
+            pen.Line(last, next, metre * now.Runs * (0.04f + 0.12f * surge));
+            last = next;
+        }
     }
 
     private static Vector2 On(Num2 at, Vector2 foot, float metre) => foot + new Vector2(at.X, -at.Y) * metre;
