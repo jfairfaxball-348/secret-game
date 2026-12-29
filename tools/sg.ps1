@@ -258,7 +258,14 @@ switch ($command) {
             if ($code -ne 0) { Fail "playing with $by" $code }
             $done = (Get-Content "$out\report.json" -Raw | ConvertFrom-Json).facts.done.Split(' ')
             foreach ($one in $must) { if ($done -notcontains $one) { Fail "with $by nobody did: $one" } }
-            $made[$by] = @(Get-ChildItem $out -Filter 'frame_*.png' | Sort-Object Name | Get-FileHash | ForEach-Object Hash)
+            # A nested Windows PowerShell may not have the module that exports Get-FileHash.
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $made[$by] = @(Get-ChildItem $out -Filter 'frame_*.png' | Sort-Object Name | ForEach-Object {
+                    [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($_.FullName)))
+                })
+            } finally { $sha.Dispose() }
+            if ($made[$by].Count -ne 33) { Fail "expected 33 pictures for $by, got $($made[$by].Count)" }
         }
         $differ = @(0..($made['keys'].Count - 1) | Where-Object { $made['keys'][$_] -ne $made['pad'][$_] })
         if ($made['keys'].Count -ne $made['pad'].Count -or $differ.Count) { Fail "keys and controller do not do the same: $($differ.Count) of $($made['keys'].Count) pictures differ" }
