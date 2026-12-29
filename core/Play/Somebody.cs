@@ -8,7 +8,7 @@ namespace SecretGame.Core.Play;
 /// Somebody on a land, with all that they do to it: they move, pour and draw, strike, run into what stands there, and leave a mark wherever they come down. Whoever is played
 /// is one of these, and so is every bot, so neither can do anything that the other could not. Whom a strike finds is for the <see cref="Fray"/> to say.
 /// </summary>
-public sealed class Somebody
+public sealed partial class Somebody
 {
     private const float Dt = Body.StepSeconds;
     /// <summary>How wide and tall they are to whatever flies at them, in metres.</summary>

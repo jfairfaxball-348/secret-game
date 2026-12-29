@@ -1,0 +1,240 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
+using System.Numerics;
+using SecretGame.Core.Flow;
+using SecretGame.Core.Lands;
+using SecretGame.Core.Play;
+using SecretGame.Core.Util;
+
+namespace SecretGame.Core.Saving;
+
+public enum Passage { Here, Free, Changing, Approaching }
+
+/// <summary>An immutable visit, written once before the first save that names it. The current
+/// land is always in the save itself. Only older lands are shared between generations.</summary>
+public sealed record Visit(Guid Id, ulong Seed, Form Form, int Left, int Sites);
+
+public sealed record Place(Shard Shard, byte[] People)
+{
+    public static Place Take(Shard shard, Fray fray, bool traveller, Land? reuse = null) =>
+        new(shard.With(LandFile.Copy(shard.Land, reuse)), Fields.Write(s => fray.Keep(s, traveller)));
+
+    public void Restore(Fray fray, bool traveller) => Fields.Read(People, s => fray.Keep(s, traveller));
+}
+
+/// <summary>While the next step is in flight its result is in the land file but the hands
+/// still see the preceding two pictures. Keep the land's private clock with them.</summary>
+public sealed record FootingTime(double Clock, bool Pending, float Blend, long Step, ArraySegment<byte> History)
+{
+    public static FootingTime Take(SeenLand seen, double clock, bool pending, long step, MemoryStream buffer)
+    {
+        buffer.Position = 0;
+        seen.History(buffer, false);
+        return new(clock, pending, seen.Blend, step, new(buffer.GetBuffer(), 0, (int)buffer.Position));
+    }
+
+    public void Restore(SeenLand seen)
+    {
+        using var stream = new MemoryStream(History.Array!, History.Offset, History.Count, false);
+        seen.History(stream, true);
+        if (stream.Position != stream.Length) throw new InvalidDataException("Wrong picture size.");
+        seen.Blend = Blend;
+    }
+}
+
+public sealed record Journey(ulong Seed, int Departures, ulong From, Form Form, int Side, Passage Phase,
+    double Seconds, Visit[] Past, byte[] Player, Place? Here, FootingTime? Feet, byte[]? Air)
+{
+    /// <summary>On the left, take turns offering places with clay. Never offer the land underfoot.</summary>
+    public static Visit? Return(Visit[] past, ulong from, int departure)
+    {
+        var choices = past.Where(p => p.Seed != from && p.Sites > 0).ToArray();
+        return choices.Length == 0 ? null : choices[departure % choices.Length];
+    }
+}
+
+public static class JourneyFile
+{
+    // First envelope for a traveller. A land inside has its own version and migrations.
+    public const int Version = 1;
+    private const int JourneyMagic = 0x594a4753, PlaceMagic = 0x4c504753;
+    private const int Limit = 64 << 20;
+
+    private static byte[] Pack(int magic, Action<BinaryWriter> body)
+    {
+        using var buffer = new MemoryStream();
+        using var w = new BinaryWriter(buffer);
+        w.Write(magic);
+        w.Write(Version);
+        body(w);
+        w.Write(Checksum.Crc32(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
+        return buffer.ToArray();
+    }
+
+    private static BinaryReader Open(int magic, byte[] data)
+    {
+        if (data.Length < 12 || data.Length > Limit ||
+            BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(data.Length - 4)) != Checksum.Crc32(data.AsSpan(0, data.Length - 4)))
+            throw new InvalidDataException("Damaged record.");
+        var r = new BinaryReader(new MemoryStream(data, 0, data.Length - 4, false));
+        if (r.ReadInt32() != magic) throw new InvalidDataException("Wrong record.");
+        int version = r.ReadInt32();
+        if (version > Version) throw new NotSupportedException("A newer program wrote this file.");
+        if (version != Version) throw new InvalidDataException("Unknown version.");
+        return r;
+    }
+
+    private static int Count(BinaryReader r, int limit = 65536)
+    {
+        int n = r.ReadInt32();
+        return n >= 0 && n <= limit ? n : throw new InvalidDataException("Invalid size.");
+    }
+
+    private static byte[] Bytes(BinaryReader r)
+    {
+        int n = Count(r, Limit);
+        byte[] bytes = r.ReadBytes(n);
+        if (bytes.Length != n) throw new EndOfStreamException();
+        return bytes;
+    }
+
+    private static void Block(BinaryWriter w, byte[] data)
+    {
+        w.Write(data.Length);
+        w.Write(data);
+    }
+
+    private static void End(BinaryReader r)
+    {
+        if (r.BaseStream.Position != r.BaseStream.Length) throw new InvalidDataException("Unexpected trailing data.");
+    }
+
+    public static byte[] WritePlace(Place place) => Pack(PlaceMagic, w =>
+    {
+        void Point(Vector2 p) { w.Write(p.X); w.Write(p.Y); }
+        Shard shard = place.Shard;
+        w.Write(shard.Seed);
+        w.Write((int)shard.Form);
+        w.Write(shard.Tries);
+        Point(shard.Start);
+        w.Write(shard.Facing);
+        Point(shard.Landmark.At);
+        w.Write(shard.Landmark.Radius);
+        w.Write(shard.MostWet);
+        w.Write(shard.Aloft.Count);
+        foreach (var (at, radius) in shard.Aloft) { Point(at); w.Write(radius); }
+        w.Write(shard.Works.Count);
+        foreach (var p in shard.Works)
+        {
+            w.Write((int)p.Work); Point(p.At); w.Write(p.Radius); w.Write(p.Size);
+            w.Write(p.First); w.Write(p.Count); Point(p.To);
+        }
+        w.Write(shard.Haunts.Count);
+        foreach (var haunt in shard.Haunts)
+        {
+            w.Write(haunt.Name);
+            w.Write(haunt.Who.Length);
+            foreach (var (kind, x, z) in haunt.Who) { w.Write((int)kind); w.Write(x); w.Write(z); }
+        }
+        Block(w, place.People);
+        Block(w, LandFile.Write(shard.Land));
+    });
+
+    public static Place ReadPlace(byte[] data)
+    {
+        using var r = Open(PlaceMagic, data);
+        Vector2 Point() => new(r.ReadSingle(), r.ReadSingle());
+        ulong seed = r.ReadUInt64();
+        Form form = (Form)r.ReadInt32();
+        int tries = r.ReadInt32();
+        Vector2 start = Point();
+        float facing = r.ReadSingle();
+        var mark = (Point(), r.ReadSingle());
+        float wet = r.ReadSingle();
+        var aloft = new (Vector2, float)[Count(r)];
+        for (int i = 0; i < aloft.Length; i++) aloft[i] = (Point(), r.ReadSingle());
+        var works = new Placed[Count(r)];
+        for (int i = 0; i < works.Length; i++)
+            works[i] = new((Work)r.ReadInt32(), Point(), r.ReadSingle(), r.ReadSingle(), r.ReadInt32(), r.ReadInt32(), Point());
+        var haunts = new Haunts.Haunt[Count(r)];
+        for (int i = 0; i < haunts.Length; i++)
+        {
+            string name = r.ReadString();
+            var who = new (Kind, float, float)[Count(r)];
+            for (int j = 0; j < who.Length; j++) who[j] = ((Kind)r.ReadInt32(), r.ReadSingle(), r.ReadSingle());
+            haunts[i] = new(name, who);
+        }
+        byte[] people = Bytes(r);
+        var shard = new Shard(LandFile.Read(Bytes(r)), seed, form, tries)
+        {
+            Start = start, Facing = facing, Landmark = mark, MostWet = wet, Aloft = aloft, Works = works, Haunts = haunts
+        };
+        End(r);
+        return new(shard, people);
+    }
+
+    public static byte[] Write(Journey j, long serial) => Pack(JourneyMagic, w =>
+    {
+        w.Write(serial);
+        w.Write(j.Seed); w.Write(j.Departures); w.Write(j.From); w.Write((int)j.Form);
+        w.Write(j.Side); w.Write((int)j.Phase); w.Write(j.Seconds);
+        w.Write(j.Past.Length);
+        foreach (Visit p in j.Past)
+        {
+            w.Write(p.Id.ToByteArray()); w.Write(p.Seed); w.Write((int)p.Form); w.Write(p.Left); w.Write(p.Sites);
+        }
+        Block(w, j.Player);
+        if (j.Phase != Passage.Here) { Block(w, j.Air!); return; }
+        Block(w, WritePlace(j.Here!));
+        FootingTime f = j.Feet!;
+        w.Write(f.Clock); w.Write(f.Pending); w.Write(f.Blend); w.Write(f.Step);
+        w.Write(f.History.Count);
+        using var buffer = new MemoryStream();
+        using (var pack = new BrotliStream(buffer, CompressionLevel.Fastest, true)) pack.Write(f.History.AsSpan());
+        Block(w, buffer.ToArray());
+    });
+
+    public static long Serial(byte[] data)
+    {
+        using var r = Open(JourneyMagic, data);
+        return r.ReadInt64();
+    }
+
+    public static Journey Read(byte[] data)
+    {
+        using var r = Open(JourneyMagic, data);
+        r.ReadInt64();
+        ulong seed = r.ReadUInt64();
+        int departures = Count(r, 1000000);
+        ulong from = r.ReadUInt64();
+        Form form = (Form)r.ReadInt32();
+        int side = r.ReadInt32();
+        Passage phase = (Passage)r.ReadInt32();
+        double seconds = r.ReadDouble();
+        if (!Enum.IsDefined(phase) || !Enum.IsDefined(form) || side is < -1 or > 2 || !double.IsFinite(seconds))
+            throw new InvalidDataException("Invalid journey.");
+        Visit[] past = new Visit[Count(r, 1000000)];
+        for (int i = 0; i < past.Length; i++)
+            past[i] = new(new Guid(r.ReadBytes(16)), r.ReadUInt64(), (Form)r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
+        byte[] player = Bytes(r);
+        Place? here = null;
+        FootingTime? feet = null;
+        byte[]? air = null;
+        if (phase == Passage.Here)
+        {
+            here = ReadPlace(Bytes(r));
+            if (here.Shard.Seed != from || here.Shard.Form != form) throw new InvalidDataException("Wrong land.");
+            double clock = r.ReadDouble();
+            bool pending = r.ReadBoolean();
+            float blend = r.ReadSingle();
+            long step = r.ReadInt64();
+            byte[] history = new byte[Count(r, 16 << 20)];
+            using var unpack = new BrotliStream(new MemoryStream(Bytes(r)), CompressionMode.Decompress);
+            unpack.ReadExactly(history);
+            feet = new(clock, pending, blend, step, history);
+        }
+        else air = Bytes(r);
+        End(r);
+        return new(seed, departures, from, form, side, phase, seconds, past, player, here, feet, air);
+    }
+}

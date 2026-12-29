@@ -6,7 +6,7 @@ namespace SecretGame.Core.Figure;
 /// A plumb bob on a line at the left hip. On the ground it dangles. In the air it runs out straight down to the ground, faster than anybody falls, and
 /// shows where that is and how far.
 /// </summary>
-public sealed class Plumb
+public sealed partial class Plumb
 {
     private const float Dt = Body.StepSeconds, Short = 0.27f, Longest = 90f;
 

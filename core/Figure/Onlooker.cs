@@ -10,7 +10,7 @@ namespace SecretGame.Core.Figure;
 ///
 /// Steps with the body, 120 times a second.
 /// </summary>
-public sealed class Onlooker
+public sealed partial class Onlooker
 {
     private const float Dt = Body.StepSeconds;
     private const float Degree = MathF.PI / 180f;

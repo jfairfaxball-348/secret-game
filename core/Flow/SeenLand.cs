@@ -93,6 +93,38 @@ public sealed class SeenLand : IGround
 
     /// <summary>The later of the two pictures that show.</summary>
     public byte[] Now => _pictures[_now];
+    public byte[] Previous => _pictures[_before];
+
+    /// <summary>The two pictures currently underfoot can both predate the actual land
+    /// if a worker was busy at quit. Keep their velocities and moving footholds too.</summary>
+    public void History(Stream stream, bool read)
+    {
+        void Transfer(Span<byte> bytes)
+        {
+            if (read) stream.ReadExactly(bytes);
+            else stream.Write(bytes);
+        }
+        foreach (int i in new[] { _before, _now })
+        {
+            Transfer(_pictures[i]);
+            Transfer(MemoryMarshal.AsBytes(_ways[i].AsSpan()));
+            if (read)
+            {
+                int n = stream.ReadByte();
+                if (n is < 0 or > Flow.Sinkers.Most) throw new InvalidDataException("Invalid number of footholds.");
+                _sinkers[i] = new SeenSinker[n];
+            }
+            else stream.WriteByte(checked((byte)_sinkers[i].Length));
+            var fields = new Saving.Fields(stream, read);
+            for (int k = 0; k < _sinkers[i].Length; k++)
+            {
+                SeenSinker a = _sinkers[i][k];
+                SeenSinker value = new(fields.Value(a.At), fields.Value(a.Speed), fields.Value(a.Tilt), fields.Value(a.Turn),
+                    fields.Value(a.Radius), fields.Value(a.Tall), fields.Value(a.Full), fields.Value(a.Rests), fields.Value(a.Gone), fields.Value(a.Hung));
+                if (read) _sinkers[i][k] = value;
+            }
+        }
+    }
 
     /// <summary>The picture that was written becomes the later one, and the later one the earlier.</summary>
     public void Turn() => (_before, _now, _next) = (_now, _next, _before);

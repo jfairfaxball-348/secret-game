@@ -47,7 +47,7 @@ public enum Tidings
 /// The land is a height grid, so there are no walls, only steep slopes. One rule therefore does for floors, stairs and cliffs: how
 /// steep is it, evened out over a stride, and how steep can somebody of this weight go. Where the fluid carries it, the same rule holds for the fluid's surface.
 /// </summary>
-public sealed class Body
+public sealed partial class Body
 {
     public const float StepSeconds = 1f / 120f;
     private const float Dt = StepSeconds;

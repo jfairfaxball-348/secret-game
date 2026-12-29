@@ -10,7 +10,7 @@ namespace SecretGame.Core.Play;
 ///
 /// What it teaches: weight can be taken. Blows ring off it, but drained it comes loose from the ground, and can do nothing.
 /// </summary>
-public sealed class Toller(int which, Land land, SeenLand seen, FightTuning fight, ulong seed) : Foe(Kind.Toller, which, land, seen, fight, seed)
+public sealed partial class Toller(int which, Land land, SeenLand seen, FightTuning fight, ulong seed) : Foe(Kind.Toller, which, land, seen, fight, seed)
 {
     /// <summary>How long the rope is that it drags.</summary>
     private const float Rope = 2.5f;

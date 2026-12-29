@@ -10,7 +10,7 @@ public enum Stage { Gathers, Flies, Rests }
 /// The plumb at somebody's hip, when they strike with it. Their weight runs down the line into it, so that it is small, quick and far away with a light one and large, slow and near
 /// with a heavy one. It goes back first, then round, and then home. Where it is decides whom it finds, so what is seen is what is so.
 /// </summary>
-public sealed class Swing(FightTuning tuning)
+public sealed partial class Swing(FightTuning tuning)
 {
     private const float Dt = Body.StepSeconds;
     /// <summary>From how high up it is swung, over the feet, and how high up it goes round.</summary>

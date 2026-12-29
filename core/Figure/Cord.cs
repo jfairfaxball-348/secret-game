@@ -8,7 +8,7 @@ namespace SecretGame.Core.Figure;
 ///
 /// A row of points that keep their distances, moved 120 times a second. The first ones are wound round the ring and do not move by themselves.
 /// </summary>
-public sealed class Cord
+public sealed partial class Cord
 {
     public const int Wound = 13, Free = 18, Points = Wound + Free;
     /// <summary>How far apart the free points are, in metres.</summary>

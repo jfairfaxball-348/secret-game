@@ -1,0 +1,210 @@
+using SecretGame.Core.Flow;
+using SecretGame.Core.Figure;
+using SecretGame.Core.Saving;
+
+namespace SecretGame.Core.Play;
+
+public sealed partial class Dive
+{
+    public byte[] Save() => Fields.Write(s => { s.Value(Seed); s.Value(Distance); s.Value(_capacity); Keep(s); });
+
+    public static Dive Load(byte[] bytes, Exchange vessel)
+    {
+        Dive? dive = null;
+        Fields.Read(bytes, s =>
+        {
+            dive = new Dive(s.Reader.ReadUInt64(), s.Reader.ReadSingle(), vessel);
+            if (s.Reader.ReadInt64() != vessel.Capacity) throw new InvalidDataException("Changed vessel.");
+            dive.Keep(s);
+            if (dive.Near is < 0 or > 2 || dive._next < 0 || dive._next > dive.Stones.Length ||
+                dive.Carried < 0 || dive.Thread < 0 || dive.Carried + dive.Thread > vessel.Capacity)
+                throw new InvalidDataException("Invalid descent.");
+        });
+        return dive!;
+    }
+
+    private void Keep(Fields s)
+    {
+        _down = s.Value(_down); _steps = s.Value(_steps); _next = s.Value(_next); _speed = s.Value(_speed);
+        _atCatch = s.Value(_atCatch); _swing = s.Value(_swing); _since = s.Value(_since); StepsHeld = s.Value(StepsHeld);
+        Speed = s.Value(Speed); At = s.Value(At); Wind = s.Value(Wind); Lean = s.Value(Lean); Hangs = s.Value(Hangs);
+        Pours = s.Value(Pours); Draws = s.Value(Draws); Blows = s.Value(Blows); Broken = s.Value(Broken);
+        Near = s.Value(Near); Caught = s.Value(Caught); Carried = s.Value(Carried); Thread = s.Value(Thread); Rain = s.Value(Rain); Lost = s.Value(Lost);
+    }
+}
+
+public sealed partial class Fray
+{
+    /// <summary>Positions in this list, never memory addresses, identify the other end of
+    /// a transfer. Create every vessel before reading any orders, even for those gone.</summary>
+    internal int Index(Exchange? x)
+    {
+        if (x == null) return Nobody;
+        if (x == Who.Exchange) return Player;
+        foreach (Foe foe in Foes) if (foe.Exchange == x) return foe.Which;
+        throw new InvalidOperationException("Exchange belongs to a different land.");
+    }
+
+    internal Exchange? AtIndex(int i) => i switch
+    {
+        Nobody => null, Player => Who.Exchange,
+        _ when i >= 0 && i < Foes.Count => Foes[i].Exchange,
+        _ => throw new InvalidDataException("Unknown exchange.")
+    };
+
+    public void Keep(Fields s, bool traveller = true)
+    {
+        if (s.Reading)
+        {
+            Foes.Clear();
+            News.Clear();
+            Who.Others.Clear();
+            _clay = null;
+        }
+        int n = s.Count(Foes.Count, Most);
+        if (s.Reading)
+        {
+            for (int i = 0; i < n; i++) Add((Kind)s.Reader.ReadInt32(), 0, 0);
+        }
+        else foreach (Foe foe in Foes) s.Value(foe.Kind);
+        foreach (Foe foe in Foes) foe.Keep(s, this);
+        if (!traveller) return;
+        _sweep = s.Value(_sweep); _time = s.Value(_time); _began = s.Value(_began); _fallen = s.Value(_fallen);
+        s.Set(_swept);
+        if (s.Value(_clay != null))
+        {
+            if (s.Reading) _clay = Remnant.Read(s.Reader);
+            else _clay!.Write(s.Writer);
+        }
+        Who.Keep(s, this);
+    }
+}
+
+public sealed partial class Somebody
+{
+    internal void Keep(Fields s, Fray fray)
+    {
+        Body.Keep(s);
+        Bearing.Keep(s);
+        Swing.Keep(s);
+        Aim.Keep(s);
+        Exchange.Keep(s, fray);
+        _pours = s.Value(_pours); _draws = s.Value(_draws); _low = s.Value(_low); _ploughed = s.Value(_ploughed);
+        _kept = s.Value(_kept); _keptFor = s.Value(_keptFor); _means = s.Value(_means); _way = s.Value(_way);
+        Rides = s.Value(Rides); Pouring = s.Value(Pouring); Drawing = s.Value(Drawing); Hoisted = s.Value(Hoisted);
+        Heeds = s.Value(Heeds); Halts = s.Value(Halts); Reels = s.Value(Reels); Mercy = s.Value(Mercy); Left = s.Value(Left); Stays = s.Value(Stays);
+        s.List(Others, o =>
+        {
+            int i = s.Value(o.Which);
+            return new Other(i, s.Value(o.At), s.Value(o.Speed), s.Value(o.Wide), s.Value(o.Tall), s.Value(o.Awake), fray.Foes[i].Exchange);
+        });
+        if (s.Reading) Ground.Look(Body.At);
+    }
+}
+
+public sealed partial class Swing
+{
+    internal void Keep(Fields s)
+    {
+        _weight = s.Value(_weight); _since = s.Value(_since); _ended = s.Value(_ended); _asked = s.Value(_asked);
+        _last = s.Value(_last); _rang = s.Value(_rang); Now = s.Value(Now); Stage = s.Value(Stage); Share = s.Value(Share);
+        Count = s.Value(Count); Flew = s.Value(Flew); Fell = s.Value(Fell); Turn = s.Value(Turn); Before = s.Value(Before);
+        Out = s.Value(Out); Size = s.Value(Size); Bob = s.Value(Bob);
+        if (s.Reading) _t = tuning.Of(Now == Sweep.None ? _last == Sweep.None ? Sweep.Across : _last : Now);
+    }
+}
+
+public sealed partial class Aim
+{
+    internal void Keep(Fields s)
+    {
+        _pours = s.Value(_pours); _draws = s.Value(_draws); _swollen = s.Value(_swollen); _arc = s.Value(_arc); _steps = s.Value(_steps);
+        Strength = s.Value(Strength); Place = s.Value(Place); Into = s.Value(Into); Onto = s.Value(Onto); Out = s.Value(Out);
+        Speed = s.Value(Speed); Seconds = s.Value(Seconds); Source = s.Value(Source); Of = s.Value(Of); Found = s.Value(Found);
+    }
+}
+
+public abstract partial class Foe
+{
+    internal void Keep(Fields s, Fray fray)
+    {
+        Exchange.Keep(s, fray);
+        Bulk.Keep(s);
+        s.Set(_found);
+        Rng.State = s.Value(Rng.State); _reels = s.Value(_reels); Home = s.Value(Home); Mood = s.Value(Mood);
+        Since = s.Value(Since); Weight = s.Value(Weight); Halts = s.Value(Halts); Steady = s.Value(Steady); Angry = s.Value(Angry);
+        Pinned = s.Value(Pinned); Calm = s.Value(Calm); Other = s.Value(Other); Tip = s.Value(Tip); Before = s.Value(Before);
+        Size = s.Value(Size); Aimed = s.Value(Aimed); Drinking = s.Value(Drinking); Fell = s.Value(Fell); FellOff = s.Value(FellOff);
+        Gathering = s.Value(Gathering);
+        KeepOwn(s);
+        if (s.Reading) Ground.Look(At);
+    }
+
+    internal abstract void KeepOwn(Fields s);
+}
+
+public sealed partial class Bulk
+{
+    internal void Keep(Fields s)
+    {
+        At = s.Value(At); Speed = s.Value(Speed); Facing = s.Value(Facing); OnGround = s.Value(OnGround);
+        Impact = s.Value(Impact); Floor = s.Value(Floor); Depth = s.Value(Depth);
+    }
+}
+
+public sealed partial class Ewer
+{
+    internal override void KeepOwn(Fields s)
+    {
+        _pool = s.Value(_pool); _looks = s.Value(_looks); _dry = s.Value(_dry); _idle = s.Value(_idle); _from = s.Value(_from);
+    }
+}
+
+public sealed partial class Toller
+{
+    internal override void KeepOwn(Fields s)
+    {
+        _from = s.Value(_from); _idle = s.Value(_idle);
+    }
+}
+
+public sealed partial class Moult
+{
+    internal override void KeepOwn(Fields s)
+    {
+        _from = s.Value(_from); _idle = s.Value(_idle); _wafted = s.Value(_wafted); _down = s.Value(_down);
+    }
+}
+
+public sealed partial class Exchange
+{
+    internal void Keep(Fields s, Fray fray)
+    {
+        Exchange? Link(Exchange? x) => fray.AtIndex(s.Value(s.Reading ? 0 : fray.Index(x)));
+        Blow Impact(Blow b) => new(s.Value(b.What), s.Value(b.At), s.Value(b.Radius), s.Value(b.Much), s.Value(b.Steps), s.Value(b.Droplets));
+        Loss Lost(Loss l) => new(s.Value(l.Units), s.Value(l.From), s.Value(l.Speed), s.Value(l.Spreads), Link(l.Into));
+        Order Asked(Order o)
+        {
+            o.Pour = s.Value(o.Pour); o.From = s.Value(o.From); o.Speed = s.Value(o.Speed); o.Seconds = s.Value(o.Seconds);
+            o.Draw = s.Value(o.Draw); o.Source = s.Value(o.Source); o.Of = s.Value(o.Of); o.HandL = s.Value(o.HandL); o.HandR = s.Value(o.HandR);
+            o.Rides = s.Value(o.Rides); o.Off = s.Value(o.Off); o.Catches = s.Value(o.Catches); o.At = s.Value(o.At);
+            o.Wide = s.Value(o.Wide); o.Tall = s.Value(o.Tall);
+            o.Out = Link(o.Out);
+            return o;
+        }
+
+        _next = Asked(_next);
+        _now = Asked(_now);
+        s.List(_blows, Impact);
+        s.List(_coming, Impact);
+        s.List(_pushes, p => (s.Value(p.Which), s.Value(p.How)));
+        s.List(_pushing, p => (s.Value(p.Which), s.Value(p.How)));
+        s.List(_losses, Lost);
+        s.List(_losing, Lost);
+        _carried = s.Value(_carried); _seen = s.Value(_seen); _owed = s.Value(_owed); _shuts = s.Value(_shuts);
+        _soaked = s.Value(_soaked); _hosed = s.Value(_hosed); _came = s.Value(_came); Weight = s.Value(Weight);
+        Soaked = s.Value(Soaked); Hosed = s.Value(Hosed); Came = s.Value(Came);
+        if (_carried < 0 || _carried > Capacity) throw new InvalidDataException("Invalid amount.");
+        if (s.Reading) Gouts.Clear();
+    }
+}

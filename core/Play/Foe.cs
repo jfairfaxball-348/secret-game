@@ -38,7 +38,7 @@ public readonly record struct Blow(Vector3 Way, float Loss, float Push, float Li
 /// Something that lost its weight, and wants anybody's. It lies in the ground until some comes near. All of them are made of the same clay as whoever is played, so how full they are shows,
 /// and all follow the same rule (<see cref="FightTuning"/>). None of them wants blood: whoever carries nothing is let be.
 /// </summary>
-public abstract class Foe
+public abstract partial class Foe
 {
     protected const float Dt = Body.StepSeconds;
     protected Rng Rng;

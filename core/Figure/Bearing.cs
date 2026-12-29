@@ -9,7 +9,7 @@ namespace SecretGame.Core.Figure;
 ///
 /// It only looks. Nothing here changes where the body goes.
 /// </summary>
-public sealed class Bearing
+public sealed partial class Bearing
 {
     private const float Dt = Body.StepSeconds;
 

@@ -8,7 +8,7 @@ namespace SecretGame.Core.Play;
 /// How something moves that neither jumps nor slips: it walks, hangs in the air, is thrown about, is carried off by fluid, and falls off the land. Everything else about it is for
 /// <see cref="Foe"/> to know.
 /// </summary>
-public sealed class Bulk
+public sealed partial class Bulk
 {
     private const float Dt = Body.StepSeconds, Pull = 30f, Stands = 0.35f;
 

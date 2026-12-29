@@ -33,7 +33,7 @@ public readonly record struct Tale(What What, int Who, int By, Vector3 At, Vecto
 ///
 /// Everybody has an <see cref="Exchange"/>. Those take their turns on the thread of the land, always in the same order, so what goes from one to another is never lost either.
 /// </summary>
-public sealed class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tuning = null, ulong seed = 1)
+public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTuning? tuning = null, ulong seed = 1)
 {
     /// <summary>So many others there are on a land at most. Whoever draws them makes room for that many.</summary>
     public const int Most = 16;

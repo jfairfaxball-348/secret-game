@@ -26,6 +26,47 @@ public static class LandFile
     private const float PerFine = 256f;
     private static ReadOnlySpan<byte> Magic => "SGLD"u8;
 
+    /// <summary>Detach only what Write reads. The shore and the frozen poses never change.
+    /// Recycle a previous copy after its writer has finished. Use between two land steps.</summary>
+    public static Land Copy(Land land, Land? buffer = null)
+    {
+        FlowGrid g = land.Grid;
+        if (buffer == null || buffer == land || buffer.Grid.Brink != g.Brink || buffer.Grid.Settings != g.Settings ||
+            buffer.Grid.Width != g.Width || buffer.Grid.Height != g.Height)
+            buffer = new Land(new FlowGrid(g.Width, g.Height, g.Settings, g.Brink));
+        FlowGrid b = buffer.Grid;
+        b.Steps = g.Steps;
+        g.RimUnits.CopyTo(b.RimUnits, 0);
+        g.RimSiltUnits.CopyTo(b.RimSiltUnits, 0);
+        g.Layers.Hardness.CopyTo(b.Layers.Hardness, 0);
+        g.Layers.Bend.CopyTo(b.Layers.Bend, 0);
+        g.Layers.Tough.CopyTo(b.Layers.Tough, 0);
+        g.Hardness.CopyTo(b.Hardness, 0);
+        g.Ground.CopyTo(b.Ground, 0);
+        g.Loose.CopyTo(b.Loose, 0);
+        g.Depth.CopyTo(b.Depth, 0);
+        g.Silt.CopyTo(b.Silt, 0);
+        g.FlowX.CopyTo(b.FlowX, 0);
+        g.FlowY.CopyTo(b.FlowY, 0);
+        buffer.PouredUnits = land.PouredUnits;
+        buffer.DrawnUnits = land.DrawnUnits;
+        buffer.SprungUnits = land.SprungUnits;
+        buffer.DrainedUnits = land.DrainedUnits;
+        buffer.Springs.Clear();
+        buffer.Springs.AddRange(land.Springs);
+        buffer.Drains.Clear();
+        buffer.Drains.AddRange(land.Drains);
+        buffer.Remains.Clear();
+        buffer.Remains.AddRange(land.Remains);
+        buffer.Sinkers.LostUnits = land.Sinkers.LostUnits;
+        buffer.Sinkers.All.Clear();
+        foreach (Sinker sinker in land.Sinkers.All) buffer.Sinkers.All.Add(sinker.Copy());
+        buffer.Flights.LostUnits = land.Flights.LostUnits;
+        buffer.Flights.All.Clear();
+        buffer.Flights.All.AddRange(land.Flights.All);
+        return buffer;
+    }
+
     public static byte[] Write(Land land)
     {
         var body = new MemoryStream();

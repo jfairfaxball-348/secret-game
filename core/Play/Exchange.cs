@@ -38,7 +38,7 @@ public readonly record struct Gout(Vector3 From, Vector3 Speed, float Much, bool
 /// (<see cref="Act"/>). What is carried is counted in the land's own units, so that nothing is ever lost on the way.
 /// </summary>
 /// <param name="most">How much they could carry, in m³.</param>
-public sealed class Exchange(Land land, IShows? shows = null, float most = Vessel.Most) : ICatches
+public sealed partial class Exchange(Land land, IShows? shows = null, float most = Vessel.Most) : ICatches
 {
     /// <summary>How many ropes of fluid can be in the air at once: one that is poured, and one drawn into each hand.</summary>
     public const int Ropes = 3;

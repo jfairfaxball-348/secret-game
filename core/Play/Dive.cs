@@ -10,7 +10,7 @@ namespace SecretGame.Core.Play;
 /// in metres. The nearer of three lands draws the bob. At the last bend the thread catches and leads one in.
 /// Until then one can cross to another side, even after having gone the whole way to the first.
 /// </summary>
-public sealed class Dive
+public sealed partial class Dive
 {
     public readonly record struct Stone(Vector2 At, float Down, float Radius);
     public const float Apart = 123f, Catch = 286f;

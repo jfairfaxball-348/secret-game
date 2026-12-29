@@ -56,6 +56,7 @@ public sealed class Sinker(float radius, float tall, long most)
 
     /// <summary>How hard it is to get going. An empty one of middle size counts 0.3, a full one 2.3.</summary>
     public float Mass => MassOf(Radius, Full);
+    internal Sinker Copy() => (Sinker)MemberwiseClone();
     public static float MassOf(float radius, float full) => (0.3f + 2f * full) * (radius / 1.5f) * (radius / 1.5f);
 }
 

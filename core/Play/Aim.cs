@@ -9,7 +9,7 @@ namespace SecretGame.Core.Play;
 /// sinker that is more or less in front of them. It never falls on a slope from which it would only run back to their feet, if the crest is near enough to reach
 /// over. And drawing finds the deepest fluid ahead, unless they stand in some already.
 /// </summary>
-public sealed class Aim(Footing ground, List<Other> others, FightTuning fight)
+public sealed partial class Aim(Footing ground, List<Other> others, FightTuning fight)
 {
     /// <summary>How far a pour goes at its weakest and at its strongest, in metres, from somebody who stands still.</summary>
     public const float Nearest = 2.6f, Farthest = 10.5f;

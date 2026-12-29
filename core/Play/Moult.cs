@@ -10,7 +10,7 @@ namespace SecretGame.Core.Play;
 ///
 /// What it teaches: weight can be given. A blow only wafts it aside, but with something in it, it comes down, has to walk on its hands, and can be struck like anybody else.
 /// </summary>
-public sealed class Moult(int which, Land land, SeenLand seen, FightTuning fight, ulong seed) : Foe(Kind.Moult, which, land, seen, fight, seed)
+public sealed partial class Moult(int which, Land land, SeenLand seen, FightTuning fight, ulong seed) : Foe(Kind.Moult, which, land, seen, fight, seed)
 {
     /// <summary>As light as that it hangs, and with more it is on the ground.</summary>
     private const float Hangs = 0.16f;

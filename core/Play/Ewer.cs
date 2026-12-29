@@ -10,7 +10,7 @@ namespace SecretGame.Core.Play;
 ///
 /// What it teaches: what lies on the ground belongs to whoever gets there first. The fuller it is the slower, and brimful it breaks.
 /// </summary>
-public sealed class Ewer(int which, Land land, SeenLand seen, FightTuning fight, ulong seed) : Foe(Kind.Ewer, which, land, seen, fight, seed)
+public sealed partial class Ewer(int which, Land land, SeenLand seen, FightTuning fight, ulong seed) : Foe(Kind.Ewer, which, land, seen, fight, seed)
 {
     /// <summary>How far from its middle it can drink.</summary>
     private const float Neck = 1.75f;
