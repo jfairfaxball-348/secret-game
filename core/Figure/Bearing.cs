@@ -535,7 +535,8 @@ public sealed partial class Bearing
             if (first || !_begun) sole.Slack = Vector3.Zero;
             else
             {
-                const float farthest = 0.125f;
+                // Leave room for the knee to bend as the foot catches up after a sudden stop.
+                const float farthest = 0.110f;
                 Vector3 was = sole.Meant + sole.Slack, goes = meant + sole.Slack * (1f - Dt / 0.045f) - was;
                 float far = goes.Length();
                 if (far > farthest) goes *= farthest / far;

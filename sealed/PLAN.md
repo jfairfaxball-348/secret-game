@@ -221,9 +221,9 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 **Done when**
 
-- [ ] Before and after captures show the improvement.
-- [ ] A 30-minute bot run has no errors, stuck states or memory growth.
-- [ ] The log answers: is pour and draw actually fun, and what is the proof?
+- [x] Before and after captures show the improvement.
+- [x] A 30-minute bot run has no errors, stuck states or memory growth.
+- [x] The log answers: is pour and draw actually fun, and what is the proof?
 
 ## Part three: the self
 
@@ -232,6 +232,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Replace any title or menu: the program starts falling.
 - Create the character by what you steer into: build, proportions, material, cloth, one strange feature. Give a quiet way to alter it later.
 - First landing, and first pour taught without a tutorial.
+- *From Session 10.* Let the first body come to rest facing the first sinker. Leave enough peace to fill it and take it back. Try going straight on, too. A walker misses the invitation in 1.45 s and can push the thing away. Give the moving player another chance in the path of the first trickle. The bot for this session must use what shows in the world and in the drawings. `JourneyTests` proves the reach of the first pair of gestures on three banks. It says nothing about finding them unaided. Give the high place a reason to draw us in before the turn.
 - *From Session 09.* Only a new book gets the opening. A traveller can be back on the first land with no departures. Persist the chosen measures and the appearance at the first death. Match the clay to its owner. The journey and visit formats are both at 1. Keep fixtures before changing either.
 - *From Session 08:* the very first arrival still begins 62 m over one land. `Descent` provides the air, `DivePose` the body and `Onlooker.Begin` the move into play. Change that first departure separately from subsequent choices. Rehearse all shapes in the first picture.
 - The turn: something gets up.
@@ -250,6 +251,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Use-based growth for the body, with small physical signs.
 - Three gear slots, twelve distinct pieces, growth through use, changes of form at milestones.
 - Fit or absorb on the spot. No inventory.
+- *From Session 10.* Keep the decision to make room for the high bell. At every capacity try it both full and just after pouring. The rush needs 8 m³ free today. Check the take against the vessel after a quit with the rush still due. Let a first piece reward going somewhere interesting on the land.
 - *From Session 09.* Save changes to capacity and measures before restoring a vessel. The loader checks the capacity that was in force when the dive began. Test a restart with the thread paid out.
 - *From Session 04:* small signs on the body are cheap through `figure.gdshader`, which knows for every point of the skin where it lies on the resting body and how full it is. Other measures (`Build`) are other bodies with the same movements.
 - *From Session 06:* a piece for the hand can be another set of `SweepTuning`s, and what grows a changed copy of `FightTuning` (`with { ... }`): every `Fray` takes one. `sg spar` then says at once whether it makes any habit win everywhere.
@@ -265,6 +267,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Generate a slope for each character and run the real fluid on it.
 - At least 24 abilities waking in basins, with combinations worth steering toward.
 - Channels that deepen, dams, and rain to start over.
+- *From Session 10.* Count what the exchange actually did. Test how the slope grows for somebody who drains a high bell, somebody who raises a step and somebody who pours and draws the same puddle all day. A hand held against a full vessel can mean no transfer at all.
 - *From Session 02:* a 128 x 128 grid costs 0.1 ms a step, so the slope can really run beside a land.
 
 **Done when**
@@ -278,6 +281,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Build the guardian of Half: three phases, played on land that the fight reshapes.
 - Its arena, arrival, sound and silence, and what happens to the place afterwards.
 - The way down to Quarter.
+- *From Session 10.* Give each phase a change that can be seen at both ends of the stream. Try the fight with the eye behind a raised limb and at the foot of a wall. A close draw that brings a lifted weight down is already a pleasure on the Toller. Give this one its own answer.
 - *From Session 06:* "A new foe" in `TECH.md` lists what one consists of. All of them are one mesh on bones, dressed in `figure`. Something ten times as large needs feet that are ground to stand on (`Footing` knows the tops of sinkers, which is the pattern), and its shape takes longer than 0.1 s to make. Weight is what decides fights here, so its phases could be how full it is.
 - *From Session 07:* its arena can be a form like the others (`Forms`), which then passes the same check, with `Lairs` told to leave it empty. `Voyage` decides when it comes.
 
