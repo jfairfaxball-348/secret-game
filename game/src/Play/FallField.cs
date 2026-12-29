@@ -22,6 +22,12 @@ internal sealed partial class FallField : Node3D
     private float _time;
     private Num2 _drift;
 
+    public void Keep(Core.Saving.Fields s)
+    {
+        _time = s.Value(_time);
+        _drift = s.Value(_drift);
+    }
+
     // Twelve numbers for a transform and four for the material. One send covers everything in a layer.
     private sealed class Many
     {

@@ -164,18 +164,18 @@ switch ($command) {
             $smoke = Join-Path $Captures "export-smoke-$($launch.Split(' ')[0])"
             $fresh = @('--times', '--bare', '--quiet') + @(if ($launch -eq 'first ever') { '--fresh' })
             $unseen = @(if ($launch -eq 'first ever') { '--unseen' })
-            $code = Start-Staged @($ExportExe) (@('--', "--out=$smoke", '--play=2') + $unseen) 60 "$BuildDir\smoke.log" $fresh
+            $code = Start-Staged @($ExportExe) (@('--', "--out=$smoke", '--play=2', '--record=1') + $unseen) 60 "$BuildDir\smoke.log" $fresh
             if ($code -ne 0) { Fail "the exported program did not start and exit cleanly ($launch launch)" $code }
             Write-Host "$launch launch: " -NoNewline; Show-Timing "$smoke\report.json"
             if ((Get-Content "$smoke\report.json" -Raw | ConvertFrom-Json).cleared_too_early) { Fail 'the exported program cleared rubbish while it was building the scene' }
         }
         # Twice with rubbish cleared all the time, side by side: with everything done in it, and going over from land to land. What we let go of while the engine still uses it fails here, and otherwise only
         # once in a long while.
-        $tries = @{ rubbish = @('--play=14', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere; lands = @('--play=120', '--landings=1', '--collect=10', '--bot=average', '--stay=1', '--route=2') }
+        $tries = @{ rubbish = @('--play=14', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere; lands = @('--play=120', '--landings=1', '--collect=10', '--bot=average', '--stay=1', '--route=2', '--record=1') }
         $workers = foreach ($try in $tries.Keys) {
             Start-Job -Name $try -ArgumentList $KitExe, $ExportExe, (Join-Path $Captures "export-smoke-$try"), "$BuildDir\smoke-$try.log", "$StageHome-$try", $tries[$try] {
                 param($kit, $program, $out, $log, $home_, $options)
-                & $kit stage --seconds 170 --strict --quiet --bare --log $log --home $home_ -- $program --audio-driver Dummy --disable-vsync --windowed -- "--out=$out" @options 2>&1 | Out-Null
+                & $kit stage --seconds 170 --strict --quiet --bare --log $log --home $home_ --fresh -- $program --audio-driver Dummy --disable-vsync --windowed -- "--out=$out" @options 2>&1 | Out-Null
                 $LASTEXITCODE
             }
         }
@@ -198,6 +198,19 @@ switch ($command) {
         $known = if (Test-Path $kept) { (Get-Content $kept -Raw | ConvertFrom-Json).known } else { @() }
         if (@($known) -notcontains 'Up' -or @($known) -notcontains 'Jump') { Fail "the exported program did not remember what was done in it (it knows: $known)" }
         Write-Host 'Played, paused and left with its own keys, and it remembered.'
+    }
+
+    'interrupt' {
+        # Private exported starts, cut at seeded wall-clock times or either side of the handover.
+        $mode = Take-Option 'mode' 'travel'
+        $count = Take-Option 'count' $(if ($mode -eq 'edge') { '2' } else { '100' })
+        $seed = Take-Option 'seed' '9'
+        $id = [guid]::NewGuid().ToString('N')
+        Build-Kit
+        if (-not (Test-Path $ExportExe)) { Fail 'run sg export first' 2 }
+        Write-Host "Run $id"
+        & $KitExe interrupt $ExportExe "$Local\run-$id" "$Captures\run-$id" $mode $count $seed
+        exit $LASTEXITCODE
     }
 
     'starts' {
@@ -368,6 +381,7 @@ switch ($command) {
   .\sg capture    save pictures without showing them  NAME --frames=60,120 --columns=3 --size=1920x1080
   .\sg export     build and prove the Windows program  .\sg starts     start it many times  --count=45
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature
+  .\sg interrupt  cut off exported play and check recovery  --count=100 --mode=walk|travel|edge --seed=9
   .\sg hands      keys and controller do the same
   .\sg react      how soon a press is answered       --react=20 --rates=60,30
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180

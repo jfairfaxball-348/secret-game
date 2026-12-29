@@ -138,9 +138,14 @@ public sealed partial class Player : Node3D
 
     public void Leave(ulong seed, float metres, int side)
     {
+        HideLand();
+        Air!.Begin(new Dive(seed, metres, _who.Exchange), side);
+    }
+
+    private void HideLand()
+    {
         RenderingServer.GlobalShaderParameterSet(Standing, Vector4.Zero);
         _view.Visible = _hints.Visible = _foes.Visible = _traces.Visible = _husk.Visible = _wakes.Visible = false;
-        Air!.Begin(new Dive(seed, metres, _who.Exchange), side);
     }
 
     /// <summary>From one step to the next it is somewhere else.</summary>
@@ -214,6 +219,7 @@ public sealed partial class Player : Node3D
     public override void _Process(double delta)
     {
         Laps.Clear();
+        if (Waiting) return;
         Laps.Begin();
         if (Away)
         {

@@ -68,7 +68,7 @@ public sealed partial class PlayScene : Node3D
     {
         _options = options;
         _first = Task.Run(First);
-        if (Travels) Crossing = new Crossing(new Voyage(options.Seed), Heavens.Towards);
+        if (Travels) Crossing = new Crossing(options.Seed, Heavens.Towards, options.Book, options.Has("pulse"));
         _view = options.Numbers("view");
         _side = options.Numbers("side");
         _near = options.Text("near", "").Split('/', StringSplitOptions.RemoveEmptyEntries)
@@ -178,14 +178,15 @@ public sealed partial class PlayScene : Node3D
                 throw new ArgumentException("Use --drop=1200 to 6000 metres.");
             if (Crossing.Route.Any(c => c is < '0' or > '2')) throw new ArgumentException("Use only 0, 1, 2 in --route.");
             if (Player == null) Crossing.Stays = _options.Number("stay", 0f);
-            Crossing.Settle = shard =>
+            Crossing.Settle = (shard, saved, resume) =>
             {
                 _shard = shard;
                 Tint();
                 sinkers.Take();
                 if (fray == null) return;
                 fray.Enter(shard.Land, shard.Seed);
-                Others(fray);
+                if (saved != null) saved.Restore(fray, resume);
+                else Others(fray);
                 Player!.Enter();
                 Bot();
             };
@@ -271,6 +272,9 @@ public sealed partial class PlayScene : Node3D
         facts["landings"] = Player.Landings;
         facts["at"] = Player.Body.At.Out();
         facts["weight"] = Math.Round(Player.Body.Weight, 3);
+        facts["speed"] = Player.Body.Speed.Out();
+        facts["sites"] = View.Remains.Count;
+        if (Crossing != null) Crossing.Report(facts);
         if (Player.Air?.Flight is { } dive) facts["flight"] = Crossing.Describe(dive);
         facts["yaw"] = Math.Round(Mathf.RadToDeg(Player.Eye.Yaw), 1);
         facts["others"] = string.Join(" ", Player.Fray.Foes.Select(f => $"{f.Kind}:{f.Mood}:{f.Weight:0.00}"));

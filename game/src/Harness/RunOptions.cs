@@ -28,7 +28,7 @@ public sealed class RunOptions
         // as on a machine that has never started the program
         "unseen",
         // clears rubbish away all the time while it is played, or with a pause of so many milliseconds, so that whatever is let go of too early fails at once
-        "collect",
+        "collect", "record", "pulse",
     };
 
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);
@@ -49,6 +49,20 @@ public sealed class RunOptions
     }
 
     public bool Has(string name) => _values.ContainsKey(name);
+
+    // Only ordinary play opens the player's book. Even --record in a staged trial
+    // writes to a different numbered book under the stage's own user directory.
+    public string? Book
+    {
+        get
+        {
+            if (_values.Count == 0) return ProjectSettings.GlobalizePath("user://0");
+            if (!Has("record")) return null;
+            if (Whole("record", 0) is not (> 0 and < 1000000) || Text("land", "voyage") != "voyage" || Has("load") || Has("nobody"))
+                throw new ArgumentException("Use --record=1..999999 on a voyage with somebody.");
+            return ProjectSettings.GlobalizePath($"user://{Whole("record", 0)}");
+        }
+    }
 
     public string Text(string name, string fallback) => _values.TryGetValue(name, out string? v) && v.Length > 0 ? v : fallback;
 

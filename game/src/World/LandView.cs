@@ -144,6 +144,28 @@ public sealed partial class LandView : Node3D, IShows
     public System.Collections.Generic.IReadOnlyList<Remnant> Remains => _land.Remains;
     public long SeenSteps => _steps;
 
+    // A completed but as yet unseen step is safe to copy. Do not take it over early:
+    // that would change the very ground someone's next foot is going to meet.
+    public bool CanCopy => !_helper.Busy || _helper.Ready;
+
+    public Core.Saving.FootingTime SaveTime(System.IO.MemoryStream buffer)
+    {
+        bool pending = _helper.Busy;
+        if (!CanCopy) _helper.Finish(); // only on exit, when the scene is already paused
+        return Core.Saving.FootingTime.Take(Seen, _clock, pending, _steps, buffer);
+    }
+
+    public void RestoreTime(Core.Saving.FootingTime saved)
+    {
+        saved.Restore(Seen);
+        (_clock, _steps) = (saved.Clock, saved.Step);
+        _state.Put(Seen.Previous);
+        _state.Send(_now ^ 1);
+        _state.Put(Seen.Now);
+        _state.Send(_now);
+        if (saved.Pending) Again(); // rebuild the waiting picture, without a second Act or Step
+    }
+
     public LandView(Staged staged, Heavens heavens)
     {
         Land land = _land = staged.Land;

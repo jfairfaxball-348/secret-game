@@ -32,7 +32,7 @@ internal static unsafe partial class Stage
     [GeneratedRegex(@"^\s*(SCRIPT ERROR|USER ERROR|USER SCRIPT ERROR|ERROR|Unhandled exception|Fatal error|SHADER ERROR)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Trouble();
 
-    public static int Run(string[] args)
+    public static int Run(string[] args, Func<string, int>? interrupt = null)
     {
         int seconds = 120;
         string? directory = null, log = null;
@@ -93,6 +93,10 @@ internal static unsafe partial class Stage
         Check(Native.AssignProcessToJobObject(job, process.Process));
         Native.ResumeThread(process.Thread);
 
+        // Only the test child and its descendants are in this job. A timed interruption
+        // may hit the writer between two frames, including inside Flush or Move.
+        using var timer = new Timer(_ => Native.TerminateJobObject(job, 131), null, Timeout.Infinite, Timeout.Infinite);
+        bool armed = false;
         var trouble = new List<string>();
         // Never disposed of, for whoever types may still be waiting for it when the program has ended.
         var said = new ManualResetEventSlim(after is null);
@@ -105,6 +109,12 @@ internal static unsafe partial class Stage
                 string text = Colour().Replace(raw, "");
                 logWriter?.WriteLine(text);
                 if (text.Trim() == after) said.Set();
+                if (interrupt != null && interrupt(text) is int delay && delay >= 0 && !armed)
+                {
+                    armed = true;
+                    if (delay == 0) Native.TerminateJobObject(job, 131);
+                    else timer.Change(delay, Timeout.Infinite);
+                }
                 bool bad = Trouble().IsMatch(text);
                 if (!quiet || bad) Console.WriteLine(text);
                 if (bad) lock (trouble) trouble.Add(text);
@@ -129,13 +139,16 @@ internal static unsafe partial class Stage
         Native.QueryInformationJobObject(job, 9, &peak, sizeof(Native.JobLimits), 0);
         Native.TerminateJobObject(job, 1);
         pump.Join(5000);
+        timer.Change(Timeout.Infinite, Timeout.Infinite);
+        Native.CloseHandle(process.Thread);
+        Native.CloseHandle(process.Process);
         Native.CloseDesktop(desktop);
         Native.CloseHandle(job);
 
         Console.WriteLine($"stage: {(finished ? $"exit {(int)code}" : failed ? "stopped because of an error" : $"stopped after {seconds} s")}, {started.Elapsed.TotalSeconds:F1} s, peak {peak.PeakJobMemory / 1048576} MB");
         if (busy != null) Console.WriteLine(busy);
         if (!finished && !failed) return 124;
-        if (strict && (code == 0 || !finished) && trouble.Count > 0)
+        if (strict && (code == 0 || !finished || interrupt != null) && trouble.Count > 0)
         {
             Console.WriteLine($"stage: {trouble.Count} error line(s) in the output");
             foreach (string t in trouble.Take(10)) Console.WriteLine("  " + t);

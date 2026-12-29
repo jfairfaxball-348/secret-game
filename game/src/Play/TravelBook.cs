@@ -1,0 +1,122 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using SecretGame.Core.Flow;
+using SecretGame.Core.Lands;
+using SecretGame.Core.Play;
+using SecretGame.Core.Saving;
+using SecretGame.Game.World;
+
+namespace SecretGame.Game.Play;
+
+/// <summary>Only the main thread takes snapshots. A single writer in order packs, flushes
+/// and renames them. Departure is a fence: no later page can name a half-written visit.</summary>
+internal sealed class TravelBook(string path, bool pulse)
+{
+    private readonly Journal _journal = new(path);
+    private readonly MemoryStream _history = new(4 << 20);
+    private Land? _buffer;
+    private Task _writing = Task.CompletedTask;
+    private Visit[] _past = [];
+    private byte[]? _departure;
+    private double _last = -1;
+    private bool _immediate = true;
+    private const double Interval = 0.65;
+    public double Seconds { get; private set; }
+    public double Began { get; private set; }
+    public int Writes { get; private set; }
+    public int Visits => _past.Length;
+    public Journey? Open()
+    {
+        Journey? j = _journal.Open();
+        if (j == null) return null;
+        Began = Seconds = _last = j.Seconds;
+        _past = j.Past;
+        _departure = j.Air == null ? null : j.Player;
+        _immediate = false;
+        return j;
+    }
+
+    public void Check(Journey j, Player player, LandView view)
+    {
+        if (!pulse) return;
+        bool air = j.Air != null;
+        if (!player.Save(air).AsSpan().SequenceEqual(j.Player))
+            throw new InvalidDataException("The resume changed the traveller.");
+        if (air)
+        {
+            if (!player.Air!.Save().AsSpan().SequenceEqual(j.Air))
+                throw new InvalidDataException("The resume changed the descent.");
+        }
+        else
+        {
+            if (!Fields.Write(s => player.Fray.Keep(s)).AsSpan().SequenceEqual(j.Here!.People) ||
+                view.SeenSteps != j.Feet!.Step || view.Seen.Blend != j.Feet.Blend)
+                throw new InvalidDataException("The resume changed the cast or the ground.");
+            _history.Position = 0;
+            view.Seen.History(_history, false);
+            if (!_history.GetBuffer().AsSpan(0, (int)_history.Position).SequenceEqual(j.Feet.History.AsSpan()))
+                throw new InvalidDataException("The resume changed the footing.");
+        }
+        Console.Error.WriteLine(FormattableString.Invariant($"restored {Began:R}"));
+    }
+
+    public Visit? Offer(ulong from, int which) => Journey.Return(_past, from, which);
+    public Place Earlier(Visit visit) => _journal.Earlier(visit);
+
+    private void Queue(Action write)
+    {
+        Task previous = _writing;
+        _writing = Task.Run(async () => { await previous.ConfigureAwait(false); write(); });
+    }
+
+    public void Leave(Shard shard, Player player, int which)
+    {
+        Place place = Place.Take(shard, player.Fray, false);
+        var visit = new Visit(Guid.NewGuid(), shard.Seed, shard.Form, which, shard.Land.Remains.Count);
+        _past = [.. _past.Where(p => p.Seed != shard.Seed), visit];
+        _departure = player.Save(true);
+        Queue(() => _journal.Store(visit, place));
+        _immediate = true;
+    }
+
+    public void Arrived()
+    {
+        _departure = null;
+        _immediate = true;
+    }
+
+    public void Finish() => _writing.GetAwaiter().GetResult();
+
+    public void Record(ulong seed, int which, ulong from, Form form, int side, Passage phase, Player player,
+        LandView view, Shard? shard, double delta, bool final)
+    {
+        Seconds += Math.Min(delta, 0.1);
+        Dive? flight = player.Air?.Flight;
+        if (pulse && !final)
+            Console.Error.WriteLine(FormattableString.Invariant($"tick {Seconds:R} {Seconds - Began:R} {phase} {flight?.Left ?? -1:R} {which} {player.Landings}"));
+        if (final) Finish();
+        else
+        {
+            if (!_immediate && Seconds - _last < Interval) return;
+            if (!_writing.IsCompleted || flight == null && !view.CanCopy) return;
+            Finish();
+        }
+        _last = Seconds;
+        _immediate = false;
+        Place? here = null;
+        FootingTime? time = null;
+        if (flight == null)
+        {
+            time = view.SaveTime(_history);
+            here = Place.Take(shard!, player.Fray, true, _buffer);
+            _buffer = here.Shard.Land;
+        }
+        var page = new Journey(seed, which, from, form, side, phase, Seconds, _past,
+            flight == null ? player.Save(false) : _departure!, here, time, player.Air?.Flight != null ? player.Air.Save() : null);
+        Queue(() => _journal.Save(page));
+        Writes++;
+        if (final) Finish();
+    }
+}
