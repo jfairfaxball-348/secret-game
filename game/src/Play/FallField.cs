@@ -145,6 +145,22 @@ internal sealed partial class FallField : Node3D
 
     private static float Wrap(float x, float width) => x - MathF.Floor(x / width) * width;
 
+    /// <summary>The cut end above old clay looks like the traveller's own sounding line.
+    /// It is rooted in the actual site, turning with the land as the eye comes round.</summary>
+    public void Unwound(Vector3 root, float time, float share)
+    {
+        if (share <= 0f) return;
+        for (int i = 0; i < 24; i++)
+        {
+            float t = (i + 0.5f) / 24f;
+            float a = t * 5f + time * 0.39f;
+            float width = (1.65f - 0.65f * t) * share;
+            Vector3 p = root + new Vector3(MathF.Cos(a) * 9f * t, 145f * t, MathF.Sin(a) * 8f * t);
+            _near.Put(p, new(width, 4.3f, width), 0f, t, 6);
+            if (i % 4 == 3) _near.Put(p, new(width * 1.1f, 1.3f, width * 1.1f), 0f, t, 3);
+        }
+    }
+
     public void Draw(Dive dive, Num2 at, float down, Vector3 hand, float open)
     {
         float t = dive.Time;

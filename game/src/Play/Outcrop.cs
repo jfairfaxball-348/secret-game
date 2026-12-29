@@ -17,6 +17,7 @@ internal sealed partial class Outcrop : MeshInstance3D
     private static readonly StringName Shade = "tint", Comes = "comes";
     public float Yaw { get; private set; }
     public Vector3 Start { get; private set; }
+    public Vector3? Cut { get; private set; }
 
     public Outcrop(Heavens heavens)
     {
@@ -43,6 +44,12 @@ internal sealed partial class Outcrop : MeshInstance3D
         _image.SetData(Size, Size, false, Image.Format.Rgbaf, _data);
         _map.Update(_image);
         _look.SetShaderParameter(Shade, Palette.Half.Shade(shard.Seed).Bone);
+        Cut = null;
+        if (land.Remains.Count > 0)
+        {
+            var p = land.Remains[^1].At;
+            Cut = new Vector3(p.X, land.GroundAt(p.X, p.Z), p.Z);
+        }
         Yaw = shard.Facing;
         Basis = new Basis(Vector3.Up, MathF.PI - Yaw);
         var at = shard.Start;

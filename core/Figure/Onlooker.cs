@@ -80,8 +80,8 @@ public sealed partial class Onlooker
     /// <param name="nudge">From the player, if they care: right and up, -1 to 1.</param>
     public void Step(Body body, IGround ground, Vector2 nudge = default)
     {
+        if (body.Stance == Stance.Cast) { LookUp(body, ground); return; }
         if (body.Lost > 0f) { LookAfter(body, ground); return; }
-        if (body.Stance == Stance.Cast) { LookUp(body); return; }
         Vector2 level = body.Level;
         float speed = level.Length();
         bool rests = speed < 0.4f && body.OnGround && body.Wanted == Vector2.Zero && nudge == Vector2.Zero;
@@ -192,12 +192,17 @@ public sealed partial class Onlooker
     }
 
     /// <summary>Nor does it rise with whoever falls upwards. It stays below, and looks up after them.</summary>
-    private void LookUp(Body body)
+    private void LookUp(Body body, IGround ground)
     {
+        // Let the clay and the one rising out of it part in the picture before looking up.
         Vector2 ahead = Ahead;
+        float rise = Math.Clamp((body.Since - 0.38f) / 0.70f, 0f, 1f);
+        rise = rise * rise * (3f - 2f * rise);
         Eye += new Vector3(-ahead.X, -0.5f, -ahead.Y) * (1.6f * Dt);
+        if (ground.Has(Eye.X, Eye.Z)) Eye = Eye with { Y = MathF.Max(Eye.Y, Under(ground, Eye.X, Eye.Z) + 0.55f) };
         _fov += (Wide + 10f - _fov) * Share(0.7f);
-        Target += (body.At + new Vector3(0f, Chest, 0f) - Target) * Share(0.22f);
+        Vector3 look = body.At + new Vector3(0f, Chest, 0f);
+        Target += (Vector3.Lerp(_focus, look, 0.28f + 0.72f * rise) - Target) * Share(0.16f);
     }
 
     private void Place()

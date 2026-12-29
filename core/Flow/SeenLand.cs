@@ -50,6 +50,7 @@ public sealed class SeenLand : IGround
     {
         (_width, _height, _cell, _brink, _sinkers) = (other._width, other._height, other._cell, other._brink, other._sinkers);
         (_before, _now, _next, Blend) = (other._before, other._now, other._next, other.Blend);
+        Remains = other.Remains;
         other._pictures.CopyTo(_pictures, 0);
         other._ways.CopyTo(_ways, 0);
     }
@@ -64,9 +65,13 @@ public sealed class SeenLand : IGround
     /// <summary>The next picture, once it has been taken. Nobody but whoever takes it looks at it until <see cref="Turn"/>.</summary>
     public byte[] Next => _pictures[_next];
 
+    public IReadOnlyList<Remnant> Remains { get; private set; } = [];
+
     /// <summary>Takes the next picture of a land. This may be done by the thread that works on the land, while others ask about the last two.</summary>
     public void Take(Land land, LandPicture picture)
     {
+        // Shared immutable poses. HandOver appends on the main thread only.
+        if (!ReferenceEquals(Remains, land.Remains)) Remains = land.Remains;
         picture.Write(MemoryMarshal.Cast<byte, float>(_pictures[_next].AsSpan()));
         picture.WriteWays(_ways[_next]);
         List<Sinker> all = land.Sinkers.All;

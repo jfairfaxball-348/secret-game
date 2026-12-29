@@ -17,6 +17,53 @@ public sealed record Remnant(Vector3 At, Vector2 Ahead, Pose Shape, long Began)
         return new(body.At, body.Ahead, shape, -1);
     }
 
+    /// <summary>The place that used to be safe may now be a pool. Find a dry bank
+    /// facing the figure, clear of sinkers and of the edge. Keep the last safe
+    /// place if nothing near the clay will hold a body.</summary>
+    public (Vector2 Start, float Facing) Bank(SeenLand seen, Vector2 fallback)
+    {
+        Vector2 middle = new(At.X, At.Z);
+        for (int k = 0; k < 48; k++)
+        {
+            var (sin, cos) = MathF.SinCos(k * 2.399963f);
+            Vector2 p = middle + new Vector2(sin, cos) * (5.5f + k * 0.11f);
+            if (!seen.Has(p.X, p.Y) || seen.DepthAt(p.X, p.Y) > 0.16f) continue;
+            float h = seen.GroundAt(p.X, p.Y);
+            bool clear = true;
+            for (int j = 0; j < 8; j++)
+            {
+                var (x, z) = MathF.SinCos(j * MathF.PI / 4f);
+                if (!seen.Has(p.X + 4f * x, p.Y + 4f * z) ||
+                    MathF.Abs(seen.GroundAt(p.X + x, p.Y + z) - h) > 0.24f) clear = false;
+            }
+            for (int j = 0; j < seen.Sinkers; j++)
+            {
+                SeenSinker s = seen.SinkerAt(j);
+                if (!s.Gone && Vector2.Distance(p, new(s.At.X, s.At.Z)) < s.Radius + 1.5f) clear = false;
+            }
+            for (int j = 1; j < 6; j++)
+            {
+                Vector2 q = Vector2.Lerp(p, middle, j / 6f);
+                if (!seen.Has(q.X, q.Y) || seen.GroundAt(q.X, q.Y) > h + 1f) clear = false;
+            }
+            if (clear) { fallback = p; break; }
+        }
+        return (fallback, MathF.Atan2(At.X - fallback.X, At.Z - fallback.Y));
+    }
+
+    // If the last blow caught someone just past the rim, the empty shell snags on the lip.
+    internal Remnant Settle(Land land)
+    {
+        Vector2 foot = new(At.X, At.Z);
+        if (!land.Has(foot.X, foot.Y))
+        {
+            foot = land.Grid.Brink?.Onto(foot.X, foot.Y) ??
+                Vector2.Clamp(foot, new(-land.Wide * 0.48f, -land.Deep * 0.48f), new(land.Wide * 0.48f, land.Deep * 0.48f));
+            foot += land.Inwards(foot.X, foot.Y) * 0.45f;
+        }
+        return this with { At = new(foot.X, At.Y, foot.Y), Began = land.Grid.Steps };
+    }
+
     internal void Step(Land land)
     {
         long age = land.Grid.Steps - Began;

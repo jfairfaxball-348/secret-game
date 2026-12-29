@@ -278,29 +278,12 @@ public sealed class Shard(Land land, ulong seed, Form form, int tries)
     /// <summary>The most of it that may be under fluid.</summary>
     internal float MostWet { get; set; }
 
-    /// <summary>On returning, look towards what they left. Prefer a dry spot a few paces
-    /// away, with room to stand. Keep the old landing if there is no such place.</summary>
-    public void FaceLastSite()
+    /// <summary>The traveller comes down facing the empty clay, as they did when they woke.</summary>
+    public void FaceLastSite(SeenLand seen)
     {
         if (Land.Remains.Count == 0) return;
-        Vector3 foot = Land.Remains[^1].At;
-        for (int k = 0; k < 48; k++)
-        {
-            var (sin, cos) = MathF.SinCos(k * 2.399963f);
-            Vector2 p = new Vector2(foot.X, foot.Z) + new Vector2(sin, cos) * (5.5f + k * 0.11f);
-            if (Land.Inside(p.X, p.Y) < 4f || Land.DepthAt(p.X, p.Y) > 0.16f) continue;
-            float h = Land.GroundAt(p.X, p.Y);
-            bool clear = true;
-            for (int j = 0; j < 8; j++)
-            {
-                var (x, z) = MathF.SinCos(j * MathF.PI / 4f);
-                if (MathF.Abs(Land.GroundAt(p.X + x, p.Y + z) - h) > 0.24f) clear = false;
-            }
-            foreach (Sinker s in Land.Sinkers.All)
-                if (!s.Gone && Vector2.Distance(p, new(s.At.X, s.At.Z)) < s.Radius + 1.5f) clear = false;
-            if (clear) { Start = p; break; }
-        }
-        Facing = MathF.Atan2(foot.X - Start.X, foot.Z - Start.Y);
+        var site = Land.Remains[^1];
+        (Start, Facing) = site.Bank(seen, Start);
     }
 
     /// <summary>The same, but with another copy of its land.</summary>

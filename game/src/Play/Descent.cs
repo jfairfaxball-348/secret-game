@@ -124,6 +124,8 @@ public sealed partial class Descent : Node3D
         float hit = MathF.Exp(-dive.Since * 4.5f);
         _pose.Place(foot.In(), forward.In(), t, dive.Weight, dive.Lean, dive.Wind, dive.Hangs, _pull, fold, _bob, hit);
         Vector3 hand = _pose.Pose[Joint.FingersR].Out();
+        if (_below[0].Visible && _below[0].Cut is { } cut)
+            _field.Unwound(_below[0].Transform * cut, t, see * Ramp((left - 115f) / 125f));
         _field.Draw(dive, at, down, (axes.Transposed() * (hand - foot)), 1f - fold);
         // Early on the eye looks out. As the three become distinct it comes directly over the shoulder.
         float tilt = 23f + MathF.Sin(t * 0.14f) * 12f + 10f * fast;
@@ -138,7 +140,9 @@ public sealed partial class Descent : Node3D
         _camera.Fov = fov;
         _camera.LookAtFromPosition(eye, eye + look * far + axes.X * (hit * shake * 0.19f * MathF.Sin(52f * dive.Since)));
         _figure.Show(_pose.Pose, foot, dive.Weight, dive.Lean.Out() * 0.25f, 0.8f * hit + 0.18f * _pull);
-        _tether.Show(_pose.Cord.At, _pose.Drop, _pose.Pose[Joint.HipR], _pose.Bob, 0.055f * (1f - fold), dive.Weight, foot, eye);
+        // The bob swells once as the thread catches. No permanent sign over the land.
+        float caught = dive.Caught ? MathF.Exp(-0.031f * (Dive.Catch - left)) : 0f;
+        _tether.Show(_pose.Cord.At, _pose.Drop, _pose.Pose[Joint.HipR], _pose.Bob, (0.055f + caught * 0.052f) * (1f - fold), dive.Weight, foot, eye);
         _veil.Show(Cloud * (1f - Ramp(t / 0.95f)) + 0.51f * Ramp(1f - Math.Abs(left - 110f) / 39f));
     }
 }

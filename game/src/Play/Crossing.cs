@@ -96,18 +96,16 @@ public sealed partial class Crossing : Node
             Place? saved = three && k == 0 && _offer != null ? _book!.Earlier(_offer) : _opening?.Here;
             var (seed, form) = three ? _voyage.Below(departure, k) : _voyage[departure + 1];
             Shard shard = saved?.Shard ?? LandMaker.Make(seed, form, again: Rubbish.Quiet);
-            if (three && saved != null) Welcome(shard);
             if (_quitting) return;
             Rubbish.Quiet();
             _stages = true;
             // Only an actual return lets the old site run on. Resuming must not advance it at all.
             Staged staged = new(shard.Land, _sun, _opening?.Here != null ? 0 : Staged.Falls, alone);
+            if (three && saved != null) shard.FaceLastSite(staged.Seen);
             _stages = false;
             _made[k] = new Made(shard, staged, (Time.GetTicksUsec() - began) / 1000.0, saved);
         }
     }
-
-    private static void Welcome(Shard shard) => shard.FaceLastSite();
 
     public override void _Process(double delta)
     {

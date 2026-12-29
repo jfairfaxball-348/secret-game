@@ -103,7 +103,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     {
         if (_clay != null)
         {
-            land.Remains.Add(_clay with { Began = land.Grid.Steps });
+            land.Remains.Add(_clay.Settle(land));
             _clay = null;
         }
         who.Exchange.HandOver();

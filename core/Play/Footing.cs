@@ -59,12 +59,35 @@ public sealed class Footing(SeenLand land) : IGround
 
     public bool Has(float x, float z) => land.Has(x, z) || Under(x, z, out _) >= 0;
 
-    public float GroundAt(float x, float z) => Under(x, z, out float top) >= 0 ? top : land.GroundAt(x, z);
+    // Hard shoulders. A hollow one can stand on the clay, but cannot push it away.
+    private float Stone(float x, float z)
+    {
+        float high = 0f;
+        for (int i = 0; i < land.Remains.Count; i++)
+        {
+            var at = land.Remains[i].At;
+            float dx = x - at.X, dz = z - at.Z;
+            float radius2 = dx * dx + dz * dz;
+            if (radius2 < 0.22f) high = MathF.Max(high, MathF.Min(1.22f, 8f * (0.22f - radius2)));
+        }
+        return high;
+    }
+
+    public float GroundAt(float x, float z)
+    {
+        bool on = Under(x, z, out float top) >= 0;
+        if (land.Remains.Count == 0) return on ? top : land.GroundAt(x, z);
+        float high = land.GroundAt(x, z) + Stone(x, z);
+        return on ? MathF.Max(high, top) : high;
+    }
 
     public float DepthAt(float x, float z)
     {
         float depth = land.DepthAt(x, z);
-        return depth <= 0f || Under(x, z, out float top) < 0 ? depth : MathF.Max(land.GroundAt(x, z) + depth - top, 0f);
+        if (depth <= 0f) return 0f;
+        float here = depth - Stone(x, z);
+        if (Under(x, z, out float top) >= 0) here = MathF.Min(here, land.GroundAt(x, z) + depth - top);
+        return MathF.Max(here, 0f);
     }
 
     public Vector2 FlowAt(float x, float z) => land.FlowAt(x, z);

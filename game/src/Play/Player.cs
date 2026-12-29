@@ -295,9 +295,13 @@ public sealed partial class Player : Node3D
         if (Away = Travels && !cast) { _touch = false; return; }
         // High enough to see where it comes down, and to choose.
         float fast = Body.Tuning.Fastest.At(Body.Weight), high = Math.Clamp(1.5f * fast, 22f, 60f);
-        Num3 over = _safe with { Y = land.GroundAt(_safe.X, _safe.Z) + high };
+        Num2 start = new(_safe.X, _safe.Z);
+        float yaw = Eye.Yaw;
+        if (cast && _view.Remains.Count > 0)
+            (start, yaw) = _view.Remains[^1].Bank(land, start);
+        Num3 over = new(start.X, land.GroundAt(start.X, start.Y) + high, start.Y);
         _haze = 1f;
-        Appear(over, new Num3(0f, -fast, 0f), Body.Facing, Eye.Yaw);
+        Appear(over, new Num3(0f, -fast, 0f), cast ? yaw : Body.Facing, yaw);
     }
 
     private static readonly StringName Standing = "standing";

@@ -98,7 +98,7 @@ public sealed partial class CaptureDirector : Node
     {
         if (!_ready || _done) return;
         _frame++;
-        RenderingServer.RenderLoopEnabled = _drawAll || _next >= _frames.Length || _frames[_next] - _frame <= Lead || Slit != null && _next > 0;
+        RenderingServer.RenderLoopEnabled = _drawAll || Enough?.Invoke() == true || _next >= _frames.Length || _frames[_next] - _frame <= Lead || Slit != null && _next > 0;
     }
 
     private void Fit()
@@ -146,7 +146,8 @@ public sealed partial class CaptureDirector : Node
         }
         if (Slit is [var from, var to] && _frame >= _frames[0]) AddRow(from, to);
         if (_next < _frames.Length && _frame >= _frames[_next] && !Keep($"frame_{_frames[_next++]:D5}")) return;
-        if (_next >= _frames.Length) Finish();
+        if (Enough?.Invoke() == true) { if (Keep("last")) Finish(); }
+        else if (_next >= _frames.Length) Finish();
     }
 
     private bool Keep(string name)
