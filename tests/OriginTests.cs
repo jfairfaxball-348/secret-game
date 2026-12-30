@@ -115,6 +115,10 @@ public class OriginTests
         }
         Change();
         Imprint fired = o.Now;
+        p.Who.Find = new(Piece.Fork, new(0, 1));
+        p.For(0.5f, new(default, Deeds.Gear, Pour: 1));
+        p.For(0.1f);
+        Assert.Equal(Piece.Fork, p.Who.Practice.Hand);
         Assert.NotEqual(o.Original, fired);
         p.Fray.Add(Kind.Ewer, 0f, 3f, 0.9f, awake: true, facing: MathF.PI);
         for (int i = 0; i < 600 && !p.Fray.Lost; i++)
@@ -131,9 +135,18 @@ public class OriginTests
         p.Step(default);
         var site = Assert.Single(LandFile.Read(LandFile.Write(p.Land)).Remains);
         Assert.Equal(fired, site.Owner);
+        Assert.Equal(Piece.Fork, site.Marks.Worn(Slot.Hand));
+        Assert.Equal(site.Marks, p.Who.Practice.FirstLoss);
         p.Who.Begin(new(-16, 10.1f, -16));
         p.For(0.5f);
+        var beforeChange = p.Who.Training();
         Change();
+        Assert.Equal(beforeChange, p.Who.Training());
+        p.Who.Find = new(Piece.Spout, new(-16, -15));
+        p.For(0.5f, new(default, Deeds.Gear, Pour: 1));
+        Assert.Equal(Piece.Spout, p.Who.Practice.Hand);
+        Assert.Equal(Piece.Fork, site.Marks.Worn(Slot.Hand));
+        Assert.Equal(site.Marks, p.Who.Practice.FirstLoss);
         Assert.NotEqual(fired, o.Now);
         Assert.Equal(fired, o.Echo);
         Assert.Equal(0, p.Land.Unaccounted);

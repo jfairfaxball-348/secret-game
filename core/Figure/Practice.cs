@@ -45,6 +45,18 @@ public sealed class Practice
     public Piece Back => _wearing[1];
     public Piece Line => _wearing[2];
     public int Stage(Piece piece) => Done(piece) switch { >= 40 => 2, >= 8 => 1, _ => 0 };
+
+    /// <summary>Staged close-ups only. Does not alter capacity or the records of the land.</summary>
+    public void TryOn(IEnumerable<Piece> pieces, int stage)
+    {
+        if (stage is < 0 or > 2) throw new ArgumentOutOfRangeException(nameof(stage));
+        foreach (Piece p in pieces)
+        {
+            if (p == Piece.None) continue;
+            Take(p, false);
+            _wear[(int)p - 1] = stage == 2 ? 40 : stage * 8;
+        }
+    }
     public float Capacity => Vessel.Most + (Total switch { >= 48000 => 8, >= 16000 => 6, >= 4000 => 4, >= 500 => 2, _ => 0 });
 
     // A short trial on a single bank still has the original feel. No accumulation

@@ -90,7 +90,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     public void Enter(Land other, ulong luck)
     {
         Origin.Leave();
-        who.Practice.Leave();
+        who.Leave();
         (land, seed) = (other, luck);
         Foes.Clear();
         _clay = null;
@@ -142,6 +142,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         who.Exchange.Gouts.Clear();
         foreach (Foe foe in Foes) foe.Exchange.Gouts.Clear();
         _time += Dt;
+        who.Hidden = Origin.Alone;
         if (Foes.Count == 0) { who.Step(wish); return; }
         who.Others.Clear();
         foreach (Foe foe in Foes)
@@ -216,6 +217,14 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         if (room <= 0f) return;
         way /= far;
         float closing = Vector3.Dot(who.Body.Speed - foe.Bulk.Speed, way), much = pull * who.Drawing * MathF.Min(room, 1f) * Math.Clamp(1f - closing / quick, 0f, 1f) * Dt;
+        if (who.Practice.Back == Piece.Yoke && who.Body.OnGround && who.Body.Wanted.LengthSquared() < 0.01f)
+        {
+            // Stand and brace. Even a planted foot skids towards us. An impulse
+            // alone would disappear into the other body's braking on the next step.
+            float grade = who.Practice.Stage(Piece.Yoke);
+            foe.Bulk.Aside(new Vector2(-way.X, -way.Z) * (much * (0.95f + grade * 0.2f) / Math.Max(1f, foe.Mass)));
+            who.Practice.Open(who.Body.At, Piece.Yoke, 3f * Dt);
+        }
         foe.Bulk.Shove(way * new Vector3(1f, 0f, 1f) * (-much / foe.Mass));
         if (!who.Body.OnGround) who.Body.Shove(Vector3.Zero, way * (much / who.Mass));
     }

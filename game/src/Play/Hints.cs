@@ -40,6 +40,7 @@ public sealed partial class Hints : CanvasLayer
     public void Watch(float seconds, Somebody who, Tidings tidings, bool moves, bool wet, float near, bool trickle = false, bool quiet = false)
     {
         Body body = who.Body;
+        if (who.Last != Piece.None) _hinting.Learn(Act.Gear);
         float pours = who.Pouring, draws = who.Exchange.Came > 0f ? who.Drawing : 0f;
         if (who.Swing.Busy && who.Swing.Now != Sweep.Over) _hinting.Learn(Act.Strike);
         if (who.Heeds >= 0) _hinting.Learn(Act.Focus);

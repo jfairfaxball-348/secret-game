@@ -63,14 +63,19 @@ public sealed partial class Fray
         }
         // Older casts begin with a nonnegative count, even inside a newer
         // envelope. In flight this block sits ahead of the saved camera.
-        int head = legacy && !s.Reading ? Foes.Count : s.Value(-3);
-        if (head == -3)
+        int head = legacy && !s.Reading ? Foes.Count : s.Value(-4);
+        if (head is -3 or -4)
         {
             Who.Practice.Keep(s, traveller);
             if (traveller) Who.Exchange.KeepUse(s);
+            if (head == -4)
+            {
+                Who.KeepFittings(s, traveller);
+                if (traveller) Who.Exchange.KeepHand(s);
+            }
         }
         else if ((uint)head > Most) throw new InvalidDataException("Invalid cast.");
-        int n = head == -3 || !s.Reading ? s.Count(Foes.Count, Most) : head;
+        int n = head < 0 || !s.Reading ? s.Count(Foes.Count, Most) : head;
         if (s.Reading)
         {
             for (int i = 0; i < n; i++) Add((Kind)s.Reader.ReadInt32(), 0, 0);
@@ -84,7 +89,7 @@ public sealed partial class Fray
         {
             if (s.Reading) _clay = Remnant.Read(s.Reader);
             else _clay!.Write(s.Writer);
-            if (head == -3)
+            if (head < 0)
             {
                 ulong code = s.Value(_clay!.Marks.Code);
                 if (s.Reading) _clay = _clay with { Marks = Patina.Read(code) };
@@ -192,6 +197,12 @@ public sealed partial class Moult
 
 public sealed partial class Exchange
 {
+    internal void KeepHand(Fields s)
+    {
+        _next.Hand = s.Value(_next.Hand); _next.Stage = s.Count(_next.Stage, 2);
+        _now.Hand = s.Value(_now.Hand); _now.Stage = s.Count(_now.Stage, 2);
+    }
+
     internal void KeepUse(Fields s)
     {
         float size = s.Value(Most);

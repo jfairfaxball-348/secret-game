@@ -59,6 +59,8 @@ More options, for `capture` and `run`:
 |---|---|
 | `--at=x,z,above,turn` | Where whoever is played begins, how many metres above the ground, looking which way in degrees: 0 along +z, 90 along +x. Without it they fall in from 45 m |
 | `--weight=0.5` | How full they are, 0 to 1 |
+| `--find=Fork` | Sets the loose fitting two steps ahead of the first start for a staged trial. Hold gear and pour to fit it or gear and draw to absorb it. |
+| `--worn=Fork,Sail,Knot,2` | Wear up to three named fittings for the close view. A fourth number gives the stage, 0 to 2. Use None for a gap. No practice given to the body. |
 | `--act="move:0,1@0.5-3; jump@1.2-1.6; pour:0.5@2-4"` | Plays by a script, see below |
 | `--by=keys` or `pad`, `--pad="Xbox Series"` | With which device, and what the controller calls itself |
 | `--side=turn,distance,rise` | Films whoever is played from one side, for looking at movement. `--side=90,5.2,6 --fov=32` fills the picture |

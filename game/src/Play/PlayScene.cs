@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using SecretGame.Core.Bots;
+using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Hands;
 using SecretGame.Core.Lands;
@@ -166,8 +167,10 @@ public sealed partial class PlayScene : Node3D
             }
             else
             {
+                if (_shard != null) fray.Who.Find = Find.On(_shard, 0);
                 Bot();
                 Begin();
+                Trial(fray.Who);
             }
         }
         if (Crossing != null)
@@ -202,6 +205,7 @@ public sealed partial class PlayScene : Node3D
                         Player.First(shard.Seed);
                     }
                     else if (_options.Has("at")) Begin();
+                    Trial(Player.Fray.Who);
                 }
             };
             AddChild(Crossing);
@@ -210,6 +214,17 @@ public sealed partial class PlayScene : Node3D
         PlaceCamera();
         if (_options.Has("quality")) Controls.Preferences.Quality = _options.Text("quality", "high");
         Follow();
+    }
+
+    private void Trial(Somebody who)
+    {
+        if (_options.Has("find"))
+            who.Find = new(Enum.Parse<Piece>(_options.Text("find", ""), true), new(who.Body.At.X, who.Body.At.Z + 1.9f));
+        if (_options.Has("worn"))
+        {
+            var all = _options.Text("worn", "").Split(',');
+            who.Practice.TryOn(all.Take(3).Select(n => Enum.Parse<Piece>(n, true)), all.Length == 4 ? int.Parse(all[3]) : 0);
+        }
     }
 
     /// <summary>Puts whoever is played where the land or the options want them.</summary>
@@ -286,6 +301,16 @@ public sealed partial class PlayScene : Node3D
             facts["audio_skips"] = _breath.Skips;
         }
         var first = Player.Fray.Origin;
+        var who = Player.Fray.Who;
+        var worn = who.Practice;
+        facts["capacity"] = who.Exchange.Most;
+        facts["practice"] = worn.Total;
+        facts["marks"] = (long)worn.Look.Code;
+        facts["worn"] = $"{worn.Hand} {worn.Back} {worn.Line}";
+        facts["used"] = $"{worn.Done(worn.Hand):F2} {worn.Done(worn.Back):F2} {worn.Done(worn.Line):F2}";
+        facts["find"] = $"{who.Find.Piece} {who.Find.At}";
+        facts["choosing"] = who.Choice;
+        facts["took"] = $"{who.Last} {who.Absorbed}";
         if (_stranger is { } novice)
         {
             facts["saw_rise"] = novice.SawRise;

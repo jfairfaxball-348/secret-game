@@ -30,7 +30,7 @@ public sealed partial class Crossing : Node
     private Journey? _opening;
     private readonly Vector3 _sun;
     private readonly Helper _maker;
-    private sealed record Made(Shard Shard, Staged Staged, double Took, Place? Saved);
+    private sealed record Made(Shard Shard, Staged Staged, double Took, Place? Saved, Find Find);
     private readonly Made?[] _made = new Made?[3];
     private Phase _phase;
     private double _here;
@@ -105,7 +105,8 @@ public sealed partial class Crossing : Node
             Staged staged = new(shard.Land, _sun, _opening?.Here != null ? 0 : Staged.Falls, alone);
             if (three && saved != null) shard.FaceLastSite(staged.Seen);
             _stages = false;
-            _made[k] = new Made(shard, staged, (Time.GetTicksUsec() - began) / 1000.0, saved);
+            var find = saved == null ? Find.On(shard, departure + 1) : default;
+            _made[k] = new Made(shard, staged, (Time.GetTicksUsec() - began) / 1000.0, saved, find);
         }
     }
 
@@ -220,7 +221,11 @@ public sealed partial class Crossing : Node
     {
         (_phase, _pick, _left) = (Phase.Goes, pick, Time.GetTicksUsec());
         Made made = _made[pick]!;
-        View.Enter(made.Staged, () => Settle(made.Shard, made.Saved, _opening?.Here != null));
+        View.Enter(made.Staged, () =>
+        {
+            Settle(made.Shard, made.Saved, _opening?.Here != null);
+            if (Player != null && made.Saved == null) Player.Fray.Who.Find = made.Find;
+        });
     }
 
     private void Land()

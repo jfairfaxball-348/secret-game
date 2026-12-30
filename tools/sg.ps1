@@ -78,8 +78,8 @@ function Show-Timing([string]$file) {
 }
 
 # A place where everything can be done that a player can do, and all of it in one go. Whoever makes a new act work adds it here.
-$Everywhere = @('--land=toys', '--do=pour:-3,-13,3,30@0-3', '--at=-3,-16,0.1,0', '--weight=0.3', '--foes=toller:-3,2,0.7,1;ewer:14,-16,0.5,0;moult:-17,-16,0,0')
-$EveryAct = 'draw@0.8-2.2;move:0,1@2.4-3.4;jump@2.9-3.2;move:1,0@3.4-4.2;slip@3.7-3.8;pour@4.4-5.4;move:0,-1@5.5-6.2;jump@5.6-6.1;heavy@5.95-6.1;heavy@7.4-7.5;eye:1,0@7.9-8.3;eye:0,1@8.3-8.6;move:-1,0@8.6-9.2;slip@8.8-9.1;focus@9.2-9.3;move:0,1@9.4-10.6;strike@10.0-10.05;strike@10.3-10.35;strike@10.6-10.65;heavy@11.2-11.3;move:0,1@11.8-12.3;slip@12.0-12.1;strike@12.2-12.25'
+$Everywhere = @('--land=toys', '--find=Fork', '--do=pour:-3,-13,3,30@0-3', '--at=-3,-16,0.1,0', '--weight=0.3', '--foes=toller:-3,2,0.7,1;ewer:14,-16,0.5,0;moult:-17,-16,0,0')
+$EveryAct = 'gear@0.16-0.72;pour@0.2-0.68;gear@4.36-5.42;draw@0.8-2.2;move:0,1@2.4-3.4;jump@2.9-3.2;move:1,0@3.4-4.2;slip@3.7-3.8;pour@4.4-5.4;move:0,-1@5.5-6.2;jump@5.6-6.1;heavy@5.95-6.1;heavy@7.4-7.5;eye:1,0@7.9-8.3;eye:0,1@8.3-8.6;move:-1,0@8.6-9.2;slip@8.8-9.1;focus@9.2-9.3;move:0,1@9.4-10.6;strike@10.0-10.05;strike@10.3-10.35;strike@10.6-10.65;heavy@11.2-11.3;move:0,1@11.8-12.3;slip@12.0-12.1;strike@12.2-12.25'
 $StageHome = Join-Path $Local 'stage-home'
 function Start-Staged([string[]]$program, [string[]]$gameOptions, [int]$seconds, [string]$log, [string[]]$stageOptions = @(), [string[]]$window = @('--windowed')) {
     # Every unattended run goes through here: private desktop, own settings folder, no sound, a time limit, and
@@ -280,7 +280,7 @@ switch ($command) {
         # Plays the same script once with keys alone and once with a controller alone. Every act has to be in it, and the pictures have to be the same to the last bit.
         # Whoever makes a new act work adds it to $EveryAct and to the list of what must have been done.
         $act = Take-Option 'act' $EveryAct
-        $must = 'Up', 'Jump', 'Heavy', 'Slip', 'Pour', 'Draw', 'Strike', 'Focus'
+        $must = 'Up', 'Jump', 'Heavy', 'Slip', 'Pour', 'Draw', 'Strike', 'Focus', 'Gear'
         Build-All
         $made = @{}
         foreach ($by in 'keys', 'pad') {

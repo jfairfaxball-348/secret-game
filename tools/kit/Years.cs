@@ -98,7 +98,8 @@ internal static class Years
             p.Step(i % 90 < 35 ? new(default, Pour: 1) : new(default, Draw: 1));
         var w = p.Who.Practice;
         Console.WriteLine($"Repeated safe exchange, 600 s: pour {w.Done(Use.Pour):F2}, draw {w.Done(Use.Draw):F2}");
-        Require(w.Total <= 2 * Practice.PerPlace && all == p.Everything, "Farming or loss.");
+        Require(w.Done(Use.Pour) == Practice.PerPlace && w.Done(Use.Draw) == Practice.PerPlace, "Farming.");
+        Require(all == p.Everything, "Corner lost fluid.");
     }
 
     private static void Boundaries(byte[] learned)

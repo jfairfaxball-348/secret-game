@@ -7,6 +7,8 @@ namespace SecretGame.Core.Play;
 /// <summary>What somebody wants of a land from now on, until they want something else.</summary>
 public struct Order
 {
+    public Piece Hand;
+    public int Stage;
     /// <summary>How hard they pour, 0 to 1, from where, how fast it leaves, and how long it flies until something catches it.</summary>
     public float Pour;
     public Vector3 From, Speed;
@@ -40,8 +42,8 @@ public readonly record struct Gout(Vector3 From, Vector3 Speed, float Much, bool
 /// <param name="most">How much they could carry, in m³.</param>
 public sealed partial class Exchange(Land land, IShows? shows = null, float most = Vessel.Most) : ICatches
 {
-    /// <summary>How many ropes of fluid can be in the air at once: one that is poured, and one drawn into each hand.</summary>
-    public const int Ropes = 3;
+    /// <summary>The pour, the two hands that draw, and the other tine of the fork.</summary>
+    public const int Ropes = 4;
     /// <summary>What runs to and from a hand is drawn as if it were only this much of what it is, or it would be thicker than whoever pours it.</summary>
     public const float Shown = 0.17f;
     /// <summary>From how far around fluid comes when it is called.</summary>
@@ -79,6 +81,9 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
     {
         practice.Learn(feet, Use.Pour, _poured * 0.22f);
         practice.Learn(feet, Use.Draw, _drawn * (_now.Out == null ? 0.22f : 0.45f));
+        if (_now.Hand is Piece.Fork or Piece.Spout) practice.Open(feet, _now.Hand, _poured * 0.25f);
+        if (_now.Hand == Piece.Wick || _now.Hand == Piece.Auger && _now.Out == null && _now.Of < 0)
+            practice.Open(feet, _now.Hand, _drawn * 0.25f);
         _poured = _drawn = 0f;
         Size(practice.Capacity);
     }
@@ -212,10 +217,10 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
     }
 
     /// <summary>What is knocked out of somebody flies in several pieces, one for so much of it, or it would stand as a hill where it comes down.</summary>
-    private const float Piece = 0.7f;
+    private const float LumpSize = 0.7f;
 
     /// <summary>In how many pieces so much flies, in m³.</summary>
-    public static int Pieces(float metres) => Math.Clamp((int)MathF.Ceiling(metres / Piece), 1, 9);
+    public static int Pieces(float metres) => Math.Clamp((int)MathF.Ceiling(metres / LumpSize), 1, 9);
 
     /// <summary>How fast each of them goes, if all of it together goes that fast. The first one goes straight on, and the others round about it.</summary>
     public static Vector3 Strays(Vector3 speed, int which, int many)
@@ -272,19 +277,44 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
         if (_now.Rides >= 0) sinkers.Ride(_now.Rides, _carried, _now.Off);
         if (_now.Pour > 0f && _carried > 0)
         {
-            long units = land.Flights.Throw(_now.From, _now.Speed, Spreads, Math.Min(land.PerStep(_now.Pour * Vessel.PourRate), _carried));
+            long units = Math.Min(land.PerStep(_now.Pour * Vessel.PourRate), _carried);
+            Vector3 speed = _now.Speed;
+            float seconds = _now.Seconds;
+            Vector3 split = default;
+            if (_now.Hand == Piece.Fork)
+            {
+                Vector3 across = new(speed.Z, 0, -speed.X);
+                split = across * ((4f + _now.Stage) / Math.Max(0.1f, across.Length()));
+                seconds = 2f;
+            }
+            else if (_now.Hand == Piece.Spout)
+            {
+                // Feed the spot directly below the raised hand while travelling.
+                speed = -Vector3.UnitY * (11f + _now.Stage * 3f);
+                seconds = 2f;
+            }
+            void Stream(int rope, Vector3 along, long part)
+            {
+                land.Flights.Throw(_now.From, along, Spreads, part);
+                shows?.Rope(rope, _now.From, along, _now.Pour * Vessel.PourRate * Shown * ((float)part / Math.Max(1L, units)), seconds);
+            }
+            long second = split == default ? 0 : units / 2;
+            Stream(0, speed + split, units - second);
+            if (second > 0) Stream(3, speed - split, second);
             _carried -= units;
-            shows?.Rope(0, _now.From, _now.Speed, _now.Pour * Vessel.PourRate * Shown, _now.Seconds);
             _poured = (float)land.Grid.CubicMetresOf(units);
-            if (_now.Rides >= 0) sinkers.Push(_now.Rides, new Vector3(_now.Speed.X, 0f, _now.Speed.Z) * (float)((double)units / sinkers.All[_now.Rides].Most * -2.0 * Recoil));
+            if (_now.Rides >= 0) sinkers.Push(_now.Rides, new Vector3(speed.X, 0f, speed.Z) * (float)((double)units / sinkers.All[_now.Rides].Most * -2.0 * Recoil));
         }
         _came = 0f;
         if (_now.Draw > 0f && _carried < _most)
         {
             long most = land.PerStep(_now.Draw * Vessel.DrawRate), wanted = Math.Min(most, _most - _carried);
-            long came = _now.Out is { } other ? other.Yield(wanted) : _now.Of >= 0 ? sinkers.Empty(_now.Of, wanted) : land.Draw(_now.Source.X, _now.Source.Z, Reach, wanted);
+            float reach = _now.Hand == Piece.Wick ? 9f + _now.Stage : Reach;
+            long came = _now.Out is { } other ? other.Yield(wanted) : _now.Of >= 0 ? sinkers.Empty(_now.Of, wanted) : land.Draw(_now.Source.X, _now.Source.Z, reach, wanted);
             _carried += came;
             _drawn = (float)land.Grid.CubicMetresOf(came);
+            if (came > 0 && _now.Hand == Piece.Auger && _now.Out == null && _now.Of < 0)
+                land.Dent(_now.Source.X, _now.Source.Z, 1.25f + 0.12f * _now.Stage, _drawn * 0.08f);
             _came = (float)((double)came / most);
             if (came > 0) Rises(_came * _now.Draw);
         }

@@ -72,6 +72,7 @@ public sealed partial class Somebody
     {
         Body.Weight = Exchange.Weight;
         Body.Drop(at, speed, facing);
+        ResetFittings();
         Ground.Look(at);
         Bearing.Begin(Body, Ground);
         _aim.Begin();
@@ -124,7 +125,7 @@ public sealed partial class Somebody
             Swing.Quiet();
             return;
         }
-        Wish wish = Fight(asked);
+        Wish wish = Fight(Choose(asked));
         float lost = (Body.Weight - Exchange.Weight) * 0.12f;
         Body.Weight -= lost;
         Ground.Look(Body.At);
@@ -145,6 +146,7 @@ public sealed partial class Somebody
         Arms(wish);
         Hands(wish);
         Tie(wish);
+        Back(wish);
     }
 
     // ---- striking --------------------------------------------------------------------------------------
@@ -466,12 +468,17 @@ public sealed partial class Somebody
     {
         Vector3 left = Bearing.Pose[Joint.FingersL], right = Bearing.Pose[Joint.FingersR];
         // Out of the hand, as soon as that is raised.
+        Piece hand = (wish.Held & Deeds.Gear) != 0 ? Practice.Hand : Piece.None;
+        int stage = Practice.Stage(hand);
         _aim.Pour(Body, right, _pours > 0.5f && Exchange.Weight > 0f ? wish.Pour : 0f, Rides, Heeds);
-        _aim.Draw(Body, (left + right) * 0.5f, _draws > 0.35f ? wish.Draw : 0f, Rides, Heeds);
+        float asked = _draws > 0.35f ? wish.Draw : 0f;
+        if (hand == Piece.Wick && asked > 0f) _aim.Behind(Body, stage);
+        else _aim.Draw(Body, (left + right) * 0.5f, asked, Rides, Heeds);
         Pouring = _aim.Strength;
         Drawing = _aim.Found ? wish.Draw : 0f;
         Exchange.Want(new Order
         {
+            Hand = hand, Stage = stage,
             Pour = Pouring * (1f + 0.17f * Practice.Ease(Use.Pour)), From = right, Speed = _aim.Speed, Seconds = _aim.Seconds,
             Draw = (_aim.Out >= 0 ? Drawing * _fight.Drains : Drawing) * (1f + 0.18f * Practice.Ease(Use.Draw)),
             Source = _aim.Source, Of = _aim.Of, HandL = left, HandR = right,

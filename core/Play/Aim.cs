@@ -293,6 +293,22 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
         Head(where, away);
     }
 
+    // Leave the forward target alone. Drink from the deepest part of the wake.
+    internal void Behind(Body body, int stage)
+    {
+        var at = new Vector2(body.At.X, body.At.Z);
+        Vector2 where = at;
+        float most = 0f;
+        for (float d = 0; d <= 6f + stage; d += 0.65f)
+        {
+            Vector2 there = at - body.Ahead * d;
+            if (!ground.Land.Has(there.X, there.Y) || Math.Abs(Surface(there) - body.At.Y) > Lower || Deep(there) <= most) continue;
+            (most, where) = (Deep(there), there);
+        }
+        (_draws, Of, Out, Found) = (false, -1, -1, false);
+        if (ground.Land.Has(where.X, where.Y) && Math.Abs(body.At.Y - Surface(where)) < Lower) Head(where, 0f);
+    }
+
     private float Deep(Vector2 at) => ground.Land.DepthAt(at.X, at.Y);
 
     /// <summary>Goes there, but not at a jump: whatever rises from there would tear.</summary>
