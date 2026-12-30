@@ -14,6 +14,7 @@ public enum Deeds
     Strike = 8,
     Focus = 16,
     Gear = 32,
+    Depths = 64,
 }
 
 /// <summary>What whoever plays a body wants of it now. A person's hands and a bot's rules both end up as this and nothing else.</summary>

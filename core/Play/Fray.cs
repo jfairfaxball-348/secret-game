@@ -55,6 +55,25 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     public List<Tale> News { get; } = [];
     /// <summary>Whoever is played has been cast off.</summary>
     public bool Lost => who.Body.Stance == Stance.Cast;
+    public bool CanLook => !Origin.Alone && !Origin.Aloft && who.Body.Stance == Stance.Stand &&
+        who.Body.Lost <= 0 && who.Reels <= 0 && !who.Swing.Busy && who.Choice == 0 && Nearest > 9f && who.Slope.Total > 0;
+
+    // The body waits exactly where we left it. Do not ask a second set of
+    // hands, or let a press here spend anything in the world outside.
+    public bool Inward(in Wish wish)
+    {
+        Slope slope = who.Slope;
+        if ((wish.Pressed & Deeds.Depths) != 0)
+        {
+            if (slope.Inside) slope.Close();
+            else if (CanLook) slope.Open(Origin.Original.Code);
+            else return false;
+            return true;
+        }
+        if (!slope.Inside) return false;
+        slope.Step(wish);
+        return true;
+    }
     /// <summary>How far away the nearest of the others is who is awake, in metres. Very far if there is nobody.</summary>
     public float Nearest
     {
@@ -138,6 +157,8 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     /// <summary>One step of <see cref="Body.StepSeconds"/> for everybody.</summary>
     public void Step(in Wish wish, Onlooker? eye = null)
     {
+        if (Inward(wish)) return;
+        who.Slope.Step(default);
         News.Clear();
         who.Exchange.Gouts.Clear();
         foreach (Foe foe in Foes) foe.Exchange.Gouts.Clear();

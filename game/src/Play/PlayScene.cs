@@ -135,7 +135,7 @@ public sealed partial class PlayScene : Node3D
         {
             var exchange = new Exchange(View.Land, View);
             exchange.Carry(_options.Number("weight", 0.5f));
-            fray = new Fray(View.Land, View.Seen, new Somebody(View.Seen, exchange), null, _options.Seed);
+            fray = new Fray(View.Land, View.Seen, new Somebody(View.Seen, exchange, seed: _options.Seed), null, _options.Seed);
             Others(fray);
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") || _options.Opening };
             AddChild(Player = new Player(View, Heavens, Controls, fray, _camera, hints, Travels));

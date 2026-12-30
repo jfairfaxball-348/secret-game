@@ -31,8 +31,9 @@ public readonly record struct Patina(ulong Code)
 
 /// <summary>The learner carries the result. The ground remembers the opportunities used up.
 /// Neither how long a key was held nor the number of pictures drawn enters the account.</summary>
-public sealed class Practice
+public sealed class Practice(ulong seed = 1)
 {
+    public Slope Slope { get; } = new(seed);
     private readonly float[] _work = new float[10], _wear = new float[12];
     private readonly Piece[] _wearing = new Piece[3];
     private readonly Dictionary<int, float> _spent = [];
@@ -92,11 +93,12 @@ public sealed class Practice
         return after - before;
     }
 
-    internal void Learn(Vector3 at, Use use, float amount)
+    internal float Learn(Vector3 at, Use use, float amount)
     {
         float gain = Earn(at, (int)use, amount);
         _work[(int)use] += gain;
         Total += gain;
+        return gain;
     }
 
     internal void Open(Vector3 at, Piece piece, float amount)

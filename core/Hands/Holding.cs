@@ -121,7 +121,7 @@ public sealed class Holding(Bindings bindings)
         return new Wish(meant(Stick), held, pressed, Beyond(How(Act.Pour)), Beyond(How(Act.Draw)));
     }
 
-    private static readonly (Act, Deeds)[] Pairs = [(Act.Jump, Deeds.Jump), (Act.Slip, Deeds.Slip), (Act.Heavy, Deeds.Heavy), (Act.Strike, Deeds.Strike), (Act.Focus, Deeds.Focus), (Act.Gear, Deeds.Gear)];
+    private static readonly (Act, Deeds)[] Pairs = [(Act.Jump, Deeds.Jump), (Act.Slip, Deeds.Slip), (Act.Heavy, Deeds.Heavy), (Act.Strike, Deeds.Strike), (Act.Focus, Deeds.Focus), (Act.Gear, Deeds.Gear), (Act.Depths, Deeds.Depths)];
 
     private static float Beyond(float trigger) => Math.Clamp((trigger - 0.06f) / 0.9f, 0f, 1f);
 }

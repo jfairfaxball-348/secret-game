@@ -52,7 +52,8 @@ public sealed partial class Fray
         _ => throw new InvalidDataException("Unknown exchange.")
     };
 
-    public void Keep(Fields s, bool traveller = true, bool legacy = false)
+    public const int Layout = -5;
+    public void Keep(Fields s, bool traveller = true, int layout = Layout)
     {
         if (s.Reading)
         {
@@ -63,15 +64,20 @@ public sealed partial class Fray
         }
         // Older casts begin with a nonnegative count, even inside a newer
         // envelope. In flight this block sits ahead of the saved camera.
-        int head = legacy && !s.Reading ? Foes.Count : s.Value(-4);
-        if (head is -3 or -4)
+        int head = layout >= 0 && !s.Reading ? Foes.Count : s.Value(layout);
+        if (head is -3 or -4 or Layout)
         {
             Who.Practice.Keep(s, traveller);
             if (traveller) Who.Exchange.KeepUse(s);
-            if (head == -4)
+            if (head <= -4)
             {
                 Who.KeepFittings(s, traveller);
                 if (traveller) Who.Exchange.KeepHand(s);
+            }
+            if (head == Layout && traveller)
+            {
+                Who.Exchange.KeepRush(s);
+                Who.Slope.Keep(s);
             }
         }
         else if ((uint)head > Most) throw new InvalidDataException("Invalid cast.");
@@ -197,6 +203,8 @@ public sealed partial class Moult
 
 public sealed partial class Exchange
 {
+    internal void KeepRush(Fields s) => _rush = s.Value(_rush);
+
     internal void KeepHand(Fields s)
     {
         _next.Hand = s.Value(_next.Hand); _next.Stage = s.Count(_next.Stage, 2);

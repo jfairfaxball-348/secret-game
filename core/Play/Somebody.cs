@@ -28,7 +28,8 @@ public sealed partial class Somebody
     private int _means = -1;
     private Vector2 _way;
 
-    public Practice Practice { get; } = new();
+    public Practice Practice { get; }
+    public Slope Slope => Practice.Slope;
     public Body Body { get; }
     public Bearing Bearing { get; } = new();
     public Exchange Exchange { get; }
@@ -57,8 +58,9 @@ public sealed partial class Somebody
     public Vector3 Left { get; private set; }
     public float Stays { get; private set; }
 
-    public Somebody(SeenLand land, Exchange exchange, FightTuning? fight = null)
+    public Somebody(SeenLand land, Exchange exchange, FightTuning? fight = null, ulong seed = 1)
     {
+        Practice = new Practice(seed);
         Body = new Body { Practice = Practice };
         Exchange = exchange;
         Ground = new Footing(land);

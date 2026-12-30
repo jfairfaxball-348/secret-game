@@ -77,7 +77,7 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
     private int _shuts;
     private const int Shuts = 20;
     private long _most = land.Grid.UnitsOf(most);
-    private float _poured, _drawn;
+    private float _poured, _drawn, _rush;
     internal void Size(float value)
     {
         if (value == most) return;
@@ -89,12 +89,16 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
     // Only at the fence, after the worker has finished with these orders.
     internal void Settle(Practice practice, Vector3 feet)
     {
-        practice.Learn(feet, Use.Pour, _poured * 0.22f);
-        practice.Learn(feet, Use.Draw, _drawn * (_now.Out == null ? 0.22f : 0.45f));
+        float poured = practice.Learn(feet, Use.Pour, _poured * 0.22f);
+        // A high bell pays by a direct transfer as well as by the stream.
+        // Spend the same local allowance, even for the part that came in a rush.
+        float rush = practice.Learn(feet, Use.Draw, _rush * 0.45f);
+        float drawn = practice.Learn(feet, Use.Draw, _drawn * (_now.Out == null ? 0.22f : 0.45f));
+        practice.Slope.Earn(poured + 2f * rush + drawn * (_now.Out != null ? 1.5f : _now.Of >= 0 ? 1.25f : 1f));
         if (_now.Hand is Piece.Fork or Piece.Spout) practice.Open(feet, _now.Hand, _poured * 0.25f);
         if (_now.Hand == Piece.Wick || _now.Hand == Piece.Auger && _now.Out == null && _now.Of < 0)
             practice.Open(feet, _now.Hand, _drawn * 0.25f);
-        _poured = _drawn = 0f;
+        _poured = _drawn = _rush = 0f;
         Size(practice.Capacity);
     }
     private float _soaked;
@@ -148,7 +152,7 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
         _losses.Clear();
         _losing.Clear();
         Gouts.Clear();
-        _poured = _drawn = 0f;
+        _poured = _drawn = _rush = 0f;
         (_seen, _owed, _shuts, _came, Came, _soaked, Soaked, _hosed, Hosed) = (_carried, 0, 0, 0f, 0f, 0f, 0f, default, default);
         Weigh();
     }
@@ -198,6 +202,7 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
     /// <summary>Between two steps of the land, by whoever wants all this.</summary>
     public void HandOver()
     {
+        _poured = _drawn = _rush = 0f;
         _now = _next;
         _blows.AddRange(_coming);
         _coming.Clear();
@@ -255,6 +260,7 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
             {
                 long room = Math.Min(units, other._most - other._carried);
                 other._carried += room;
+                other._rush += (float)land.Grid.CubicMetresOf(room);
                 units -= room;
             }
             float metres = (float)land.Grid.CubicMetresOf(units);
@@ -300,7 +306,7 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
             Stream(0, speed + split, units - second);
             if (second > 0) Stream(3, speed - split, second);
             _carried -= units;
-            _poured = (float)land.Grid.CubicMetresOf(units);
+            _poured += (float)land.Grid.CubicMetresOf(units);
             if (_now.Rides >= 0) sinkers.Push(_now.Rides, new Vector3(speed.X, 0f, speed.Z) * (float)((double)units / sinkers.All[_now.Rides].Most * -2.0 * Recoil));
         }
         _came = 0f;
@@ -310,9 +316,10 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
             float reach = _now.Hand == Piece.Wick ? 9f + _now.Stage : Reach;
             long came = _now.Out is { } other ? other.Yield(wanted) : _now.Of >= 0 ? sinkers.Empty(_now.Of, wanted) : land.Draw(_now.Source.X, _now.Source.Z, reach, wanted);
             _carried += came;
-            _drawn = (float)land.Grid.CubicMetresOf(came);
+            float drawn = (float)land.Grid.CubicMetresOf(came);
+            _drawn += drawn;
             if (came > 0 && _now.Hand == Piece.Auger && _now.Out == null && _now.Of < 0)
-                land.Dent(_now.Source.X, _now.Source.Z, 1.25f + 0.12f * _now.Stage, _drawn * 0.08f);
+                land.Dent(_now.Source.X, _now.Source.Z, 1.25f + 0.12f * _now.Stage, drawn * 0.08f);
             _came = (float)((double)came / most);
             if (came > 0) Rises(_came * _now.Draw);
         }

@@ -30,7 +30,7 @@ public sealed class Playing
         for (int i = 0; i < 2; i++) Show();
         Exchange = new Exchange(land);
         Exchange.Carry(weight);
-        Who = new Somebody(Seen, Exchange, fight);
+        Who = new Somebody(Seen, Exchange, fight, seed);
         Fray = new Fray(land, Seen, Who, fight, seed);
         Who.Begin(new Vector3(x, Seen.GroundAt(x, z) + Seen.DepthAt(x, z) + above, z), facing: facing);
     }
@@ -80,6 +80,7 @@ public sealed class Playing
 
     private void Before()
     {
+        if (Who.Slope.Inside) return;
         Fray.HandOver();
         Fray.Act();
         Land.Step();
