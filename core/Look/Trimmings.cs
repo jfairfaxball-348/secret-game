@@ -71,14 +71,14 @@ public static class Trimmings
             });
         }
         Ring(4, Bone.Head, rest[Joint.Head] + new Vector3(0f, 0.14f, 0f),
-            new(0.25f, 0.045f, 0), new(0, 0.065f, 0.20f), 0.026f, MathF.Tau);
+            new(0.25f, 0.103f, 0), new(0, 0.09f, 0.21f), 0.026f, MathF.Tau);
         Ring(5, Bone.Chest, new(-0.22f, neck - 0.025f, -0.16f),
             new(0.365f, 0f, -0.065f), new(0f, 0.365f, 0f), 0.038f, 5.18f);
         for (int i = 0; i < 3; i++)
         {
             float r = 0.38f - 0.064f * i;
             Ring(6, Bone.Chest, new(0f, neck - 0.39f + 0.19f * i, -0.235f),
-                new(r, 0, 0), new(0, 0.086f, 0.213f), 0.024f, MathF.Tau);
+                new(r, (i - 1) * 0.053f, 0), new(0, 0.086f, 0.213f), 0.024f, MathF.Tau);
         }
         return new([.. skin.Corners, .. points], [.. skin.Facing, .. normals],
             [.. skin.Bones, .. bones], [.. skin.Shares, .. shares], [.. skin.Triangles, .. triangles]);

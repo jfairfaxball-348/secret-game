@@ -37,7 +37,7 @@ public sealed partial class Hints : CanvasLayer
 
     /// <summary>Tells it what whoever is played has done since the last picture.</summary>
     /// <param name="near">How far away the nearest of the others is who is up to something.</param>
-    public void Watch(float seconds, Somebody who, Tidings tidings, bool moves, bool wet, float near)
+    public void Watch(float seconds, Somebody who, Tidings tidings, bool moves, bool wet, float near, bool trickle = false)
     {
         Body body = who.Body;
         float pours = who.Pouring, draws = who.Exchange.Came > 0f ? who.Drawing : 0f;
@@ -55,6 +55,11 @@ public sealed partial class Hints : CanvasLayer
         if (!Shows) return;
         var known = _controls.Preferences.Known;
         var ahead = who.Aim.Invites(who, near, known.Contains(Act.Pour), known.Contains(Act.Draw));
+        if (trickle && (moves || ahead == Invitation.None))
+        {
+            if (!known.Contains(Act.Pour) && body.Weight > 0.18f) ahead = Invitation.Spill;
+            else if (!known.Contains(Act.Draw) && body.Weight < 0.85f) ahead = Invitation.Drink;
+        }
         _hinting.Step(seconds, new Doings(body.OnGround && body.Down <= 0f && body.Lost <= 0f, moves, wet, body.Weight, near, ahead));
         if (_hinting.Now is { } now)
         {
@@ -114,7 +119,7 @@ public sealed partial class Hints : CanvasLayer
         bool four = _act == Act.Up;
         float wide = four ? High * 0.72f * 1.12f * 3f : bindings.Shown(_act, device) is { } its ? Signs.Wide(its, make, High) : High;
         // Two of them need more room than one.
-        bool two = _act is Act.Strike or Act.Focus || _target != Invitation.None;
+        bool two = _act is Act.Strike or Act.Focus || _target is Invitation.Fill or Invitation.Lift or Invitation.Drain or Invitation.Drench;
         float gap = two ? 212f : 118f, half = two ? 2.5f : 1.6f;
         var foot = new Vector2(room.X * 0.5f + (wide + gap) * 0.5f, room.Y * 0.925f);
         var middle = new Vector2(foot.X - gap - wide * 0.5f, foot.Y - High * 0.62f);

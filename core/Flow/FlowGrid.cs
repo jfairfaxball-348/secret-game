@@ -258,6 +258,39 @@ public sealed partial class FlowGrid
 
     private readonly List<(Patch Patch, float Radius, float Top)> _stands = [];
 
+    // A sinker that hits after Grid.Step queues pressure for the following step.
+    // Copy it along with the water. Patch bounds follow from the exact arguments.
+    internal void CopyPending(FlowGrid source)
+    {
+        _presses.Clear();
+        _presses.AddRange(source._presses);
+        _stands.Clear();
+        _stands.AddRange(source._stands);
+    }
+
+    internal void WritePending(BinaryWriter w)
+    {
+        void Put(Patch p, float radius, float value)
+        {
+            w.Write(p.CentreX); w.Write(p.CentreY); w.Write(radius); w.Write(value);
+        }
+        w.Write(_presses.Count);
+        foreach (var (p, metres) in _presses) Put(p, p.Radius, metres);
+        w.Write(_stands.Count);
+        foreach (var (p, r, top) in _stands) Put(p, r, top);
+    }
+
+    internal void ReadPending(BinaryReader r)
+    {
+        int Count()
+        {
+            int count = r.ReadInt32();
+            return count is >= 0 and <= 65536 ? count : throw new InvalidDataException("Invalid pending pressures.");
+        }
+        for (int i = Count(); i > 0; i--) Press(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+        for (int i = Count(); i > 0; i--) Stand(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+    }
+
     /// <summary>
     /// Fluid comes down there out of the air during the next step only, so hard (the square of a speed, as in <see cref="Falls"/>). It digs like any other fall, the less the
     /// deeper the fluid is that it falls into.
@@ -391,6 +424,15 @@ public sealed partial class FlowGrid
         foreach (long units in RimUnits) Mix((ulong)units);
         foreach (long units in RimSiltUnits) Mix((ulong)units);
         Mix((ulong)Steps);
+        void Include(Patch p, float radius, float height)
+        {
+            Mix(BitConverter.SingleToUInt32Bits(p.CentreX));
+            Mix(BitConverter.SingleToUInt32Bits(p.CentreY));
+            Mix(BitConverter.SingleToUInt32Bits(radius));
+            Mix(BitConverter.SingleToUInt32Bits(height));
+        }
+        foreach (var (p, metres) in _presses) { Mix(1); Include(p, p.Radius, metres); }
+        foreach (var (p, r, top) in _stands) { Mix(2); Include(p, r, top); }
         return h;
     }
 }

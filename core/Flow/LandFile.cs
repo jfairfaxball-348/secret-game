@@ -23,7 +23,8 @@ public static class LandFile
     /// </summary>
     // 4: Session 09. The clay that stays, in the posture of the last blow.
     // 5: the measures of the owner at the instant of each loss.
-    public const ushort Version = 5;
+    // 6: pressures and displacements still due after a sinker hits.
+    public const ushort Version = 6;
     private const int HeadLength = 16;
     private const float PerFine = 256f;
     private static ReadOnlySpan<byte> Magic => "SGLD"u8;
@@ -38,6 +39,7 @@ public static class LandFile
             buffer = new Land(new FlowGrid(g.Width, g.Height, g.Settings, g.Brink));
         FlowGrid b = buffer.Grid;
         b.Steps = g.Steps;
+        b.CopyPending(g);
         g.RimUnits.CopyTo(b.RimUnits, 0);
         g.RimSiltUnits.CopyTo(b.RimSiltUnits, 0);
         g.Layers.Hardness.CopyTo(b.Layers.Hardness, 0);
@@ -141,6 +143,7 @@ public static class LandFile
             site.Write(w);
             w.Write(site.Owner.Code);
         }
+        g.WritePending(w);
     }
 
     /// <summary>These are not whole numbers, so they are written bit by bit as they are.</summary>
@@ -212,6 +215,7 @@ public static class LandFile
                 if (version >= 5) site = site with { Owner = new Imprint(r.ReadInt32()) };
                 land.Remains.Add(site);
             }
+        if (version >= 6) g.ReadPending(r);
         if (r.BaseStream.Position != r.BaseStream.Length) throw new InvalidDataException("Unexpected land data.");
         return land;
     }

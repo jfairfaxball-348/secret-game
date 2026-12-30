@@ -165,7 +165,7 @@ public sealed partial class FoeView : Node3D
         Span<Num4> all = MemoryMarshal.Cast<byte, Num4>(_bytes.AsSpan()), points = MemoryMarshal.Cast<byte, Num4>(_lineBytes.AsSpan());
         foreach (One one in There)
         {
-            bool shows = one.Guise.Shows || rehearses;
+            bool shows = rehearses || one.Guise.Shows && !_fray.Buried(one.Foe);
             one.Shows(shows, shows && one.Roped);
             if (!shows) continue;
             Num3 root = Num3.Lerp(one.WasThen.At, one.IsNow.At, share);

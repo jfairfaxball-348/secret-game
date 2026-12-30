@@ -23,6 +23,7 @@ instance uniform float lifted = 0.0;
 instance uniform vec3 pattern = vec3(0.0); // glaze, cloth, stray rings
 varying float cloth;
 varying float seam;
+varying float turned;
 varying vec3 rest;
 varying vec3 rest_facing;
 varying vec3 world;
@@ -43,6 +44,7 @@ void vertex() {
 	rest = VERTEX;
 	rest_facing = NORMAL;
 	float cut = -CUSTOM0.w;
+    turned = step(3.5, cut);
     cloth = cut > 0.0 && cut < 3.5 ? 1.0 : 0.0;
     seam = 0.0;
     if (cut > 0.0) {
@@ -70,6 +72,7 @@ vec4 clay_at(vec3 at, vec3 facing) {
 }
 
 void fragment() {
+    if (cloth + turned > 0.5 && dot(NORMAL, VIEW) < 0.0) NORMAL = -NORMAL;
 	vec3 normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), view = normalize(CAMERA_POSITION_WORLD - world);
 	float facing = max(dot(normal, view), 0.0), blur = fwidth(rest.y) + 0.002;
 	vec4 plates = clay_at(rest * 0.85 + 0.21, rest_facing), fine = clay_at(rest * 1.9 + 0.4, rest_facing);
@@ -116,10 +119,15 @@ void fragment() {
 	AO = (0.35 + 0.45 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0)) * mix(1.7, 1.0, full);
 	if (cloth > 0.5) {
         float selvedge = smoothstep(0.80, 0.95, cos(49.0 * seam - 1.8 * rest.x));
-        vec3 thread = mix(vec3(0.014, 0.032, 0.034), vec3(0.35, 0.33, 0.25), selvedge);
+        vec3 dye = pattern.x == 1.0 ? vec3(0.025, 0.09, 0.116) : (pattern.x == 2.0 ? vec3(0.115, 0.099, 0.068) : vec3(0.022, 0.043, 0.045));
+        vec3 thread = mix(dye, vec3(0.52, 0.49, 0.37), selvedge);
         ALBEDO = thread * (0.51 + 0.69 * fine.a);
         EMISSION = rim * 0.4;
         ROUGHNESS = 0.95;
+    }
+    if (turned > 0.5) {
+        float rim_band = smoothstep(0.78, 0.91, sin(51.0 * rest.x + 29.0 * rest.y - 6.0 * plates.g));
+        ALBEDO = mix(ALBEDO * 0.42, vec3(0.5, 0.45, 0.33), rim_band);
     }
     // A great deal of light comes up off the cloud deck. Without it every
     // sample of dry clay reads as the same dark silhouette against the sky.

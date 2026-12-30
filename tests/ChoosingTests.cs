@@ -197,6 +197,8 @@ public sealed class ChoosingTests
     }
 
     [Theory]
+    [InlineData(Invitation.Spill, Act.Pour, 999f)]
+    [InlineData(Invitation.Drink, Act.Draw, 999f)]
     [InlineData(Invitation.Fill, Act.Pour, 999f)]
     [InlineData(Invitation.Lift, Act.Draw, 999f)]
     [InlineData(Invitation.Drench, Act.Pour, 4f)]
@@ -215,6 +217,23 @@ public sealed class ChoosingTests
             hint.Step(1f / 60f, here);
             Assert.NotEqual(act, hint.Now);
         }
+    }
+
+    [Fact]
+    public void The_walker_who_missed_the_pot_still_sees_the_trickle()
+    {
+        var hint = new Hinting(new Preferences(new Bindings(Usual)));
+        for (int i = 0; i < 48; i++)
+            hint.Step(1f / 60f, new Doings(true, true, false, 0.5f, Ahead: Invitation.Fill));
+        Assert.Null(hint.Now);
+        for (int i = 0; i < 17; i++)
+            hint.Step(1f / 60f, new Doings(true, true, true, 0.5f, Ahead: Invitation.Spill));
+        for (int i = 0; i < 56; i++)
+            hint.Step(1f / 60f, new Doings(true, true, false, 0.5f));
+        Assert.Equal(Act.Pour, hint.Now);
+        Assert.Equal(Invitation.Spill, hint.Target);
+        hint.Learn(Act.Pour);
+        Assert.Null(hint.Now);
     }
 
     [Fact]

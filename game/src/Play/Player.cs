@@ -91,7 +91,11 @@ public sealed partial class Player : Node3D
         AddChild(_traces = new Traces(view, heavens, controls, fray, _foes, Eye, _likeness));
         AddChild(_veil = new Veil(heavens));
         Travels = travels;
-        if (travels) AddChild(Air = new Descent(heavens, view, controls, camera, _figure, _tether, _veil));
+        if (travels)
+        {
+            Clouds(heavens);
+            AddChild(Air = new Descent(heavens, view, controls, camera, _figure, _tether, _veil));
+        }
     }
 
     /// <summary>Puts it somewhere above the land, looking that way.</summary>
@@ -195,6 +199,7 @@ public sealed partial class Player : Node3D
     private void HideLand()
     {
         RenderingServer.GlobalShaderParameterSet(Standing, Vector4.Zero);
+        if (_rain != null) _rain.View.Visible = false;
         _view.Visible = _hints.Visible = _foes.Visible = _traces.Visible = _husk.Visible = _wakes.Visible = false;
     }
 
@@ -336,7 +341,9 @@ public sealed partial class Player : Node3D
             }
             Num3 at = Body.At;
             bool wet = _who.Ground.Has(at.X, at.Z) && _who.Ground.DepthAt(at.X, at.Z) > 0.08f;
-            _hints.Watch(due * Body.StepSeconds, _who, tidings, moves, wet, _fray.Nearest);
+            Origin o = _fray.Origin;
+            bool trickle = o.Quiet && o.MovingOn && (wet || Num2.DistanceSquared(o.Trickle, new(at.X, at.Z)) < 49f);
+            _hints.Watch(due * Body.StepSeconds, _who, tidings, moves, wet, _fray.Nearest, trickle);
             Laps.Lap(0);
         }
         Draw((float)(_clock / Body.StepSeconds));
@@ -396,6 +403,7 @@ public sealed partial class Player : Node3D
         _wakes.Send(share);
         _foes.Show(share);
         ShowSites(at);
+        Rain();
         var (eye, target, fov) = Filmed?.Invoke(at) ?? (Num3.Lerp(_before.Eye, _now.Eye, share).Out(), Num3.Lerp(_before.Target, _now.Target, share).Out(), Mathf.Lerp(_before.Fov, _now.Fov, share));
         _camera.Fov = fov;
         // Looking straight down a crack, keep the old bearing at the top of the picture.

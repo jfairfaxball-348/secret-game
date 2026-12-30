@@ -1,7 +1,7 @@
 namespace SecretGame.Core.Hands;
 
 /// <summary>An actual target in front of the hands, while it is within reach.</summary>
-public enum Invitation { None, Fill, Lift, Drench, Drain }
+public enum Invitation { None, Fill, Lift, Drench, Drain, Spill, Drink }
 
 /// <summary>What there is to be known about whoever is played, to choose a hint by.</summary>
 /// <param name="Stands">It is on the ground, and nothing keeps it from doing things.</param>
@@ -56,9 +56,10 @@ public sealed class Hinting(Preferences preferences)
         // In reach of something that will answer, let it speak before the general lessons.
         // Time looking elsewhere never counts towards it. Do not keep asking after it goes away.
         Invitation ahead = who.Stands ? who.Ahead : Invitation.None;
-        Act hand = ahead is Invitation.Fill or Invitation.Drench ? Act.Pour : Act.Draw;
+        Act hand = ahead is Invitation.Fill or Invitation.Drench or Invitation.Spill ? Act.Pour : Act.Draw;
         int at = Array.IndexOf(Told, hand);
-        if (Knows(hand) || _shown[at] > 0) ahead = Invitation.None;
+        bool stream = ahead is Invitation.Spill or Invitation.Drink;
+        if (Knows(hand) || _shown[at] > (stream ? 1 : 0)) ahead = Invitation.None;
         if (_waiting != ahead) (_waiting, _faced) = (ahead, 0f);
         if (ahead != Invitation.None) _faced += seconds;
         if (_now >= 0)
@@ -68,8 +69,9 @@ public sealed class Hinting(Preferences preferences)
             _away = could ? 0f : _away + seconds;
             bool urgent = who.Near < Close && who.Stands && !could;
             bool combat = Target is Invitation.Drench or Invitation.Drain;
-            bool lostTarget = _away > (combat ? 0.65f : 0.25f) || urgent && !combat;
-            if (offered ? lostTarget : urgent || _faced > 0.55f)
+            bool trickle = Target is Invitation.Spill or Invitation.Drink;
+            bool lostTarget = _away > (trickle ? 1.4f : combat ? 0.65f : 0.25f) || urgent && !combat;
+            if (offered ? lostTarget : urgent || _faced > (stream ? 0.12f : 0.55f))
             {
                 if (offered && _time > 1.5f) _shown[_now]++;
                 End(false);
@@ -86,7 +88,7 @@ public sealed class Hinting(Preferences preferences)
         _quiet -= seconds;
         if (ahead != Invitation.None)
         {
-            float wait = ahead is Invitation.Drench or Invitation.Drain ? 0.48f : 1.45f;
+            float wait = stream ? 0.15f : ahead is Invitation.Drench or Invitation.Drain ? 0.48f : 1.45f;
             if (_quiet <= 0f && _faced >= wait) (_now, _time, Did, Target) = (at, 0f, false, ahead);
             return;
         }

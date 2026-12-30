@@ -36,6 +36,7 @@ public sealed partial class PlayScene : Node3D
     /// <summary>The land they are on, if it was made from a number.</summary>
     private Shard? _shard;
     private Fighter? _bot;
+    private Stranger? _stranger;
 
     /// <summary>Goes from land to land, if there is more than one.</summary>
     public Crossing? Crossing { get; private set; }
@@ -135,7 +136,7 @@ public sealed partial class PlayScene : Node3D
             exchange.Carry(_options.Number("weight", 0.5f));
             fray = new Fray(View.Land, View.Seen, new Somebody(View.Seen, exchange), null, _options.Seed);
             Others(fray);
-            var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") };
+            var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") || _options.Opening };
             AddChild(Player = new Player(View, Heavens, Controls, fray, _camera, hints, Travels));
             // A capture skips most pictures and stops to encode the rest. It has no audio clock.
             if (!View.Exact) AddChild(_breath = new Breath(Player, _options.Seed));
@@ -195,7 +196,11 @@ public sealed partial class PlayScene : Node3D
                 Player?.Arrive(shard.Start, shard.Facing);
                 if (Player != null && Crossing.Which == 0)
                 {
-                    if (_options.Opening) Player.First(shard.Seed);
+                    if (_options.Opening)
+                    {
+                        Player.Fray.Origin.Bank(shard.Land, shard.Start, shard.Facing, shard.Landmark.At, Player.Body.Weight);
+                        Player.First(shard.Seed);
+                    }
                     else if (_options.Has("at")) Begin();
                 }
             };
@@ -226,8 +231,9 @@ public sealed partial class PlayScene : Node3D
         string skill = _options.Text("bot", "average");
         if (skill == "new")
         {
-            var stranger = new Stranger(_options.Whole("taste", 0));
+            var stranger = _stranger ??= new Stranger(_options.Whole("taste", 0));
             Player!.Steer = stranger.Steer;
+            Player.Led = _ => Player.Follow(stranger);
             return;
         }
         if (skill == "diver")
@@ -280,7 +286,24 @@ public sealed partial class PlayScene : Node3D
             facts["audio_skips"] = _breath.Skips;
         }
         var first = Player.Fray.Origin;
+        if (_stranger is { } novice)
+        {
+            facts["saw_rise"] = novice.SawRise;
+            facts["signs"] = novice.Signs;
+            facts["walks"] = novice.Walks;
+            facts["leaps"] = novice.Leaps;
+            facts["pours"] = novice.Pours;
+            facts["draws"] = novice.Draws;
+            facts["first_pour"] = novice.FirstPour;
+            facts["first_draw"] = novice.FirstDraw;
+        }
         facts["first"] = first.Tick;
+        facts["bank"] = first.Time;
+        facts["rain"] = first.Left;
+        facts["poured"] = first.Poured;
+        facts["drew"] = first.Drew;
+        facts["turn"] = first.Turn;
+        facts["woke"] = first.WakesAt?.ToString() ?? "";
         facts["measures"] = first.Now.Code;
         facts["original"] = first.Original.Code;
         facts["loss"] = first.FirstLoss?.Code ?? -1;

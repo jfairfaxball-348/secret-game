@@ -89,6 +89,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     /// </summary>
     public void Enter(Land other, ulong luck)
     {
+        Origin.Leave();
         (land, seed) = (other, luck);
         Foes.Clear();
         _clay = null;
@@ -109,6 +110,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             land.Remains.Add(_clay.Settle(land) with { Owner = Origin.Now });
             _clay = null;
         }
+        Origin.Rain(land);
         who.Exchange.HandOver();
         foreach (Foe foe in Foes) foe.Exchange.HandOver();
     }
@@ -143,7 +145,9 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         foreach (Foe foe in Foes)
             if (foe.There && foe.Mood != Mood.Sleeps) who.Others.Add(new Other(foe.Which, foe.At, foe.Bulk.Speed, foe.Wide, foe.Tall, foe.Awake, foe.Exchange));
         who.Step(wish);
-        foreach (Foe foe in Foes) foe.Step(this);
+        Origin.Stir(this, seen);
+        foreach (Foe foe in Foes)
+            if (!Buried(foe)) foe.Step(this);
         Tie();
         Apart();
         Sweeps();
@@ -388,9 +392,13 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         return true;
     }
 
+    public bool Buried(Foe foe) => Origin.Alone && foe.Mood == Mood.Sleeps;
+
     /// <summary>A blow finds one of the others. Returns how much of it went in, 0 to 1, or less than 0 if there was nothing to go into.</summary>
+
     private float Strike(Foe foe, in Blow blow, int by, Vector3 at)
     {
+        if (Buried(foe)) return -1f;
         if (by == Player)
         {
             foe.Anger();

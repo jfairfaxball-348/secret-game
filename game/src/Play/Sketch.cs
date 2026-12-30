@@ -71,7 +71,7 @@ public sealed class Sketch
             return;
         }
         Showing.Picture now = showing[picture];
-        if (target != Invitation.None)
+        if (target is Invitation.Fill or Invitation.Lift or Invitation.Drain or Invitation.Drench)
         {
             foot.X -= 1.3f * metre;
             DrawTransfer(pen, target, now, picture, foot, metre, line);

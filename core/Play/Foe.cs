@@ -211,6 +211,15 @@ public abstract partial class Foe
         if (near || wet || Angry > 0f) Wake(fray);
     }
 
+    internal void Emerge(Fray fray, Vector2 at, float facing)
+    {
+        Ground.Look(new Vector3(at.X, 0, at.Y));
+        Home = new(at.X, Ground.GroundAt(at.X, at.Y), at.Y);
+        Bulk.Drop(Home, facing);
+        Before = Tip = Home;
+        Wake(fray);
+    }
+
     internal void Wake(Fray fray)
     {
         if (Mood != Mood.Sleeps) return;

@@ -29,14 +29,16 @@ internal sealed partial class FallField : Node3D
     }
 
     // Twelve numbers for a transform and four for the material. One send covers everything in a layer.
-    private sealed class Many
+    internal sealed class Many
     {
         public MultiMeshInstance3D View { get; }
         private readonly MultiMesh _mesh;
         private readonly float[] _data;
         private int _count;
 
-        public Many(FallField field, int room, Mesh mesh)
+        public Many(FallField field, int room, Mesh mesh) : this(field, field._stones, room, mesh) { }
+
+        public Many(Node3D field, ShaderMaterial look, int room, Mesh mesh)
         {
             _data = new float[16 * room];
             _mesh = new MultiMesh
@@ -45,7 +47,7 @@ internal sealed partial class FallField : Node3D
                 Mesh = mesh,
                 InstanceCount = room, CustomAabb = Bounds,
             };
-            field.AddChild(View = new MultiMeshInstance3D { Multimesh = _mesh, MaterialOverride = field._stones, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            field.AddChild(View = new MultiMeshInstance3D { Multimesh = _mesh, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
 
         public void Put(Vector3 at, Vector3 radii, float turn, float number, int kind)

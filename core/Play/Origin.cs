@@ -99,6 +99,7 @@ public sealed partial class Origin
         Now = new(s.Value(Now.Code));
         Original = new(s.Value(Original.Code));
         FirstLoss = s.Value(FirstLoss != null) ? new Imprint(s.Value(FirstLoss.GetValueOrDefault().Code)) : null;
+        if (!s.Reading || s.Reader.BaseStream.Position < s.Reader.BaseStream.Length) KeepRain(s);
         if (!float.IsFinite(Across) || Math.Abs(Across) > 1f || !float.IsFinite(Lean) || Math.Abs(Lean) > 1.01f)
             throw new InvalidDataException("Bad course.");
     }
