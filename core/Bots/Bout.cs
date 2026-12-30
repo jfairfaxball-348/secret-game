@@ -127,7 +127,7 @@ public static class Bout
         return new Journey(fray.Foes.Count(f => !f.There), fray.Foes.Count, play.Seconds, first, calm / play.Seconds, together, shard.Haunts.Count > 0 ? shard.Haunts.Max(h => h.Who.Length) : 0, cast, dropped, lost, left);
     }
 
-    private static Outcome Fight(Playing play, Skill skill, Habit habit, ulong seed, Action<float, Tale?, Fray>? each)
+    public static Outcome Fight(Playing play, Skill skill, Habit habit, ulong seed, Action<float, Tale?, Fray>? each = null)
     {
         var bot = new Fighter(skill, habit, seed);
         int many = play.Fray.Foes.Count;

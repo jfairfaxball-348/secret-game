@@ -64,7 +64,24 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
     /// <summary>For how many more steps nothing goes into them. What was just knocked out of somebody would otherwise fall back into them, for they are thrown the same way.</summary>
     private int _shuts;
     private const int Shuts = 20;
-    private readonly long _most = land.Grid.UnitsOf(most);
+    private long _most = land.Grid.UnitsOf(most);
+    private float _poured, _drawn;
+    internal void Size(float value)
+    {
+        if (value == most) return;
+        most = value;
+        _most = land.Grid.UnitsOf(value);
+        Weigh();
+    }
+
+    // Only at the fence, after the worker has finished with these orders.
+    internal void Settle(Practice practice, Vector3 feet)
+    {
+        practice.Learn(feet, Use.Pour, _poured * 0.22f);
+        practice.Learn(feet, Use.Draw, _drawn * (_now.Out == null ? 0.22f : 0.45f));
+        _poured = _drawn = 0f;
+        Size(practice.Capacity);
+    }
     private float _soaked;
     private Vector3 _hosed;
 
@@ -116,6 +133,7 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
         _losses.Clear();
         _losing.Clear();
         Gouts.Clear();
+        _poured = _drawn = 0f;
         (_seen, _owed, _shuts, _came, Came, _soaked, Soaked, _hosed, Hosed) = (_carried, 0, 0, 0f, 0f, 0f, 0f, default, default);
         Weigh();
     }
@@ -257,6 +275,7 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
             long units = land.Flights.Throw(_now.From, _now.Speed, Spreads, Math.Min(land.PerStep(_now.Pour * Vessel.PourRate), _carried));
             _carried -= units;
             shows?.Rope(0, _now.From, _now.Speed, _now.Pour * Vessel.PourRate * Shown, _now.Seconds);
+            _poured = (float)land.Grid.CubicMetresOf(units);
             if (_now.Rides >= 0) sinkers.Push(_now.Rides, new Vector3(_now.Speed.X, 0f, _now.Speed.Z) * (float)((double)units / sinkers.All[_now.Rides].Most * -2.0 * Recoil));
         }
         _came = 0f;
@@ -265,6 +284,7 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
             long most = land.PerStep(_now.Draw * Vessel.DrawRate), wanted = Math.Min(most, _most - _carried);
             long came = _now.Out is { } other ? other.Yield(wanted) : _now.Of >= 0 ? sinkers.Empty(_now.Of, wanted) : land.Draw(_now.Source.X, _now.Source.Z, Reach, wanted);
             _carried += came;
+            _drawn = (float)land.Grid.CubicMetresOf(came);
             _came = (float)((double)came / most);
             if (came > 0) Rises(_came * _now.Draw);
         }

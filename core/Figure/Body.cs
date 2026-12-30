@@ -112,6 +112,8 @@ public sealed partial class Body
     public Body(BodyTuning? tuning = null) => _t = tuning ?? BodyTuning.Default;
 
     public BodyTuning Tuning => _t;
+    internal Practice? Practice { get; init; }
+    private float Ease(Use use) => Practice?.Ease(use) ?? 0f;
     public Vector2 Level => new(Speed.X, Speed.Z);
     public bool OnGround => Stance is Stance.Stand or Stance.Glide || Stance == Stance.Slip && !_airSlip;
     /// <summary>Straight ahead of it.</summary>
@@ -243,7 +245,7 @@ public sealed partial class Body
         if (_downFor > 0f)
         {
             // It has just come down with all it had.
-            _downFor = MathF.Max(0f, _downFor - Dt);
+            _downFor = MathF.Max(0f, _downFor - Dt * (1f + 0.32f * Ease(Use.Land)));
             float all = _t.SlamRest.At(_weight);
             Down = _downFor / all;
             // What is asked in the first part has to wait for the second.
@@ -258,7 +260,7 @@ public sealed partial class Body
         Scrambling = push > 0.3f && rise > own && _breath > 0f;
         if (Scrambling) _breath -= Dt;
         else if (steep < own) _breath = MathF.Min(breath, _breath + 5f * breath * Dt);
-        float grip = Scrambling ? 99f : own;
+        float grip = Scrambling ? 99f : own * (push < 0.01f ? 1f + 0.22f * Ease(Use.Still) : 1f);
 
         if (_rest <= 0f && _crouch <= 0f && Take(ref _slipAsked))
         {
@@ -302,7 +304,7 @@ public sealed partial class Body
         }
 
         float hold = Afloat ? _t.Afloat : 1f, speed = level.Length(), wanted = aim.Length();
-        float change = push > 1e-3f ? _t.Speeding.At(_weight) : _t.Stopping.At(_weight);
+        float change = push > 1e-3f ? _t.Speeding.At(_weight) * (1f + 0.35f * Ease(Use.Run)) : _t.Stopping.At(_weight);
         Vector2 downhill = steep > 1e-3f ? -Slope / steep : Vector2.Zero;
         float sliding = Vector2.Dot(level, downhill);
         if (speed > wanted && speed > _t.Run.At(_weight) * 1.02f && Vector2.Dot(level, aim) >= 0f)
@@ -372,7 +374,7 @@ public sealed partial class Body
 
     private void Leap(bool offFace)
     {
-        float up = MathF.Sqrt(2f * _t.Rising.At(_weight) * _t.Jump.At(_weight));
+        float up = MathF.Sqrt(2f * _t.Rising.At(_weight) * _t.Jump.At(_weight)) * (1f + 0.09f * Ease(Use.Jump));
         Vector2 level = Level;
         if (offFace)
         {
@@ -419,7 +421,7 @@ public sealed partial class Body
         if (up > 0f && !jumpHeld && !_thrown) _cut = true;
         Hanging = jumpHeld && up < _t.HangFrom;
         float pull = Hanging ? _t.Hanging.At(_weight) : up > 0f ? _t.Rising.At(_weight) * (_cut ? _t.Cut : 1f) : _t.Falling.At(_weight);
-        float fastest = -(Hanging ? _t.HangFastest.At(_weight) : _t.Fastest.At(_weight));
+        float fastest = -(Hanging ? _t.HangFastest.At(_weight) * (1f - 0.25f * Ease(Use.Fall)) : _t.Fastest.At(_weight));
         // Whoever begins to hang while falling fast is slowed down and not stopped.
         up = up < fastest ? MathF.Min(fastest, up + (up - fastest) * -6f * Dt) : MathF.Max(fastest, up - pull * Dt);
 
@@ -492,7 +494,7 @@ public sealed partial class Body
     {
         float all = _t.SlipSeconds.At(_weight), t = Math.Clamp(Since / all, 0f, 1f);
         // Fastest at once and then less and less, down to about a run.
-        float speed = _t.SlipFar.At(_weight) / all * (1.3f - 0.9f * t * t);
+        float speed = _t.SlipFar.At(_weight) / all * (1.3f - 0.9f * t * t) * (1f + 0.13f * Ease(Use.Slip));
         Vector2 level = _slipWay * speed;
         if (_airSlip)
         {

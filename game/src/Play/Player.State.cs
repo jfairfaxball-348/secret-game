@@ -12,9 +12,9 @@ public sealed partial class Player
     // The view has to be in place before the first step. In the air, use exactly the
     // departure pose until Arrive resets it, even if the new land is already underneath.
     public bool Waiting { get; set; }
-    public byte[] Save(bool leaving) => Fields.Write(s =>
+    public byte[] Save(bool leaving, bool legacy = false) => Fields.Write(s =>
     {
-        if (leaving) _fray.Keep(s);
+        if (leaving) _fray.Keep(s, legacy: legacy);
         Keep(s);
     });
 

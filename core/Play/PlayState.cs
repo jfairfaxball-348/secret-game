@@ -52,7 +52,7 @@ public sealed partial class Fray
         _ => throw new InvalidDataException("Unknown exchange.")
     };
 
-    public void Keep(Fields s, bool traveller = true)
+    public void Keep(Fields s, bool traveller = true, bool legacy = false)
     {
         if (s.Reading)
         {
@@ -61,7 +61,16 @@ public sealed partial class Fray
             Who.Others.Clear();
             _clay = null;
         }
-        int n = s.Count(Foes.Count, Most);
+        // Older casts begin with a nonnegative count, even inside a newer
+        // envelope. In flight this block sits ahead of the saved camera.
+        int head = legacy && !s.Reading ? Foes.Count : s.Value(-3);
+        if (head == -3)
+        {
+            Who.Practice.Keep(s, traveller);
+            if (traveller) Who.Exchange.KeepUse(s);
+        }
+        else if ((uint)head > Most) throw new InvalidDataException("Invalid cast.");
+        int n = head == -3 || !s.Reading ? s.Count(Foes.Count, Most) : head;
         if (s.Reading)
         {
             for (int i = 0; i < n; i++) Add((Kind)s.Reader.ReadInt32(), 0, 0);
@@ -75,6 +84,11 @@ public sealed partial class Fray
         {
             if (s.Reading) _clay = Remnant.Read(s.Reader);
             else _clay!.Write(s.Writer);
+            if (head == -3)
+            {
+                ulong code = s.Value(_clay!.Marks.Code);
+                if (s.Reading) _clay = _clay with { Marks = Patina.Read(code) };
+            }
         }
         Who.Keep(s, this);
     }
@@ -178,6 +192,15 @@ public sealed partial class Moult
 
 public sealed partial class Exchange
 {
+    internal void KeepUse(Fields s)
+    {
+        float size = s.Value(Most);
+        if (size is not (Vessel.Most or 44 or 46 or 48 or 50)) throw new InvalidDataException("Invalid capacity.");
+        Size(size);
+        _poured = s.Value(_poured);
+        _drawn = s.Value(_drawn);
+    }
+
     internal void Keep(Fields s, Fray fray)
     {
         Exchange? Link(Exchange? x) => fray.AtIndex(s.Value(s.Reading ? 0 : fray.Index(x)));

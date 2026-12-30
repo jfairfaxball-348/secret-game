@@ -28,7 +28,8 @@ public sealed partial class Somebody
     private int _means = -1;
     private Vector2 _way;
 
-    public Body Body { get; } = new();
+    public Practice Practice { get; } = new();
+    public Body Body { get; }
     public Bearing Bearing { get; } = new();
     public Exchange Exchange { get; }
     /// <summary>The land as they find it, with whatever stands on it.</summary>
@@ -58,6 +59,7 @@ public sealed partial class Somebody
 
     public Somebody(SeenLand land, Exchange exchange, FightTuning? fight = null)
     {
+        Body = new Body { Practice = Practice };
         Exchange = exchange;
         Ground = new Footing(land);
         _fight = fight ?? FightTuning.Default;
@@ -129,6 +131,7 @@ public sealed partial class Somebody
         Hang(lost);
         int stood = Rides;
         Body.Step(wish, Ground);
+        Learn(wish);
         if ((Body.Tidings & Tidings.Stamped) != 0) { Mean(wish.Move, Sweep.Over); Swing.Start(Sweep.Over, Body.Weight); }
         if ((Body.Tidings & Tidings.Slipped) != 0) Shed();
         Swing.Step(Body.At, Body.Facing, Under(Swing.Bob));
@@ -469,8 +472,9 @@ public sealed partial class Somebody
         Drawing = _aim.Found ? wish.Draw : 0f;
         Exchange.Want(new Order
         {
-            Pour = Pouring, From = right, Speed = _aim.Speed, Seconds = _aim.Seconds,
-            Draw = _aim.Out >= 0 ? Drawing * _fight.Drains : Drawing, Source = _aim.Source, Of = _aim.Of, HandL = left, HandR = right,
+            Pour = Pouring * (1f + 0.17f * Practice.Ease(Use.Pour)), From = right, Speed = _aim.Speed, Seconds = _aim.Seconds,
+            Draw = (_aim.Out >= 0 ? Drawing * _fight.Drains : Drawing) * (1f + 0.18f * Practice.Ease(Use.Draw)),
+            Source = _aim.Source, Of = _aim.Of, HandL = left, HandR = right,
             Out = Known(_aim.Out, out Other one) ? one.Exchange : null,
             Rides = Rides, Off = Rides < 0 ? default : Off(Rides),
         });

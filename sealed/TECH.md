@@ -24,6 +24,7 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 | `.\sg react` | Presses real keys at random moments and times them to the finished picture | 45 s |
 | `.\sg hands` | Plays one script with keys alone and with a controller alone. Fails unless every act was done and all 33 pictures are the same to the last bit. Three foes stand about for it. **Add new acts to `$EveryAct` in `sg.ps1`, which `sg export` uses as well, and to the list of what must have been done** | 1 min |
 | `.\sg bench` | Times the simulation. `--cells=192,256` for some sizes only | 15 s |
+| `.\sg practice` | 900 one-minute yards in succession. Tries the high bell and a quit in flight at every capacity. Compares the same fights with the experience of 0, 1, 5 and 15 hours. Also checks a repeated exchange in one place | several minutes |
 | `.\sg lab NAME` | Runs one land many ways at once, without the engine, and draws maps seen from above in `captures\NAME.png` | 1 s for every 30 s of a land's time |
 | `.\sg prices` | Times each rendering feature on this graphics chip. `--only=shadow` for some of them, `--only=our` for the parts of our own picture | 35 s |
 | `.\sg swatch` | Draws the patterns that all materials are made from, to `captures\swatch.png` | 2 s |

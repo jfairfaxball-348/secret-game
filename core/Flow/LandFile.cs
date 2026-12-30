@@ -24,7 +24,8 @@ public static class LandFile
     // 4: Session 09. The clay that stays, in the posture of the last blow.
     // 5: the measures of the owner at the instant of each loss.
     // 6: pressures and displacements still due after a sinker hits.
-    public const ushort Version = 6;
+    // 7: the signs and fittings in the fired clay.
+    public const ushort Version = 7;
     private const int HeadLength = 16;
     private const float PerFine = 256f;
     private static ReadOnlySpan<byte> Magic => "SGLD"u8;
@@ -142,6 +143,7 @@ public static class LandFile
         {
             site.Write(w);
             w.Write(site.Owner.Code);
+            w.Write(site.Marks.Code);
         }
         g.WritePending(w);
     }
@@ -213,6 +215,7 @@ public static class LandFile
             {
                 Remnant site = Remnant.Read(r);
                 if (version >= 5) site = site with { Owner = new Imprint(r.ReadInt32()) };
+                if (version >= 7) site = site with { Marks = Patina.Read(r.ReadUInt64()) };
                 land.Remains.Add(site);
             }
         if (version >= 6) g.ReadPending(r);

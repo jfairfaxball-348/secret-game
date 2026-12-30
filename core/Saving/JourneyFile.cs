@@ -57,7 +57,8 @@ public static class JourneyFile
 {
     // Version two adds the traveller's origin outside both places and flights.
     // The cast and player blocks are unchanged. Lands migrate independently.
-    public const int Version = 2;
+    // Three puts practice before the cast. Both visit and journey carry local use.
+    public const int Version = 3;
     private const int JourneyMagic = 0x594a4753, PlaceMagic = 0x4c504753;
     private const int Limit = 64 << 20;
 

@@ -44,7 +44,8 @@ internal sealed class TravelBook(string path, bool pulse)
         bool air = j.Air != null;
         if (j.Origin != null && !player.Fray.Origin.Save().AsSpan().SequenceEqual(j.Origin))
             throw new InvalidDataException("The resume changed the opening.");
-        if (!player.Save(air).AsSpan().SequenceEqual(j.Player))
+        bool legacy = BitConverter.ToInt32(air ? j.Player : j.Here!.People) >= 0;
+        if (!player.Save(air, legacy).AsSpan().SequenceEqual(j.Player))
             throw new InvalidDataException("The resume changed the traveller.");
         if (air)
         {
@@ -53,7 +54,7 @@ internal sealed class TravelBook(string path, bool pulse)
         }
         else
         {
-            if (!Fields.Write(s => player.Fray.Keep(s)).AsSpan().SequenceEqual(j.Here!.People) ||
+            if (!Fields.Write(s => player.Fray.Keep(s, legacy: legacy)).AsSpan().SequenceEqual(j.Here!.People) ||
                 view.SeenSteps != j.Feet!.Step || view.Seen.Blend != j.Feet.Blend)
                 throw new InvalidDataException("The resume changed the cast or the ground.");
             _history.Position = 0;

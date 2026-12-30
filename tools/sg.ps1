@@ -338,6 +338,10 @@ switch ($command) {
         & $KitExe tinker @rest; exit $LASTEXITCODE
     }
 
+    'practice' {
+        Build-Kit
+        & $KitExe practice @rest; exit $LASTEXITCODE
+    }
     'spar'   {
         # .\sg spar [--fights=12] [--seed=1] [--only=NAME] [--tell=0] [--each] [--toys], or on lands that were made: --made=26 [--from=1] [--form=NAME] [--each] [--tell]
         # Lets bots fight, three that do it more or less well and some that do one thing over and over. Fails if better is not clearly better, or if one habit wins everywhere.
@@ -409,6 +413,7 @@ switch ($command) {
   .\sg lands      make many grounds and draw maps     NAME --seeds=24 --from=1 --form=all
   .\sg walk       numbers of moving, and bots         --feel --trips=20 --seed=1,2,3 --worst
   .\sg tinker     let a bot try everything            --seed=2 --each --made=40 --from=1
+  .\sg practice   try one, five and fifteen hours
   .\sg spar       let bots measure themselves         --fights=12 --only=skilled --tell=0 --toys --each --made=26 --from=1
   .\sg swatch     draw the patterns of all materials
   .\sg state      describe this machine               .\sg check        look for leaks

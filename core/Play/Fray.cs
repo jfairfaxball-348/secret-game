@@ -90,6 +90,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     public void Enter(Land other, ulong luck)
     {
         Origin.Leave();
+        who.Practice.Leave();
         (land, seed) = (other, luck);
         Foes.Clear();
         _clay = null;
@@ -110,6 +111,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             land.Remains.Add(_clay.Settle(land) with { Owner = Origin.Now });
             _clay = null;
         }
+        who.Settle();
         Origin.Rain(land);
         who.Exchange.HandOver();
         foreach (Foe foe in Foes) foe.Exchange.HandOver();
@@ -413,6 +415,8 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             return -1f;
         }
         // Whoever stands open, or hangs there with no hold, takes all of it.
+        if (by == Player) who.Practice.Learn(who.Body.At, Use.Strike, blow.Heavy ? 1.5f : 1f);
+        float force = by == Player ? 1f + 0.24f * who.Practice.Ease(Use.Strike) : 1f;
         float bites = foe.Mood is Mood.Open or Mood.Adrift ? 1f : _t.Bites(blow.Behind, content), hard = MathF.Min(1f, blow.Loss * bites / 14f);
         Vector3 inside = foe.At with { Y = at.Y };
         if (blow.Heavy && full > _t.Brimful && blow.Behind >= _t.Breaks * content)
@@ -423,7 +427,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             Tell(What.Broke, foe.Which, by, foe.Middle, blow.Way, 1f, content);
             return 1f;
         }
-        float loss = blow.Loss * bites;
+        float loss = blow.Loss * bites * force;
         if (loss >= content - _t.Nothing)
         {
             // That was all there was.
@@ -468,7 +472,8 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         if (content <= _t.Nothing)
         {
             Origin.Lost();
-            _clay = Remnant.Of(body, who.Bearing.Pose);
+            who.Practice.Lost();
+            _clay = Remnant.Of(body, who.Bearing.Pose) with { Marks = who.Practice.Look };
             // Whatever the hands had called for must cease, even if the blow interrupted a draw.
             who.Exchange.Want(new Order { Of = -1, Rides = -1 });
             who.Exchange.LoseAll(chest, Vector3.Zero);
@@ -484,7 +489,8 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         bool robs = foe?.Kind == Kind.Moult;
         if (robs) who.Exchange.Lose(loss, chest, blow.Way * 3f, 0.9f, foe!.Exchange);
         else Burst(who.Exchange, chest, blow.Way, loss, breaks ? 10 : loss > 4f ? 4 : 2, 4f + 3f * hard, 0.3f);
-        float thrown = _t.Thrown(content) * MathF.Sqrt(bites);
+        who.Practice.Learn(body.At, Use.Withstand, Math.Min(2f, loss * 0.3f));
+        float thrown = _t.Thrown(content) * MathF.Sqrt(bites) * (1f - 0.28f * who.Practice.Ease(Use.Withstand));
         who.Reel(blow.Way * (blow.Push * thrown) + new Vector3(0f, blow.Lift * MathF.Min(thrown, 1.6f) + (content < 6f ? 2f : 0f), 0f), _t.Reels.At(w) * (0.4f + 0.6f * bites), _t.Mercy);
         who.Halt(blow.Stops);
         foe?.Halt(blow.Stops);

@@ -8,6 +8,7 @@ namespace SecretGame.Core.Flow;
 public sealed record Remnant(Vector3 At, Vector2 Ahead, Pose Shape, long Began)
 {
     public Imprint Owner { get; init; }
+    public Patina Marks { get; init; }
     public const int Weeps = 270;
 
     public static Remnant Of(Body body, Pose pose)
