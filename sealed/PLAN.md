@@ -242,15 +242,16 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 **Done when**
 
-- [ ] A first-time bot that only follows visible cues reaches the turn in 6 to 12 minutes.
-- [ ] The opening uses no more than ten words, counting control prompts.
-- [ ] Twenty generated characters all look deliberate and different.
+- [x] A first-time bot that only follows visible cues reaches the turn in 6 to 12 minutes.
+- [x] The opening uses no more than ten words, counting control prompts.
+- [x] Twenty generated characters all look deliberate and different.
 
 ### Session 12: Everything levels
 
 - Use-based growth for the body, with small physical signs.
 - Three gear slots, twelve distinct pieces, growth through use, changes of form at milestones.
 - Fit or absorb on the spot. No inventory.
+- *From Session 11.* Fit the gear to `Origin.Now.Measures` and keep the three cloth cuts and three sets of rings readable. Test the broadest mantle and the long arms. An alteration by both hands must preserve growth. Keep the old appearance at each loss and `Origin.Echo` intact. The journey and visit envelopes are at 2, the land at 6. Save fixtures before changing them. Retest the first bank on all four forms with `--bot=new --rise` if capacity or use changes. Success at either hand accelerates the spring.
 - *From Session 10.* Keep the decision to make room for the high bell. At every capacity try it both full and just after pouring. The rush needs 8 m³ free today. Check the take against the vessel after a quit with the rush still due. Let a first piece reward going somewhere interesting on the land.
 - *From Session 09.* Save changes to capacity and measures before restoring a vessel. The loader checks the capacity that was in force when the dive began. Test a restart with the thread paid out.
 - *From Session 04:* small signs on the body are cheap through `figure.gdshader`, which knows for every point of the skin where it lies on the resting body and how full it is. Other measures (`Build`) are other bodies with the same movements.
