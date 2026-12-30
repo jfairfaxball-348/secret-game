@@ -259,9 +259,9 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 **Done when**
 
-- [ ] Simulated 1, 5 and 15 hour characters feel stronger without making skill irrelevant.
-- [ ] Repeating one action in a safe corner is never the best way to grow.
-- [ ] Every piece changes how you play, not just a number.
+- [x] Simulated 1, 5 and 15 hour characters feel stronger without making skill irrelevant.
+- [x] Repeating one action in a safe corner is never the best way to grow.
+- [x] Every piece changes how you play, not just a number.
 
 ### Session 13: The Inner Slope
 
@@ -468,6 +468,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 ### Session 27: More
 
 - Widen what is good: gear to at least 30 pieces, more behaviours, land forms, rare events and structures.
+- *From Session 12.* Before the thirteenth piece, revisit the four per slot in `Patina.Place`, the twelve practice accounts and the discovery cycle. The skin and sites store four bits of identity per slot today. Keep a reader for old marks and fired clay. Check the silhouette with a mantle, long arms and all three slots worn.
 - At least twelve unmentioned moments, recorded in `sealed/MOMENTS.md`.
 - Three encounters that break the rules the player has come to trust.
 - *From Session 05:* `sealed/MOMENTS.md` has its first entry.
