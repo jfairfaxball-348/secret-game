@@ -18,6 +18,30 @@ public sealed partial class Figurine : MeshInstance3D
     private readonly float _top;
 
     public Build Build { get; }
+    private readonly float[] _width = new float[Build.Bones];
+    private Imprint _cut;
+    public Build Measures { get; private set; } = Build.Default;
+    private static readonly StringName Pattern = "pattern", Light = "lifted";
+    private bool _light;
+    public bool InAir
+    {
+        set
+        {
+            if (_light == value) return;
+            _light = value;
+            SetInstanceShaderParameter(Light, value ? 1f : 0f);
+        }
+    }
+
+    public void Fit(Imprint cut)
+    {
+        if (_cut == cut) return;
+        _cut = cut;
+        Measures = cut.Measures;
+        for (int b = 0; b < _width.Length; b++)
+            _width[b] = b == (int)Bone.Head ? 1f : Measures.Stout;
+        SetInstanceShaderParameter(Pattern, new Vector3(cut.Glaze, cut.Cloth, cut.Oddity));
+    }
 
     /// <summary>How much darker its edges are than those of others, 0 to 1. Among many of the same clay, and before bright fluid, it is what tells one from the rest.</summary>
     public float Inked { init => _material.SetShaderParameter("inked", value); }
@@ -75,7 +99,7 @@ public sealed partial class Figurine : MeshInstance3D
     public void Show(Pose pose, Vector3 root, float weight, Vector2 slosh, float stirs)
     {
         Span<System.Numerics.Vector4> rows = MemoryMarshal.Cast<byte, System.Numerics.Vector4>(_bytes.AsSpan());
-        pose.Write(_rest, rows);
+        pose.Write(_rest, Build.Pairs, _cut == default ? default : _width, rows);
         for (int b = 0; b < Build.Bones; b++)
         {
             rows[3 * b].W -= root.X;

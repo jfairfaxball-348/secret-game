@@ -20,6 +20,7 @@ public sealed partial class Player
     public void Resume(Journey j)
     {
         _fray.Origin.Restore(j.Origin, _who.Bearing);
+        _figure.Fit(_fray.Origin.Now);
         Fields.Read(j.Player, s =>
         {
             if (j.Air != null) _fray.Keep(s);
@@ -27,7 +28,8 @@ public sealed partial class Player
         });
         if (j.Air == null)
         {
-            Draw((float)(_clock / Body.StepSeconds));
+            if (_fray.Origin.Aloft) BeginForms();
+            else Draw((float)(_clock / Body.StepSeconds));
             return;
         }
         HideLand();

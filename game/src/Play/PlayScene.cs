@@ -193,7 +193,11 @@ public sealed partial class PlayScene : Node3D
             Crossing.Arrive = shard =>
             {
                 Player?.Arrive(shard.Start, shard.Facing);
-                if (Player != null && Crossing.Which == 0 && _options.Has("at")) Begin();
+                if (Player != null && Crossing.Which == 0)
+                {
+                    if (_options.Opening) Player.First(shard.Seed);
+                    else if (_options.Has("at")) Begin();
+                }
             };
             AddChild(Crossing);
         }
@@ -220,6 +224,12 @@ public sealed partial class PlayScene : Node3D
     {
         if (!_options.Has("bot")) return;
         string skill = _options.Text("bot", "average");
+        if (skill == "new")
+        {
+            var stranger = new Stranger(_options.Whole("taste", 0));
+            Player!.Steer = stranger.Steer;
+            return;
+        }
         if (skill == "diver")
         {
             Player!.Led = Diver.Leave(_options.Number("stay", 0.45f));
@@ -269,6 +279,11 @@ public sealed partial class PlayScene : Node3D
             facts["audio_frames"] = _breath.Samples;
             facts["audio_skips"] = _breath.Skips;
         }
+        var first = Player.Fray.Origin;
+        facts["first"] = first.Tick;
+        facts["measures"] = first.Now.Code;
+        facts["original"] = first.Original.Code;
+        facts["loss"] = first.FirstLoss?.Code ?? -1;
         facts["landings"] = Player.Landings;
         facts["at"] = Player.Body.At.Out();
         facts["weight"] = Math.Round(Player.Body.Weight, 3);

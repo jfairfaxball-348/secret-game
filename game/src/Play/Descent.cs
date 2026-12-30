@@ -32,11 +32,69 @@ public sealed partial class Descent : Node3D
     public bool ReadyBelow { get; set; }
     public bool ShowsLand { get; private set; }
 
-    public Descent(Heavens heavens, Controls controls, Camera3D camera, Figurine figure, Tether tether, Veil veil)
+    private readonly Figurine[] _moulds = new Figurine[3];
+    private readonly DivePose _mould = new();
+
+    public Descent(Heavens heavens, LandView land, Controls controls, Camera3D camera, Figurine figure, Tether tether, Veil veil)
     {
         (_controls, _camera, _figure, _tether, _veil) = (controls, camera, figure, tether, veil);
         AddChild(_field = new FallField(heavens));
+        for (int i = 0; i < _moulds.Length; i++)
+            AddChild(_moulds[i] = new Figurine(figure, heavens, land) { Visible = false, InAir = true });
         for (int i = 0; i < 3; i++) AddChild(_below[i] = new Outcrop(heavens));
+    }
+
+    public void First(Origin o, float weight)
+    {
+        Visible = true;
+        Transform = Transform3D.Identity;
+        foreach (var one in _below) one.Visible = false;
+        _field.Prepare(311, 1450f);
+        Forms(o, weight);
+    }
+
+    public Hollows? Seen { get; private set; }
+
+    public void Forms(Origin o, float weight)
+    {
+        float t = o.Tick * Body.StepSeconds, within = o.Within * Body.StepSeconds;
+        float reach = Origin.Catch * Body.StepSeconds;
+        float caught = Ramp((within - reach + 0.65f) / 0.65f);
+        float last = Ramp((o.Tick - Origin.Row * Imprint.Parts) / 230f);
+        float across = 2.34f * o.Across;
+        float high = -3.45f + 0.51f * within + 6.4f * Ramp((within - reach + 0.54f) / 1.35f);
+        bool choices = o.Part < Imprint.Parts;
+        var forward = Vector3.Forward;
+        Vector3 foot = new(across, 0.96f, 0);
+        float close = last + (choices ? Ramp((within - reach) / 0.94f) * (1f - Ramp((within - 5.7f) / 0.3f)) * 0.28f : 0f);
+        Vector3 aim = new(across * (0.41f + 0.59f * close), 0.60f + 1.45f * close, -0.9f + 0.9f * close);
+        Vector3 eye = aim + new Vector3(-0.28f + 1.14f * last, 2.2f - 2.1f * last, 6.4f - 3.26f * close);
+        _camera.Fov = 47f;
+        _camera.LookAtFromPosition(eye, aim);
+        Seen = choices && high is > -2.85f and < -0.75f && caught < 0.1f
+            ? new Hollows(o.Across, o.Offer(-1), o.Offer(0), o.Offer(1)) : null;
+        _field.First(t, across, choices ? high : 99f, o.Nearest, caught);
+        for (int i = 0; i < 3; i++)
+        {
+            Figurine fig = _moulds[i];
+            bool into = i - 1 == o.Nearest;
+            fig.Visible = choices && (!into || caught < 1f) && high < 6.2f;
+            if (!fig.Visible) continue;
+            fig.Fit(o.Offer(i - 1));
+            Vector3 at = new(2.34f * (i - 1), high, -1.64f);
+            if (into) at = at.Lerp(foot, caught);
+            _mould.Measures = fig.Measures;
+            Vector3 turned = forward.Rotated(Vector3.Up, 0.58f * MathF.Sin(1.36f * t + i) * (into ? 1f - caught : 1f));
+            _mould.Place(at.In(), turned.In(), t, 0.37f, default, default, 0f, 0f, 0.96f - 0.64f * (into ? caught : 0f), default, 0f);
+            fig.Show(_mould.Pose, at, 0.17f, default, into ? 0.18f : 0f);
+        }
+        _figure.Fit(o.Now);
+        _figure.InAir = true;
+        _pose.Measures = _figure.Measures;
+        _pose.Place(foot.In(), forward.In(), t, weight, new(o.Lean, 0), default, 0.47f, 0f, 0.23f + last * 0.60f, default, 0f);
+        _figure.Show(_pose.Pose, foot, weight, default, choices ? MathF.Exp(-MathF.Abs(within - reach) * 7f) : 0f);
+        _tether.Show(_pose.Cord.At, _pose.Drop, _pose.Pose[Joint.HipR], _pose.Bob, 0.056f, weight, foot, eye);
+        _veil.Show(MathF.Max(0.74f * (1f - Ramp(t * 1.75f)), Ramp((o.Tick - Origin.End + 52) / 52f)));
     }
 
     public void Begin(Dive dive, int side)
@@ -60,6 +118,8 @@ public sealed partial class Descent : Node3D
     {
         Visible = false;
         Flight = null;
+        _figure.InAir = false;
+        foreach (var one in _moulds) one.Visible = false;
     }
 
     public void Advance(double delta, float shake)
@@ -122,6 +182,7 @@ public sealed partial class Descent : Node3D
         }
 
         float hit = MathF.Exp(-dive.Since * 4.5f);
+        _pose.Measures = _figure.Measures;
         _pose.Place(foot.In(), forward.In(), t, dive.Weight, dive.Lean, dive.Wind, dive.Hangs, _pull, fold, _bob, hit);
         Vector3 hand = _pose.Pose[Joint.FingersR].Out();
         if (_below[0].Visible && _below[0].Cut is { } cut)

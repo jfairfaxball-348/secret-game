@@ -234,7 +234,7 @@ public sealed partial class Crossing : Node
             View.RestoreTime(open.Feet!);
             Player!.Resume(open);
             _book!.Check(open, Player, View);
-            View.Sleeps = Player.Away;
+            View.Sleeps = Player.Away || Player.Fray.Origin.Aloft;
             _opening = null;
         }
         else

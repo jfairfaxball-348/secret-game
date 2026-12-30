@@ -44,8 +44,8 @@ public sealed partial class Breath : AudioStreamPlayer
             _playback = (AudioStreamGeneratorPlayback)GetStreamPlayback();
         }
         var dive = _player.Air?.Flight;
-        float fast = dive?.Speed ?? Mathf.Max(0f, -_player.Body.Speed.Y);
-        if (_fast > 7f && _player.Body.OnGround && dive == null) _air.Blow(_fast / 60f);
+        float fast = _player.Fray.Origin.Aloft ? 43f : dive?.Speed ?? Mathf.Max(0f, -_player.Body.Speed.Y);
+        if (_fast > 7f && _player.Body.OnGround && dive == null && !_player.Fray.Origin.Aloft) _air.Blow(_fast / 60f);
         _fast = fast;
         int blows = dive?.Blows ?? 0;
         if (blows > _blows) _air.Blow(0.82f);

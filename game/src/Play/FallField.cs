@@ -92,15 +92,17 @@ internal sealed partial class FallField : Node3D
         }
     }
 
-    public void Begin(Dive dive)
+    public void Begin(Dive dive) => Prepare(dive.Seed, dive.Distance);
+
+    public void Prepare(ulong seed, float distance)
     {
         _time = 0f;
         _drift = default;
-        var rng = Rng.For(dive.Seed, "mist");
+        var rng = Rng.For(seed, "mist");
         for (int i = 0; i < _motes.Length; i++) _motes[i] = new Vector3(rng.Range(0, 46), rng.Range(0, 73), rng.Range(0, 46));
-        rng = Rng.For(dive.Seed, "broken circles");
+        rng = Rng.For(seed, "broken circles");
         float turn = rng.Range(-1f, 1f);
-        for (float level = 232f; level < dive.Distance + 280f; level += rng.Range(460f, 700f))
+        for (float level = 232f; level < distance + 280f; level += rng.Range(460f, 700f))
         {
             // Within each broken rim all the columns follow the same curve, even the ones coming loose.
             turn += rng.Range(1.6f, 4.5f);
@@ -127,14 +129,14 @@ internal sealed partial class FallField : Node3D
         for (int i = 0; i < 125; i++)
         {
             float a = rng.Range(0, MathF.Tau), radius = rng.Range(330f, 1210f), size = rng.Range(2f, 29f);
-            _rims.Put(new Vector3(MathF.Sin(a) * radius, -rng.Range(-170f, dive.Distance + 340f), MathF.Cos(a) * radius),
+            _rims.Put(new Vector3(MathF.Sin(a) * radius, -rng.Range(-170f, distance + 340f), MathF.Cos(a) * radius),
                 new Vector3(size, rng.Range(0.5f, 2.7f) * size, 1.45f * size), a + rng.NextFloat(), rng.NextFloat(), 0);
         }
-        if (dive.Distance >= 1800f)
+        if (distance >= 1800f)
         {
             // On the long way down one goes by the very thing that hangs at one's hip, three thousand times as large.
-            rng = Rng.For(dive.Seed, "the other line");
-            Vector3 at = new(rng.Chance(0.5f) ? 183f : -183f, -0.34f * dive.Distance, -464f);
+            rng = Rng.For(seed, "the other line");
+            Vector3 at = new(rng.Chance(0.5f) ? 183f : -183f, -0.34f * distance, -464f);
             _plumb.Put(at, Vector3.One * 3000f, 0f, rng.NextFloat(), 5);
             _rims.Put(at + Vector3.Up * 508f, new(4.5f, 430f, 4.5f), 0f, 0.3f, 6);
             _rims.Put(at - Vector3.Up * 276f, new(4.8f, 24f, 4.8f), 0f, 0.7f, 2);
@@ -161,6 +163,41 @@ internal sealed partial class FallField : Node3D
             _near.Put(p, new(width, 2.5f, width), 0f, t, 6);
             if (i % 8 == 7) _near.Put(p, new(width * 1.18f, 2.2f, width * 1.18f), 0f, t, 3);
         }
+    }
+
+    public void First(float seconds, float slide, float above, int side, float caught)
+    {
+        float down = 43f * seconds;
+        _sky.SetShaderParameter(Travel, new Vector4(slide, down, 0, 0.68f));
+        _sky.SetShaderParameter(Strength, 1f);
+        _rims.View.Position = new Vector3(0f, down, 0f);
+        _stones.SetShaderParameter(Strength, 1f);
+        foreach (Vector3 m in _motes)
+        {
+            float y = Wrap(m.Y * 0.3f + seconds * (7f + 0.17f * m.Z), 21f) - 11f;
+            float x = m.X * 0.47f - 11f, z = -0.4f * m.Z;
+            float size = 0.009f + 0.00033f * m.X;
+            _near.Put(new(x, y, z), new(size, size * 3.7f, size), 0f, 0.37f, m.X < 9f ? 3 : 4);
+        }
+        if (above < 30f)
+        {
+            // One drop finds the nearest hollow. The other two run on past.
+            for (int i = -1; i <= 1; i++)
+            {
+                float x = 2.34f * i;
+                _near.Put(new(x, above, -1.64f), new(0.011f, 6.6f, 0.011f), 0, 0, 6);
+                if (side != i) continue;
+                for (int j = 0; j < 36; j++)
+                {
+                    float f = j / 36f, a = 6f * f + seconds * 3.2f;
+                    float r = MathF.Sin(f * MathF.PI) * (0.15f + caught * 0.4f);
+                    Vector3 at = new Vector3(slide, 0.99f, 0f).Lerp(new(x, above + 1.05f, -1.64f), f);
+                    float size = 0.01f + 0.024f * Wrap(f - seconds * 0.64f, 1f);
+                    _near.Put(at + new Vector3(r * MathF.Cos(a), 0, r * MathF.Sin(a)), new(size, 0.032f, size), 0f, f, 3);
+                }
+            }
+        }
+        _near.Send();
     }
 
     public void Draw(Dive dive, Num2 at, float down, Vector3 hand, float open)

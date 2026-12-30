@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using SecretGame.Core.Figure;
+using SecretGame.Core.Bots;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Hands;
 using SecretGame.Core.Lands;
@@ -90,7 +91,7 @@ public sealed partial class Player : Node3D
         AddChild(_traces = new Traces(view, heavens, controls, fray, _foes, Eye, _likeness));
         AddChild(_veil = new Veil(heavens));
         Travels = travels;
-        if (travels) AddChild(Air = new Descent(heavens, controls, camera, _figure, _tether, _veil));
+        if (travels) AddChild(Air = new Descent(heavens, view, controls, camera, _figure, _tether, _veil));
     }
 
     /// <summary>Puts it somewhere above the land, looking that way.</summary>
@@ -134,6 +135,55 @@ public sealed partial class Player : Node3D
         }
         Air?.End();
         Appear(above, new Num3(0f, -speed, 0f), facing, facing, flew);
+    }
+
+    public void First(ulong seed)
+    {
+        _fray.Origin.Begin(seed);
+        BeginForms();
+    }
+
+    private void BeginForms()
+    {
+        HideLand();
+        _view.Sleeps = true;
+        _hints.Visible = !_fray.Origin.Again;
+        Air!.First(_fray.Origin, Body.Weight);
+    }
+
+    public Func<Hollows, Wish>? Steer { get; set; }
+
+    private void Choosing(double delta)
+    {
+        Origin o = _fray.Origin;
+        _clock += Math.Min(delta, 0.1);
+        Wish wish = _controls.Hands.Wish(static stick => stick);
+        while (_clock >= Body.StepSeconds && o.Aloft)
+        {
+            _clock -= Body.StepSeconds;
+            if (Steer != null)
+                wish = Air!.Seen is { } seen ? Steer(seen) : default;
+            o.Fall(wish, _who.Bearing);
+            if (o.Within == Origin.Catch + 1) _controls.Rumble(0.14f, 0.34f, 0.16f);
+        }
+        _hints.InAir(o);
+        if (o.Aloft)
+        {
+            Air!.Forms(o, Body.Weight);
+            return;
+        }
+        Air!.End();
+        _view.Sleeps = false;
+        _view.Visible = _hints.Visible = _foes.Visible = _wakes.Visible = _traces.Visible = true;
+        _haze = 1f;
+        if (!Body.OnGround) Appear(Body.At, Body.Speed, Body.Facing, Eye.Yaw);
+        else
+        {
+            _who.Bearing.Begin(Body, _who.Ground);
+            _cord.Begin(Body, _who.Bearing.Pose);
+            for (int i = 0; i < 2; i++) Remember();
+            Draw(1f);
+        }
     }
 
     public void Leave(ulong seed, float metres, int side)
@@ -221,6 +271,12 @@ public sealed partial class Player : Node3D
         Laps.Clear();
         if (Waiting) return;
         Laps.Begin();
+        if (_fray.Origin.Aloft)
+        {
+            Choosing(delta);
+            Laps.Lap(1);
+            return;
+        }
         if (Away)
         {
             _clock = 0;
@@ -252,6 +308,16 @@ public sealed partial class Player : Node3D
                     Laps.Lap(0);
                     does = Led(_fray);
                     Laps.Lap(2);
+                }
+                if (Travels)
+                {
+                    does = _fray.Origin.Hands(does, Body, _fray.Nearest);
+                    if (_fray.Origin.Aloft)
+                    {
+                        BeginForms();
+                        Laps.Lap(0);
+                        return;
+                    }
                 }
                 moves |= does.Move.LengthSquared() > 0.1f;
                 _fray.Step(does);
@@ -316,12 +382,14 @@ public sealed partial class Player : Node3D
         _veil.Show(_haze);
         _drawn.Between(_poseBefore, _poseNow, share);
         Num2 slosh = Num2.Lerp(_before.Slosh, _now.Slosh, share);
+        _figure.Fit(_fray.Origin.Now);
         _figure.Show(_drawn, at, Body.Weight, new Vector2(slosh.X, slosh.Y), _traces.Stirs);
         // It stands for a moment as they were, and then runs down into the ground.
         float melts = Math.Clamp((_shed - 0.10f) / 0.34f, 0f, 1f);
         if (_husk.Visible != melts < 1f) _husk.Visible = melts < 1f;
         if (melts < 1f)
         {
+            _husk.Fit(_fray.Origin.Now);
             _husk.Show(_left, _shedAt.Out(), 3f, Vector2.Zero, 1f);
             _husk.Scale = new Vector3(1f + 0.9f * melts, 1f - melts * melts * 0.97f, 1f + 0.9f * melts);
         }

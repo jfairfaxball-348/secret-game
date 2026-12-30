@@ -17,7 +17,7 @@ internal static class Ahead
 
     public static readonly Task<byte[]> Silk = Task.Run(() => Swatch.Silk(Patterns)), Matter = Task.Run(() => Swatch.Matter(Patterns));
     public static readonly Task<Solid.Mesh>[] Lumps = [.. Enumerable.Range(0, LoomWeight.Kinds).Select(kind => Task.Run(() => LoomWeight.Shape(kind).Triangles(LoomWeight.Cell)))];
-    public static readonly Task<Solid.Mesh> Figure = Task.Run(() => Idol.Shape(Build.Default).Triangles(Idol.Cell));
+    public static readonly Task<Solid.Mesh> Figure = Task.Run(() => Trimmings.Sew(Idol.Shape(Build.Default).Triangles(Idol.Cell)));
     /// <summary>One for each kind of the others.</summary>
     public static readonly Task<Solid.Mesh>[] Others = [.. Enumerable.Range(0, Mould.Kinds).Select(kind => Task.Run(() => Mould.Of((Kind)kind).Shape()))];
     /// <summary>

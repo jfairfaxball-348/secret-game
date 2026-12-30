@@ -31,7 +31,7 @@ public readonly record struct Imprint
         get
         {
             var b = Build.Default;
-            float width = this[0] switch { 1 => 0.74f, 2 => 1.06f, 3 => 1.43f, _ => 1f };
+            float width = this[0] switch { 1 => 0.72f, 2 => 1.08f, 3 => 1.51f, _ => 1f };
             float leg = this[1] switch { 1 => 0.77f, 3 => 1.23f, _ => 1f };
             float arm = this[1] switch { 1 => 1.09f, 2 => 1.32f, 3 => 0.91f, _ => 1f };
             if (width == 1 && leg == 1 && arm == 1) return b;

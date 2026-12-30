@@ -39,6 +39,7 @@ public sealed partial class Player
             Figurine clay = _stone[i];
             if (_shownSites[i] != site)
             {
+                clay.Fit(site.Owner);
                 clay.Show(site.Shape, Vector3.Zero, 1f, Vector2.Zero, 0f);
                 _shownSites[i] = site;
                 clay.Visible = true;

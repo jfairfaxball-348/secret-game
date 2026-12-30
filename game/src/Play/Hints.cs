@@ -78,8 +78,34 @@ public sealed partial class Hints : CanvasLayer
         _sheet.QueueRedraw();
     }
 
+    private float _steer;
+    public void InAir(Origin o)
+    {
+        if (!Shows) return;
+        float strength = !o.Again && o.Tick is >= 105 and <= 496 && Math.Abs(o.Across) < 0.08f
+            ? Math.Min(Math.Min((o.Tick - 105) / 50f, (496 - o.Tick) / 50f), 1f) : 0f;
+        if (_steer == strength) return;
+        _steer = strength;
+        _sheet.QueueRedraw();
+    }
+
+    public Act? VisibleAct => Shows && Visible && _share >= 0.52f ? _act : null;
+
     private void Draw(Sheet sheet)
     {
+        if (_steer > 0f)
+        {
+            var pad = _controls.Hands.Last;
+            foreach (bool edge in (ReadOnlySpan<bool>)[true, false])
+            {
+                var stroke = new Pen(sheet.Ink, edge, _steer);
+                foreach (Act a in (ReadOnlySpan<Act>)[Act.Left, Act.Right])
+                    if (_controls.Preferences.Bindings.Shown(a, pad) is { } button)
+                        Signs.Draw(stroke, button, Signs.MakeOf(_controls.PadName),
+                            sheet.Room * new Vector2(a == Act.Left ? 0.24f : 0.76f, 0.54f), High * 0.77f);
+            }
+            return;
+        }
         if (_share <= 0f) return;
         Vector2 room = sheet.Room;
         Device device = _controls.Hands.Last;

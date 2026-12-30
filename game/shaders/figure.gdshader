@@ -19,6 +19,10 @@ instance uniform float level = 1.0;  // up to which height of the figure at rest
 instance uniform vec2 slosh = vec2(0.0); // how the level slopes, along x and z of the figure at rest
 instance uniform float stirs = 0.0;  // how much the silver in it stirs, 0 to 1: a blow has gone in, or it is about to strike
 
+instance uniform float lifted = 0.0;
+instance uniform vec3 pattern = vec3(0.0); // glaze, cloth, stray rings
+varying float cloth;
+varying float seam;
 varying vec3 rest;
 varying vec3 rest_facing;
 varying vec3 world;
@@ -30,7 +34,7 @@ void vertex() {
 	vec4 x = vec4(0.0), y = vec4(0.0), z = vec4(0.0);
 	arm = 0.0;
 	for (int k = 0; k < 4; k++) {
-		int row = int(CUSTOM0[k] + 0.5);
+		int row = max(0, int(CUSTOM0[k] + 0.5));
 		x += texelFetch(joints, ivec2(0, first + row), 0) * CUSTOM1[k];
 		y += texelFetch(joints, ivec2(1, first + row), 0) * CUSTOM1[k];
 		z += texelFetch(joints, ivec2(2, first + row), 0) * CUSTOM1[k];
@@ -38,7 +42,21 @@ void vertex() {
 	}
 	rest = VERTEX;
 	rest_facing = NORMAL;
-	vec4 from = vec4(VERTEX, 1.0);
+	float cut = -CUSTOM0.w;
+    cloth = cut > 0.0 && cut < 3.5 ? 1.0 : 0.0;
+    seam = 0.0;
+    if (cut > 0.0) {
+        if (cloth > 0.5) {
+            seam = max((cut == 2.0 ? 1.11 : 1.52) - rest.y, 0.0);
+            float loose = seam * seam * (1.0 - step(0.001, fired));
+            float beat = moment * 3.6 - 5.0 * seam + rest.x * 8.0;
+            VERTEX.xz += vec2(sin(beat), 0.7 * cos(beat + 0.8)) * (0.115 * loose);
+            VERTEX.y += loose * 0.083 * cos(beat);
+        }
+        // All corners of unused triangles follow the same bone to the same point.
+        if (cut != (cloth > 0.5 ? pattern.y : pattern.z + 3.0)) VERTEX = vec3(0.0);
+    }
+    vec4 from = vec4(VERTEX, 1.0);
 	VERTEX = vec3(dot(x, from), dot(y, from), dot(z, from));
 	NORMAL = normalize(vec3(dot(x.xyz, NORMAL), dot(y.xyz, NORMAL), dot(z.xyz, NORMAL)));
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -69,8 +87,20 @@ void fragment() {
 	// Where it turns away it is darker, or a pale one would be lost before bright fluid.
 	pale *= mix(1.0, mix(0.42, 0.07, inked), pow(1.0 - facing, mix(2.2, 1.15, inked)));
 	vec3 dark = mix(vec3(0.010, 0.013, 0.015), vec3(0.030, 0.035, 0.037), plates.g) * (0.7 + 0.5 * fine.a);
-	ALBEDO = mix(pale, dark, full);
-	ROUGHNESS = mix(0.75, 0.58, full);
+	// The slip is visible on the dry and wet halves. Leave the climbing level intact.
+    if (pattern.x == 1.0) {
+        pale *= vec3(1.42, 1.25, 1.02);
+        dark *= vec3(1.8, 1.32, 0.94);
+    } else if (pattern.x == 2.0) {
+        pale *= vec3(0.24, 0.78, 0.84) * (0.55 + 0.6 * plates.g);
+        dark *= vec3(0.36, 1.25, 1.36);
+    } else if (pattern.x == 3.0) {
+        float stratum = smoothstep(-0.54, 0.62, sin(rest.y * 32.0 + rest.x * 9.0 + plates.g * 3.4));
+        pale *= mix(vec3(0.16, 0.20, 0.23), vec3(0.87, 0.97, 1.04), stratum);
+        dark *= 0.6 + stratum;
+    }
+    ALBEDO = mix(pale, dark, full);
+	ROUGHNESS = pattern.x == 2.0 ? 0.24 : mix(0.75, 0.58, full);
 	SPECULAR = mix(0.2, 0.3, full);
 
 	// Silver in the cracks, brightest about the level, and light that comes through the clay there.
@@ -84,7 +114,17 @@ void fragment() {
 	EMISSION += glow_tint * stirs * (1.0 - smoothstep(0.05, 0.42 + min(blur * 26.0, 0.3), plates.r)) * (1.1 + 0.5 * sin(moment * 38.0 + rest.y * 14.0));
 	// Its own limbs keep some of the sky from it, most from below. Thin clay passes on what light there is, so that it is the palest thing in any shade.
 	AO = (0.35 + 0.45 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0)) * mix(1.7, 1.0, full);
-	if (fired > 0.0) {
+	if (cloth > 0.5) {
+        float selvedge = smoothstep(0.80, 0.95, cos(49.0 * seam - 1.8 * rest.x));
+        vec3 thread = mix(vec3(0.014, 0.032, 0.034), vec3(0.35, 0.33, 0.25), selvedge);
+        ALBEDO = thread * (0.51 + 0.69 * fine.a);
+        EMISSION = rim * 0.4;
+        ROUGHNESS = 0.95;
+    }
+    // A great deal of light comes up off the cloud deck. Without it every
+    // sample of dry clay reads as the same dark silhouette against the sky.
+    EMISSION += lifted * ALBEDO * (0.26 + 0.18 * max(0.0, -normal.y)) * (0.23 + 0.77 * facing);
+    if (fired > 0.0) {
 		// It hardens from the head down. The same bands that lie in the land run
 		// straight through the pose regardless of how it was bent.
 		float height = world.y - MODEL_MATRIX[3].y + 0.03 * plates.g;
