@@ -37,12 +37,12 @@ public sealed class Likeness
     }
 
     /// <param name="pours">Whether anything runs from the hand: from there, that fast, down to that height, and that thick.</param>
-    public void Show(Pose pose, ReadOnlySpan<Num3> cord, float weight, bool pours, Num3 from, Num3 speed, float gravity, float lands, float thick)
+    public void Show(Pose pose, ReadOnlySpan<Num3> cord, float weight, bool pours, Num3 from, Num3 speed, float gravity, float lands, float thick, Num3 split)
     {
         Span<Num4> numbers = Numbers;
         Outline.Write(pose, _rest, Mathf.Lerp(-0.20f, _top, weight), cord, numbers);
         int first = 2 * (Outline.Parts - Outline.OfPour);
-        if (pours) Outline.WritePour(from, speed, gravity, lands, thick, numbers);
+        if (pours) Outline.WritePour(from, speed, gravity, lands, thick, numbers, split);
         else numbers[first..(2 * Outline.Parts)].Clear();
         // The smallest ball round all of it, more or less.
         Num3 low = new(1e6f), high = new(-1e6f);

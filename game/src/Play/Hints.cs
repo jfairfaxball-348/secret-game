@@ -20,6 +20,10 @@ public sealed partial class Hints : CanvasLayer
     private readonly Sheet _sheet;
     private Act _act;
     private Invitation _target;
+    private bool _beside;
+    private Piece _try;
+    private int _held;
+    private float _nearTime;
     /// <summary>How thick the strokes are, 0 to 1.</summary>
     private float _share;
     private float _time, _did, _moved, _poured, _drawn;
@@ -54,6 +58,15 @@ public sealed partial class Hints : CanvasLayer
         if (_poured > 0.5f) _hinting.Learn(Act.Pour);
         if (_drawn > 0.5f) _hinting.Learn(Act.Draw);
         if (!Shows) return;
+        bool beside = who.Nearby && who.Body.Level.LengthSquared() < 2.25f;
+        Piece use = who.Last != Piece.None && !who.Absorbed && who.SinceFit is > 72 and < 640 &&
+            who.Practice.Done(who.Last) == 0 && near > 6 ? who.Last : Piece.None;
+        if (beside || use != Piece.None || _beside || _try != Piece.None)
+        {
+            _nearTime = beside == _beside && use == _try ? _nearTime + seconds : 0;
+            (_beside, _try, _held) = (beside, use, who.Choice);
+            _sheet.QueueRedraw();
+        }
         var known = _controls.Preferences.Known;
         var ahead = who.Aim.Invites(who, near, known.Contains(Act.Pour), known.Contains(Act.Draw));
         if (trickle && (moves || ahead == Invitation.None))
@@ -95,7 +108,61 @@ public sealed partial class Hints : CanvasLayer
         _sheet.QueueRedraw();
     }
 
-    public Act? VisibleAct => Shows && Visible && _share >= 0.52f ? _act : null;
+    public Act? VisibleAct => Shows && Visible && !_beside && _try == Piece.None && _share >= 0.52f ? _act : null;
+
+    // Two simultaneous button pairs, each beside the consequence. Use the
+    // current bindings on both halves of the drawing even after a device change.
+    private void Take(Sheet sheet)
+    {
+        float share = Mathf.SmoothStep(0, 0.24f, _nearTime);
+        Vector2 centre = new(sheet.Room.X * 0.5f, sheet.Room.Y * 0.885f);
+        var device = _controls.Hands.Last;
+        var make = Signs.MakeOf(_controls.PadName);
+        foreach (bool edge in (ReadOnlySpan<bool>)[true, false])
+        {
+            void Buttons(Pen pen, Vector2 at, Act a, Act? b, float down)
+            {
+                var bindings = _controls.Preferences.Bindings;
+                if (bindings.Shown(a, device) is not { } first) return;
+                float h = 49;
+                if (b != null && bindings.Shown(b.Value, device) is { } second)
+                {
+                    float w = Signs.Wide(first, make, h), v = Signs.Wide(second, make, h);
+                    Signs.Draw(pen, first, make, at - Vector2.Right * (v * 0.5f + 6), h, down);
+                    Signs.Draw(pen, second, make, at + Vector2.Right * (w * 0.5f + 6), h, down);
+                }
+                else Signs.Draw(pen, first, make, at, h, down);
+            }
+            float u = Mathf.PosMod(_nearTime, 2.4f);
+            float t = Mathf.SmoothStep(0.48f, 1.32f, u);
+            if (_beside)
+            {
+                foreach (int sign in (ReadOnlySpan<int>)[1, -1])
+                {
+                    bool holds = _held * sign > 0;
+                    var pen = new Pen(sheet.Ink, edge, share, _held * sign < 0 ? Pen.Dim : Pen.Chalk);
+                    Vector2 at = centre + new Vector2(-sign * 151, 0);
+                    Buttons(pen, at - Vector2.Right * 51, Act.Gear, sign > 0 ? Act.Pour : Act.Draw,
+                        holds || _held == 0 && u is > 0.48f and < 1.42f ? 1 : 0);
+                    Sketch.Fitting(pen, at + new Vector2(46, 43), 48, sign < 0, holds ? Math.Abs(_held) / (float)Somebody.Hold : t);
+                }
+            }
+            else
+            {
+                (Act a, Act? b) = _try switch
+                {
+                    Piece.Fork or Piece.Spout => (Act.Gear, Act.Pour),
+                    Piece.Wick or Piece.Auger => (Act.Gear, Act.Draw),
+                    Piece.Keel => (Act.Slip, (Act?)null),
+                    Piece.Spring => (Act.Jump, Act.Heavy),
+                    Piece.Sail => (Act.Jump, Act.Pour),
+                    Piece.Yoke => (Act.Draw, null),
+                    _ => (Act.Gear, null),
+                };
+                Buttons(new Pen(sheet.Ink, edge, share), centre, a, b, u > 0.6f && u < (b == null ? 0.84f : 1.6f) ? 1 : 0);
+            }
+        }
+    }
 
     private void Draw(Sheet sheet)
     {
@@ -112,6 +179,7 @@ public sealed partial class Hints : CanvasLayer
             }
             return;
         }
+        if (_beside || _try != Piece.None) { Take(sheet); return; }
         if (_share <= 0f) return;
         Vector2 room = sheet.Room;
         Device device = _controls.Hands.Last;

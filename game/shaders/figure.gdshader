@@ -21,6 +21,11 @@ instance uniform float stirs = 0.0;  // how much the silver in it stirs, 0 to 1:
 
 instance uniform float lifted = 0.0;
 instance uniform vec3 pattern = vec3(0.0); // glaze, cloth, stray rings
+instance uniform int signs = 0;
+instance uniform vec3 worn = vec3(0.0);
+instance uniform float loose = 0.0;
+varying float fitting;
+varying vec2 score;
 varying float cloth;
 varying float seam;
 varying float turned;
@@ -44,22 +49,52 @@ void vertex() {
 	rest = VERTEX;
 	rest_facing = NORMAL;
 	float cut = -CUSTOM0.w;
+    fitting = step(6.5, cut);
+    // The old skin is scored at the shin, thigh, crown, sole, hip, each
+    // forearm, upper arm, breast and waist. A second and third line grow in.
+    score = vec2(0.0);
+    if (signs != 0 && cut <= 0.0) {
+        int b = int(CUSTOM0.x + 0.5);
+        int use = b >= 14 ? 3 : b >= 12 ? 0 : b >= 10 ? 1 : b >= 6 ? (b % 2 == 1 ? 5 : 6) :
+            b >= 4 ? 7 : b >= 2 ? 2 : b == 1 ? 8 : abs(rest.x) > 0.06 ? 4 : 9;
+        float centre = use == 0 ? 0.36 : use == 1 ? 0.76 : use == 2 ? 1.80 : use == 3 ? 0.082 :
+            use == 4 ? 1.03 : use == 7 ? 1.29 : use == 8 ? 1.38 : use == 9 ? 1.12 : 1.0;
+        score = vec2(rest.y - centre, float((signs >> (use * 2)) & 3));
+    }
     turned = step(3.5, cut);
     cloth = cut > 0.0 && cut < 3.5 ? 1.0 : 0.0;
     seam = 0.0;
     if (cut > 0.0) {
         if (cloth > 0.5) {
             seam = max((cut == 2.0 ? 1.11 : 1.52) - rest.y, 0.0);
-            float loose = seam * seam * (1.0 - step(0.001, fired));
+            float drape = seam * seam * (1.0 - step(0.001, fired));
             float beat = moment * 3.6 - 5.0 * seam + rest.x * 8.0;
-            VERTEX.xz += vec2(sin(beat), 0.7 * cos(beat + 0.8)) * (0.115 * loose);
-            VERTEX.y += loose * 0.083 * cos(beat);
+            VERTEX.xz += vec2(sin(beat), 0.7 * cos(beat + 0.8)) * (0.115 * drape);
+            VERTEX.y += drape * 0.083 * cos(beat);
         }
         // All corners of unused triangles follow the same bone to the same point.
-        if (cut != (cloth > 0.5 ? pattern.y : pattern.z + 3.0)) VERTEX = vec3(0.0);
+        if (fitting > 0.5) {
+            float n = mod(cut - 6.0, 16.0);
+            float slot = n < 4.5 ? worn.x : (n < 8.5 ? worn.y : worn.z);
+            if (mod(slot, 16.0) != n || slot < cut - 6.0) VERTEX = vec3(0.0);
+            else {
+                // Hang below a mantle or the three sounding rings. Carry the
+                // end further out over the apron so it still breaks the outline.
+                if (loose < 0.5 && n > 4.5 && n < 8.5 && (pattern.y == 3.0 || pattern.z == 3.0)) {
+                    VERTEX.y -= 0.29;
+                    VERTEX.z -= 0.06;
+                }
+                if (loose < 0.5 && n > 8.5 && pattern.y == 2.0) VERTEX.xz += vec2(0.093, -0.135);
+                if (loose < 0.5 && n > 8.5 && (pattern.y == 3.0 || pattern.z == 3.0)) {
+                    VERTEX.y -= 0.22 * smoothstep(0.14, 0.24, rest.x);
+                }
+                if (n == 5.0 && fired == 0.0) VERTEX.y += 0.065 * rest.x * sin(moment * 5.3 + rest.x * 5.0);
+            }
+        } else if (cut != (cloth > 0.5 ? pattern.y : pattern.z + 3.0)) VERTEX = vec3(0.0);
     }
     vec4 from = vec4(VERTEX, 1.0);
 	VERTEX = vec3(dot(x, from), dot(y, from), dot(z, from));
+    if (loose > 0.5 && fitting < 0.5) VERTEX = vec3(0.0);
 	NORMAL = normalize(vec3(dot(x.xyz, NORMAL), dot(y.xyz, NORMAL), dot(z.xyz, NORMAL)));
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -128,6 +163,20 @@ void fragment() {
     if (turned > 0.5) {
         float rim_band = smoothstep(0.78, 0.91, sin(51.0 * rest.x + 29.0 * rest.y - 6.0 * plates.g));
         ALBEDO = mix(ALBEDO * 0.42, vec3(0.5, 0.45, 0.33), rim_band);
+    }
+    if (score.y > 0.5) {
+        float y = score.x + 0.008 * (plates.g - 0.5);
+        float line = clamp(round(y * 22.0), 0.0, score.y - 1.0);
+        float d = abs(y - line / 22.0);
+        ALBEDO *= 0.22 + 0.78 * smoothstep(0.014, 0.023 + blur, d);
+        ALBEDO += vec3(0.65, 0.56, 0.40) * (1.0 - smoothstep(0.005, 0.014 + blur * 0.4, d));
+    }
+    if (fitting > 0.5) {
+        float grain = sin(35.0 * rest.y + 15.0 * rest.x + 7.0 * plates.g);
+        vec3 slip = mix(vec3(0.018, 0.032, 0.034), vec3(0.07, 0.098, 0.102), plates.g);
+        ALBEDO = mix(slip, vec3(0.52, 0.42, 0.24), smoothstep(0.91, 1.0, grain)) * (0.65 + fine.a * 0.54);
+        EMISSION = rim * 0.72 + glow_tint * (0.24 + 0.87 * loose) * (broad_crack + 0.27 * fine_crack);
+        ROUGHNESS = 0.38;
     }
     // A great deal of light comes up off the cloud deck. Without it every
     // sample of dry clay reads as the same dark silhouette against the sky.

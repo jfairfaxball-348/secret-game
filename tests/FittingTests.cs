@@ -90,13 +90,18 @@ public class FittingTests
         Assert.Equal(w.Look, p.Who.Practice.Look);
     }
 
-    private static Playing Bank(int slope, Piece piece)
+    private static Land Ground(int slope, Piece piece)
     {
         var land = Grounds.Of(80, (x, z) => 10f + 0.012f * x * slope, new FlowSettings { Rim = Rim.Wall });
         if (piece == Piece.Wick) land.Pour(0, -5, 1.6f, land.Grid.UnitsOf(21));
         if (piece == Piece.Auger) land.Pour(0, 4, 2, land.Grid.UnitsOf(27));
         if (piece == Piece.Hook) land.Sinkers.Add(0, 7, 1.3f, 2, 20, 0.6f);
-        var p = new Playing(land, 0, 0, weight: 0.55f);
+        return land;
+    }
+
+    private static Playing Bank(int slope, Piece piece)
+    {
+        var p = new Playing(Ground(slope, piece), 0, 0, weight: 0.55f);
         p.For(0.3f);
         return p;
     }
@@ -179,6 +184,41 @@ public class FittingTests
             _ => 0.04f
         };
         Assert.True(measure > minimum, $"{piece} only {measure}");
+    }
+
+    public static TheoryData<Piece> Pieces() => new(Enum.GetValues<Piece>().Skip(1));
+
+    [Theory, MemberData(nameof(Pieces))]
+    public void Actual_use_opens_both_stages_and_both_survive_a_quit(Piece piece)
+    {
+        Playing p = Bank(0, piece);
+        p.Who.Find = new(piece, Vector2.UnitY);
+        p.For(0.5f, Fit);
+        p.For(0.1f);
+        Slot slot = Patina.Place(piece);
+        Assert.Equal(0, p.Who.Practice.Look.Stage(slot));
+        int stage = 0;
+        for (int visit = 0; visit < 120 && stage < 2; visit++)
+        {
+            if (visit > 0)
+            {
+                p.Enter(Ground(visit % 3 - 1, piece), 0, 0);
+                p.Exchange.Carry(0.55f);
+                p.For(0.9f);
+            }
+            if (piece == Piece.Yoke) p.Fray.Add(Kind.Toller, 0, 4.6f, 0.75f, true, MathF.PI);
+            long all = p.Everything;
+            for (int i = 0; i < 62; i++) p.Step(Action(piece, i));
+            Assert.Equal(all, p.Everything);
+            if (p.Who.Practice.Look.Stage(slot) == stage) continue;
+            var marks = p.Who.Practice.Look;
+            p = Quit(p);
+            Assert.Equal(marks, p.Who.Practice.Look);
+            Assert.Equal(piece, marks.Worn(slot));
+            Assert.Equal(++stage, marks.Stage(slot));
+            Assert.True(p.Who.Practice.Done(piece) >= (stage == 1 ? 8 : 40));
+        }
+        Assert.True(stage == 2, $"{piece} stopped at {p.Who.Practice.Done(piece)}");
     }
 
     private static float Dig(Playing a, Playing b, int first, int last)

@@ -21,6 +21,7 @@ public sealed class ChoosingTests
         [Act.Heavy] = [Key(7), Button(3)],
         [Act.Strike] = [Key(14), Button(2)],
         [Act.Focus] = [Key(15), Button(5)],
+        [Act.Gear] = [Key(16), Button(4)],
         [Act.Pour] = [Key(8), Push(5)],
         [Act.Draw] = [Key(9), Push(4)],
         [Act.EyeUp] = [Key(10), Push(3, true)],

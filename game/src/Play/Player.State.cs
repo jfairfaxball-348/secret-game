@@ -28,6 +28,7 @@ public sealed partial class Player
         _fray.Origin.Restore(j.Origin, _who.Bearing, _fray.Lost ||
             j.Here?.Shard.Land.Remains.Count > 0 || j.Past.Any(p => p.Sites > 0));
         _figure.Fit(_fray.Origin.Now);
+        _figure.Dress(_who.Practice.Look);
         if (j.Air == null)
         {
             if (_fray.Origin.Aloft) BeginForms();

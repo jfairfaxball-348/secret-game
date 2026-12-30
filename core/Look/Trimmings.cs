@@ -80,6 +80,7 @@ public static class Trimmings
             Ring(6, Bone.Chest, new(0f, neck - 0.39f + 0.19f * i, -0.235f),
                 new(r, (i - 1) * 0.053f, 0), new(0, 0.086f, 0.213f), 0.024f, MathF.Tau);
         }
+        Fittings.Sew(rest, Strip);
         return new([.. skin.Corners, .. points], [.. skin.Facing, .. normals],
             [.. skin.Bones, .. bones], [.. skin.Shares, .. shares], [.. skin.Triangles, .. triangles]);
     }

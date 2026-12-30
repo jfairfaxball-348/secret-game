@@ -23,6 +23,22 @@ public sealed partial class Figurine : MeshInstance3D
     public Build Measures { get; private set; } = Build.Default;
     private static readonly StringName Pattern = "pattern", Light = "lifted";
     private bool _light;
+    private Patina _signs;
+    private static readonly StringName Signs = "signs", Worn = "worn", Loose = "loose";
+    public void Dress(Patina marks)
+    {
+        if (marks == _signs) return;
+        _signs = marks;
+        float Cut(Slot slot) => (int)marks.Worn(slot) + 16 * marks.Stage(slot);
+        SetInstanceShaderParameter(Signs, (int)(marks.Code & 0xfffff));
+        SetInstanceShaderParameter(Worn, new Vector3(Cut(Slot.Hand), Cut(Slot.Back), Cut(Slot.Line)));
+    }
+
+    public void Unworn()
+    {
+        SetInstanceShaderParameter(Loose, 1f);
+        Show(_rest, Vector3.Zero, 0.5f, Vector2.Zero, 0f);
+    }
     public bool InAir
     {
         set

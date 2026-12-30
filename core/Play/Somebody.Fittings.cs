@@ -34,6 +34,7 @@ public sealed partial class Somebody
     private void ResetFittings()
     {
         (_choosing, _tap, _cool, _release, Pull) = (0, 0, 0, false, 0f);
+        Knot = null;
         _furrow = new(Body.At.X, Body.At.Z);
     }
 

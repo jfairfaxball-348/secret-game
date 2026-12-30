@@ -83,6 +83,7 @@ public sealed partial class Player : Node3D
         AddChild(_figure = new Figurine(Build.Default, heavens, view) { Inked = 1f });
         AddChild(_tether = new Tether(heavens, view));
         AddChild(_husk = new Figurine(_figure, heavens, view));
+        PrepareFittings(heavens);
         for (int i = 0; i < _stone.Length; i++)
             view.AddChild(_stone[i] = new Figurine(_figure, heavens, view) { Visible = false });
         AddChild(_foes = new FoeView(fray, view, heavens));
@@ -160,6 +161,7 @@ public sealed partial class Player : Node3D
     private void Choosing(double delta)
     {
         Origin o = _fray.Origin;
+        _figure.Dress(_who.Practice.Look);
         _clock += Math.Min(delta, 0.1);
         Wish wish = _controls.Hands.Wish(static stick => stick);
         while (_clock >= Body.StepSeconds && o.Aloft)
@@ -200,6 +202,7 @@ public sealed partial class Player : Node3D
     {
         RenderingServer.GlobalShaderParameterSet(Standing, Vector4.Zero);
         if (_rain != null) _rain.View.Visible = false;
+        _loose.Visible = _thread.View.Visible = false;
         _view.Visible = _hints.Visible = _foes.Visible = _traces.Visible = _husk.Visible = _wakes.Visible = false;
     }
 
@@ -264,8 +267,10 @@ public sealed partial class Player : Node3D
         }
         throng = MathF.Min(0.55f * all, 1f);
         if (_fray.Origin.Revealing) return to / MathF.Max(all, 0.6f);
-        Num3 busy = (_who.Pouring > 0f ? _who.Aim.Place : _who.Drawing > 0f ? _who.Aim.Source : at) - at;
+        Num3 busy = (_who.Pouring > 0f ? PourAt() : _who.Drawing > 0f ? _who.Aim.Source : at) - at;
         if (_who.Known(_who.Heeds, out Other one)) return one.From(at);
+        // Let the suspended piece clear the head when the hands are free.
+        if (all == 0f && busy == default && _who.Nearby) return _who.Find.At - new Num2(at.X, at.Z);
         return busy != default ? new Num2(busy.X, busy.Z) : to / MathF.Max(all, 0.6f);
     }
 
@@ -383,6 +388,8 @@ public sealed partial class Player : Node3D
 
     private static readonly StringName Standing = "standing";
 
+    private Num3 PourAt() => _who.Exchange.Requested.Hand == Piece.Spout ? Body.At : _who.Aim.Place;
+
     private void Draw(float share)
     {
         Vector3 at = Num3.Lerp(_before.At, _now.At, share).Out();
@@ -392,6 +399,8 @@ public sealed partial class Player : Node3D
         _drawn.Between(_poseBefore, _poseNow, share);
         Num2 slosh = Num2.Lerp(_before.Slosh, _now.Slosh, share);
         _figure.Fit(_fray.Origin.Now);
+        _figure.Dress(_who.Practice.Look);
+        FittingsAt();
         _figure.Show(_drawn, at, Body.Weight, new Vector2(slosh.X, slosh.Y), _traces.Stirs);
         // It stands for a moment as they were, and then runs down into the ground.
         float melts = Math.Clamp((_shed - 0.10f) / 0.34f, 0f, 1f);
@@ -399,6 +408,7 @@ public sealed partial class Player : Node3D
         if (melts < 1f)
         {
             _husk.Fit(_fray.Origin.Now);
+            _husk.Dress(_who.Practice.Look);
             _husk.Show(_left, _shedAt.Out(), 3f, Vector2.Zero, 1f);
             _husk.Scale = new Vector3(1f + 0.9f * melts, 1f - melts * melts * 0.97f, 1f + 0.9f * melts);
         }
@@ -417,9 +427,9 @@ public sealed partial class Player : Node3D
         for (int i = 0; i < cord.Length; i++) cord[i] = Num3.Lerp(_cordBefore[i], _cordNow[i], share);
         _tether.Show(cord, Num3.Lerp(_before.Drop, _now.Drop, share), Num3.Lerp(_before.From, _now.From, share), Num3.Lerp(_before.Bob, _now.Bob, share), Mathf.Lerp(_before.Size, _now.Size, share), Body.Weight, at, eye);
         _view.Hands(_drawn[Joint.FingersL].Out(), _drawn[Joint.FingersR].Out());
-        float pours = _who.Pouring;
-        Num3 speed = _who.Aim.Speed;
-        _likeness.Show(_drawn, cord, Body.Weight, pours > 0f, _drawn[Joint.FingersR], speed, Flights.Pull, _who.Aim.Place.Y,
-            0.7f * Mathf.Sqrt(pours * Vessel.PourRate * Exchange.Shown / (Mathf.Pi * Mathf.Max(speed.Length(), 1f))));
+        var order = _who.Exchange.Requested;
+        var (speed, split) = order.Streams();
+        _likeness.Show(_drawn, cord, Body.Weight, order.Pour > 0f, _drawn[Joint.FingersR], speed, Flights.Pull, PourAt().Y,
+            0.7f * Mathf.Sqrt(order.Pour * Vessel.PourRate * Exchange.Shown / (Mathf.Pi * Mathf.Max(speed.Length(), 1f))), split);
     }
 }

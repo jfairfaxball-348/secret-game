@@ -27,6 +27,16 @@ public struct Order
     public bool Catches;
     public Vector3 At;
     public float Wide, Tall;
+
+    // The ribbons, their reflections and the actual parcels must take the
+    // same paths. Split is a velocity added on one side, subtracted on the other.
+    public readonly (Vector3 Speed, Vector3 Split) Streams()
+    {
+        if (Hand == Piece.Spout) return (-Vector3.UnitY * (11f + Stage * 3f), default);
+        if (Hand != Piece.Fork) return (Speed, default);
+        Vector3 across = new(Speed.Z, 0, -Speed.X);
+        return (Speed, across * ((4f + Stage) / Math.Max(0.1f, across.Length())));
+    }
 }
 
 /// <summary>Some of what somebody carried, as it leaves them, for whoever shows that.</summary>
@@ -145,6 +155,7 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
 
     /// <summary>What is wanted from now on.</summary>
     public void Want(in Order order) => _next = order;
+    public Order Requested => _next;
 
     /// <summary>Something has come down there: pushes the fluid away as if this many metres of it stood on top, for so many steps.</summary>
     public void Press(Vector2 at, float radius, float metres, int steps) => _coming.Add(new Blow(What.Press, at, radius, metres, steps));
@@ -278,21 +289,8 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
         if (_now.Pour > 0f && _carried > 0)
         {
             long units = Math.Min(land.PerStep(_now.Pour * Vessel.PourRate), _carried);
-            Vector3 speed = _now.Speed;
-            float seconds = _now.Seconds;
-            Vector3 split = default;
-            if (_now.Hand == Piece.Fork)
-            {
-                Vector3 across = new(speed.Z, 0, -speed.X);
-                split = across * ((4f + _now.Stage) / Math.Max(0.1f, across.Length()));
-                seconds = 2f;
-            }
-            else if (_now.Hand == Piece.Spout)
-            {
-                // Feed the spot directly below the raised hand while travelling.
-                speed = -Vector3.UnitY * (11f + _now.Stage * 3f);
-                seconds = 2f;
-            }
+            var (speed, split) = _now.Streams();
+            float seconds = _now.Hand is Piece.Fork or Piece.Spout ? 2f : _now.Seconds;
             void Stream(int rope, Vector3 along, long part)
             {
                 land.Flights.Throw(_now.From, along, Spreads, part);

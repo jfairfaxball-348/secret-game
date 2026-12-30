@@ -40,6 +40,28 @@ public sealed class Sketch
         _ => 0f,
     };
 
+    public static void Fitting(Pen pen, Vector2 foot, float metre, bool absorb, float t)
+    {
+        Vector2 At(float x, float y) => foot + metre * new Vector2(x, -y);
+        Vector2 hand = At(0.62f, 1.16f);
+        pen.Ring(At(0, 1.78f), 0.12f * metre, 2.7f);
+        pen.Line(At(0, 1.63f), At(0, 0.88f), 5);
+        pen.Path([At(-0.16f, 0), At(0, 0.88f), At(0.22f, 0.03f)], 3);
+        pen.Path([At(-0.3f, 0.9f), At(0, 1.48f), hand], 3);
+        Vector2 end = absorb ? At(0, 1.28f) : hand;
+        var hook = At(1.12f, 1.68f).Lerp(end, t);
+        float scale = metre * (absorb ? 1 - t : 1f);
+        if (scale > 1)
+        {
+            pen.Ring(hook, 0.142f * scale, 3);
+            pen.Path([hook + scale * new Vector2(0.1f, -0.1f), hook + scale * new Vector2(0.26f, -0.3f),
+                hook + scale * new Vector2(0.27f, 0.18f)], 3);
+        }
+        if (absorb)
+            for (int i = 0; i < 6; i++)
+                pen.Dot(end.Lerp(hook, i / 6f) + Vector2.FromAngle(i * 2.4f) * (t * 0.13f * metre), 1 + 2 * t);
+    }
+
     private float Struck(Act act)
     {
         Showing showing = _showings[act];
@@ -59,6 +81,11 @@ public sealed class Sketch
     public void Draw(in Pen pen, Act act, int picture, Vector2 foot, float metre, Invitation target = Invitation.None)
     {
         float line = MathF.Max(metre * Thin, 1.6f);
+        if (act == Act.Gear)
+        {
+            Fitting(pen, foot, metre, false, picture == 0 ? 1 : Mathf.SmoothStep(0.1f, 0.64f, picture / (2f * Showing.PerSecond)));
+            return;
+        }
         if (act == Act.Pause)
         {
             // Everything stands still: two strokes that stand on the ground.
