@@ -182,6 +182,10 @@ The slowest steps are not slow work. They come in bursts of a few milliseconds, 
 
 Handing a 1080p frame from the NVIDIA chip to the panel costs about 6 ms, but overlaps with drawing the next one. So a light scene never beats 7 ms a frame, and a heavy one costs only 1 to 2 ms more than its graphics time.
 
+### Checking the budget on the first bank
+
+Time the descent and the bank together with a fresh number. Run each quality alone, for example `.\sg run --built --exported --record=117 --seconds=55 --bot=new --seed=1 --taste=0 --watch --quality=low`. Use `--land=toys` alone for the older comparison. In Session 11 the 1080p output with low quality had a 9.37 ms p99 and one frame over budget out of 8,858. At high the bank exceeded budget even though the descent looked fast. The unchanged toy comparison in 10 and 11 was within 0.06 ms on the same day, both much slower than the earlier measurements above. Check the current baseline under the same conditions before attributing a change to a new feature.
+
 ### What rendering features cost
 
 Milliseconds on the graphics chip at 1080p, on top of a plain scene of 2.3 ms. Vulkan. Noise is about 0.1 ms. Repeat with `.\sg prices`.
