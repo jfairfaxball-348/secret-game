@@ -49,7 +49,7 @@ public sealed partial class Bearing
         public Vector3 Heel;
     }
 
-    private readonly Build _build;
+    private Build _build;
     private readonly float[] _is = new float[(int)Of.Count], _speed = new float[(int)Of.Count], _to = new float[(int)Of.Count];
     private readonly Sole[] _soles = new Sole[2];
     private float _rate = 4f, _phase, _squash, _squashSpeed, _time, _gone, _hangs;
@@ -65,6 +65,7 @@ public sealed partial class Bearing
 
     public Pose Pose { get; } = new();
     public Build Build => _build;
+    internal void Fit(Imprint imprint) => _build = imprint.Measures;
     /// <summary>A foot has come down in this step: which one, or -1, where, and how hard, 0 to 1.</summary>
     public int Stepped { get; private set; }
     public Vector3 SteppedAt { get; private set; }

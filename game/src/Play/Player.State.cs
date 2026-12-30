@@ -19,6 +19,7 @@ public sealed partial class Player
 
     public void Resume(Journey j)
     {
+        _fray.Origin.Restore(j.Origin, _who.Bearing);
         Fields.Read(j.Player, s =>
         {
             if (j.Air != null) _fray.Keep(s);

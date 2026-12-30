@@ -42,6 +42,8 @@ internal sealed class TravelBook(string path, bool pulse)
     {
         if (!pulse) return;
         bool air = j.Air != null;
+        if (j.Origin != null && !player.Fray.Origin.Save().AsSpan().SequenceEqual(j.Origin))
+            throw new InvalidDataException("The resume changed the opening.");
         if (!player.Save(air).AsSpan().SequenceEqual(j.Player))
             throw new InvalidDataException("The resume changed the traveller.");
         if (air)
@@ -114,7 +116,7 @@ internal sealed class TravelBook(string path, bool pulse)
             _buffer = here.Shard.Land;
         }
         var page = new Journey(seed, which, from, form, side, phase, Seconds, _past,
-            flight == null ? player.Save(false) : _departure!, here, time, player.Air?.Flight != null ? player.Air.Save() : null);
+            flight == null ? player.Save(false) : _departure!, here, time, player.Air?.Flight != null ? player.Air.Save() : null, player.Fray.Origin.Save());
         Queue(() => _journal.Save(page));
         Writes++;
         if (final) Finish();

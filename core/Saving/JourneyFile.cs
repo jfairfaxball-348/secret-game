@@ -43,7 +43,7 @@ public sealed record FootingTime(double Clock, bool Pending, float Blend, long S
 }
 
 public sealed record Journey(ulong Seed, int Departures, ulong From, Form Form, int Side, Passage Phase,
-    double Seconds, Visit[] Past, byte[] Player, Place? Here, FootingTime? Feet, byte[]? Air)
+    double Seconds, Visit[] Past, byte[] Player, Place? Here, FootingTime? Feet, byte[]? Air, byte[]? Origin = null)
 {
     /// <summary>On the left, take turns offering places with clay. Never offer the land underfoot.</summary>
     public static Visit? Return(Visit[] past, ulong from, int departure)
@@ -55,8 +55,9 @@ public sealed record Journey(ulong Seed, int Departures, ulong From, Form Form, 
 
 public static class JourneyFile
 {
-    // First envelope for a traveller. A land inside has its own version and migrations.
-    public const int Version = 1;
+    // Version two adds the traveller's origin outside both places and flights.
+    // The cast and player blocks are unchanged. Lands migrate independently.
+    public const int Version = 2;
     private const int JourneyMagic = 0x594a4753, PlaceMagic = 0x4c504753;
     private const int Limit = 64 << 20;
 
@@ -71,16 +72,16 @@ public static class JourneyFile
         return buffer.ToArray();
     }
 
-    private static BinaryReader Open(int magic, byte[] data)
+    private static BinaryReader Open(int magic, byte[] data, out int version)
     {
         if (data.Length < 12 || data.Length > Limit ||
             BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(data.Length - 4)) != Checksum.Crc32(data.AsSpan(0, data.Length - 4)))
             throw new InvalidDataException("Damaged record.");
         var r = new BinaryReader(new MemoryStream(data, 0, data.Length - 4, false));
         if (r.ReadInt32() != magic) throw new InvalidDataException("Wrong record.");
-        int version = r.ReadInt32();
+        version = r.ReadInt32();
         if (version > Version) throw new NotSupportedException("A newer program wrote this file.");
-        if (version != Version) throw new InvalidDataException("Unknown version.");
+        if (version < 1) throw new InvalidDataException("Unknown version.");
         return r;
     }
 
@@ -142,7 +143,7 @@ public static class JourneyFile
 
     public static Place ReadPlace(byte[] data)
     {
-        using var r = Open(PlaceMagic, data);
+        using var r = Open(PlaceMagic, data, out _);
         Vector2 Point() => new(r.ReadSingle(), r.ReadSingle());
         ulong seed = r.ReadUInt64();
         Form form = (Form)r.ReadInt32();
@@ -183,6 +184,7 @@ public static class JourneyFile
         {
             w.Write(p.Id.ToByteArray()); w.Write(p.Seed); w.Write((int)p.Form); w.Write(p.Left); w.Write(p.Sites);
         }
+        Block(w, j.Origin ?? []);
         Block(w, j.Player);
         if (j.Phase != Passage.Here) { Block(w, j.Air!); return; }
         Block(w, WritePlace(j.Here!));
@@ -196,13 +198,13 @@ public static class JourneyFile
 
     public static long Serial(byte[] data)
     {
-        using var r = Open(JourneyMagic, data);
+        using var r = Open(JourneyMagic, data, out _);
         return r.ReadInt64();
     }
 
     public static Journey Read(byte[] data)
     {
-        using var r = Open(JourneyMagic, data);
+        using var r = Open(JourneyMagic, data, out int version);
         r.ReadInt64();
         ulong seed = r.ReadUInt64();
         int departures = Count(r, 1000000);
@@ -216,6 +218,7 @@ public static class JourneyFile
         Visit[] past = new Visit[Count(r, 1000000)];
         for (int i = 0; i < past.Length; i++)
             past[i] = new(new Guid(r.ReadBytes(16)), r.ReadUInt64(), (Form)r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
+        byte[]? origin = version >= 2 ? Bytes(r) : null;
         byte[] player = Bytes(r);
         Place? here = null;
         FootingTime? feet = null;
@@ -235,6 +238,6 @@ public static class JourneyFile
         }
         else air = Bytes(r);
         End(r);
-        return new(seed, departures, from, form, side, phase, seconds, past, player, here, feet, air);
+        return new(seed, departures, from, form, side, phase, seconds, past, player, here, feet, air, origin is { Length: > 0 } ? origin : null);
     }
 }

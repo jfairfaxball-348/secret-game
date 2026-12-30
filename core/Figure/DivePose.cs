@@ -5,6 +5,7 @@ namespace SecretGame.Core.Figure;
 /// <summary>Opens across the wind when light. Folds up around the falling line when heavy.</summary>
 public sealed class DivePose
 {
+    public Build Measures { get; set; } = Build.Default;
     public Pose Pose { get; } = new();
     public Cord Cord { get; } = new();
     public Vector3 Bob { get; private set; }
@@ -12,7 +13,7 @@ public sealed class DivePose
 
     public void Place(Vector3 foot, Vector3 forward, float time, float weight, Vector2 lean, Vector2 wind, float hanging, float hand, float land, Vector2 below, float struck)
     {
-        Build b = Build.Default;
+        Build b = Measures;
         float free = 1f - land, turn = time * 2.65f, floaty = 1f - weight + weight * hanging * 0.55f;
         float spread = (0.09f + 0.91f * floaty) * free;
         float roll = free * (0.47f * lean.X + 0.012f * wind.X + 0.07f * MathF.Sin(turn) + struck * 0.94f);

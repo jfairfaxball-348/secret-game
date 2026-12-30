@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Numerics;
 using SecretGame.Core.Util;
+using SecretGame.Core.Figure;
 
 namespace SecretGame.Core.Flow;
 
@@ -21,7 +22,8 @@ public static class LandFile
     /// 1: Session 02. 2: Session 05, whatever stands on the land, hangs over it or flies, after everything else. 3: Session 07, where the land ends, after the kind of rim.
     /// </summary>
     // 4: Session 09. The clay that stays, in the posture of the last blow.
-    public const ushort Version = 4;
+    // 5: the measures of the owner at the instant of each loss.
+    public const ushort Version = 5;
     private const int HeadLength = 16;
     private const float PerFine = 256f;
     private static ReadOnlySpan<byte> Magic => "SGLD"u8;
@@ -134,7 +136,11 @@ public static class LandFile
             w.Write(l.Units);
         }
         w.Write(land.Remains.Count);
-        foreach (Remnant site in land.Remains) site.Write(w);
+        foreach (Remnant site in land.Remains)
+        {
+            site.Write(w);
+            w.Write(site.Owner.Code);
+        }
     }
 
     /// <summary>These are not whole numbers, so they are written bit by bit as they are.</summary>
@@ -200,7 +206,12 @@ public static class LandFile
                 Radius = r.ReadSingle(), Age = r.ReadSingle(), Units = r.ReadInt64(),
             });
         if (version >= 4)
-            for (int i = r.ReadInt32(); i > 0; i--) land.Remains.Add(Remnant.Read(r));
+            for (int i = r.ReadInt32(); i > 0; i--)
+            {
+                Remnant site = Remnant.Read(r);
+                if (version >= 5) site = site with { Owner = new Imprint(r.ReadInt32()) };
+                land.Remains.Add(site);
+            }
         if (r.BaseStream.Position != r.BaseStream.Length) throw new InvalidDataException("Unexpected land data.");
         return land;
     }

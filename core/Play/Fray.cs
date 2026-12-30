@@ -47,6 +47,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     private Remnant? _clay;
     private float _time, _began = -9f, _fallen;
 
+    public Origin Origin { get; } = new();
     public Somebody Who => who;
     public FightTuning Tuning => _t;
     public List<Foe> Foes { get; } = [];
@@ -103,7 +104,9 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     {
         if (_clay != null)
         {
-            land.Remains.Add(_clay.Settle(land));
+            // A waiting pose in an older save has exactly the same layout. Nobody can
+            // change shape in the interval between the blow and this handover.
+            land.Remains.Add(_clay.Settle(land) with { Owner = Origin.Now });
             _clay = null;
         }
         who.Exchange.HandOver();
@@ -456,6 +459,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         float content = who.Exchange.Content, w = who.Exchange.Weight;
         if (content <= _t.Nothing)
         {
+            Origin.Lost();
             _clay = Remnant.Of(body, who.Bearing.Pose);
             // Whatever the hands had called for must cease, even if the blow interrupted a draw.
             who.Exchange.Want(new Order { Of = -1, Rides = -1 });

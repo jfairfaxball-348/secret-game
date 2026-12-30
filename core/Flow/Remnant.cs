@@ -7,6 +7,7 @@ namespace SecretGame.Core.Flow;
 /// It draws the scattered fluid back to its foot, then weeps what was in the clay itself.</summary>
 public sealed record Remnant(Vector3 At, Vector2 Ahead, Pose Shape, long Began)
 {
+    public Imprint Owner { get; init; }
     public const int Weeps = 270;
 
     public static Remnant Of(Body body, Pose pose)
