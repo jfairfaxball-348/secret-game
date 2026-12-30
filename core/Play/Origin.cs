@@ -45,7 +45,7 @@ public sealed partial class Origin
         if (!Aloft) return;
         if (Again && (wish.Pour < 0.4f || wish.Draw < 0.4f))
         {
-            (Tick, Again) = (End, false);
+            (Tick, Again, _together) = (End, false, 0);
             return;
         }
         float steering = Within < Catch && Part < Imprint.Parts ? wish.Move.X : 0f;
@@ -71,10 +71,12 @@ public sealed partial class Origin
             _together = 0;
             return wish;
         }
-        if (++_together >= 180)
+        // After a complete second pass wait for release before offering a third.
+        if (_together == 180) return default;
+        if (++_together == 180)
         {
             _seed = Rng.Mix(_seed);
-            (Tick, Across, Lean, Again, _together) = (0, 0, 0, true, 0);
+            (Tick, Across, Lean, Again) = (0, 0, 0, true);
         }
         return default;
     }
@@ -82,9 +84,10 @@ public sealed partial class Origin
     internal void Lost() => FirstLoss ??= Now;
 
     public byte[] Save() => Fields.Write(Keep);
-    public void Restore(byte[]? data, Bearing bearing)
+    public void Restore(byte[]? data, Bearing bearing, bool hadClay = false)
     {
         if (data != null) Fields.Read(data, Keep);
+        else if (hadClay) FirstLoss = default(Imprint);
         bearing.Fit(Now);
     }
 

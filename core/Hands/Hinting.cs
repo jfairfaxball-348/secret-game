@@ -8,7 +8,7 @@ public enum Invitation { None, Fill, Lift, Drench, Drain, Spill, Drink }
 /// <param name="Moves">It goes where the player wants.</param>
 /// <param name="Wet">There is something at its feet to draw from.</param>
 /// <param name="Near">How far away the nearest is who is up to something, in metres. Very far if nobody is.</param>
-public readonly record struct Doings(bool Stands, bool Moves, bool Wet, float Weight, float Near = 999f, Invitation Ahead = Invitation.None);
+public readonly record struct Doings(bool Stands, bool Moves, bool Wet, float Weight, float Near = 999f, Invitation Ahead = Invitation.None, bool Quiet = false);
 
 /// <summary>
 /// Decides when to show the player what a button is for. Whoever finds out by themselves is never told: a hint comes only after something could have been done
@@ -108,6 +108,7 @@ public sealed class Hinting(Preferences preferences)
     private bool Could(Act act, in Doings who) => who.Stands && act switch
     {
         Act.Up => who.Near > Close,
+        Act.Strike or Act.Focus or Act.Slip or Act.Heavy when who.Quiet => false,
         Act.Strike => who.Near < Close,
         Act.Focus => Knows(Act.Strike) && Knows(Act.Slip) && who.Near < Close + 3f,
         Act.Slip => who.Near < Close ? Knows(Act.Strike) : Knows(Act.Jump) && who.Moves,

@@ -148,6 +148,13 @@ public sealed partial class FoeView : Node3D
             guise.Line.CopyTo(one.LineNow, 0);
             one.WasThen = one.IsNow;
             one.IsNow = (one.Foe.At + guise.Shaken, guise.Slosh, one.Foe.Weight, guise.Stirs);
+            // There is no path from a buried sleeper's old home into view.
+            if (one.Foe.Mood == Mood.Rises && one.Foe.Since < 1.5f * Body.StepSeconds)
+            {
+                one.Now.CopyTo(one.Before);
+                one.LineNow.CopyTo(one.LineBefore, 0);
+                one.WasThen = one.IsNow;
+            }
             if (guise.Shaken == Num3.Zero) continue;
             for (int i = 0; i < one.Now.Joints.Length; i++) one.Now.Joints[i] += guise.Shaken;
         }

@@ -151,6 +151,21 @@ public sealed class ChoosingTests
         Assert.False(choosing.Open);
     }
 
+    [Fact]
+    public void The_first_bank_only_draws_the_four_early_acts()
+    {
+        var hint = new Hinting(new Preferences(new Bindings(Usual)));
+        var allowed = new HashSet<Act> { Act.Up, Act.Jump, Act.Pour, Act.Draw };
+        for (int i = 0; i < 7200; i++)
+        {
+            hint.Step(0.1f, new Doings(true, true, i % 100 < 50, 0.55f, Quiet: true));
+            if (hint.Now is not { } act) continue;
+            Assert.True(allowed.Remove(act));
+            hint.Learn(act);
+        }
+        Assert.Empty(allowed);
+    }
+
     private static List<(float At, Act? Now)> Play(Preferences preferences, float seconds, Func<float, Doings> who, Action<float, Hinting>? does = null)
     {
         var hinting = new Hinting(preferences);

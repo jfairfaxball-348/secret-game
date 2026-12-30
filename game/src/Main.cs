@@ -58,8 +58,7 @@ public sealed partial class Main : Node
                 throw new System.ArgumentException("--until requires a positive time and --record.");
             AddChild(new CaptureDirector(options.Text("out", ""), options.Frames("frames", [60]), options.Whole("columns", 3), options.Size("size", new Vector2I(1920, 1080)), options.Number("play", 0f), options.Has("draw-all"))
             {
-                Enough = options.Has("rise") ? () => scene.Player?.Fray.Origin.Turn > 0 &&
-                    scene.Player.Fray.Foes[0].Since > 0.96f : until > 0 ? () => scene.Crossing!.Elapsed >= until - 1e-6 :
+                Enough = options.Has("rise") ? () => scene.Player?.Fray.Origin.Rose == true : until > 0 ? () => scene.Crossing!.Elapsed >= until - 1e-6 :
                     landings > 0 ? () => scene.Player?.Landings >= landings : null,
                 Laps = scene.Player is { } player ? [player.Laps, scene.View.Laps, scene.View.Aside] : [scene.View.Laps, scene.View.Aside],
                 Facts = scene.Facts,

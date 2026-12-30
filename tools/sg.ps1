@@ -165,7 +165,7 @@ switch ($command) {
             $smoke = Join-Path $Captures "export-smoke-$($launch.Split(' ')[0])"
             $fresh = @('--times', '--bare', '--quiet') + @(if ($launch -eq 'first ever') { '--fresh' })
             $unseen = @(if ($launch -eq 'first ever') { '--unseen' })
-            $code = Start-Staged @($ExportExe) (@('--', "--out=$smoke", '--play=2', '--record=1') + $unseen) 60 "$BuildDir\smoke.log" $fresh
+            $code = Start-Staged @($ExportExe) (@('--', "--out=$smoke", '--play=2', '--record=1', '--opening') + $unseen) 60 "$BuildDir\smoke.log" $fresh
             if ($code -ne 0) { Fail "the exported program did not start and exit cleanly ($launch launch)" $code }
             Write-Host "$launch launch: " -NoNewline; Show-Timing "$smoke\report.json"
             $played = Get-Content "$smoke\report.json" -Raw | ConvertFrom-Json
@@ -174,9 +174,13 @@ switch ($command) {
             if ($launch -eq 'first ever') { $leftAt = $played.facts.elapsed }
             elseif ($played.facts.began -ne $leftAt) { Fail 'the exported program did not resume where it stopped' }
         }
-        # Twice with rubbish cleared all the time, side by side: with everything done in it, and going over from land to land. What we let go of while the engine still uses it fails here, and otherwise only
-        # once in a long while.
-        $tries = @{ rubbish = @('--play=14', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere; lands = @('--play=120', '--landings=1', '--collect=10', '--bot=average', '--stay=1', '--route=2', '--record=1') }
+        # Try the ordinary acts, going over from land to land and coming back into
+        # the first air with both hands held. A bad engine lifetime fails quickly here.
+        $tries = @{
+            rubbish = @('--play=14', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere
+            lands = @('--play=120', '--landings=1', '--collect=10', '--bot=average', '--stay=1', '--route=2', '--record=1')
+            forms = @('--play=53', '--collect=10', '--opening', '--record=1', '--by=pad', '--act=move:-1,0@1-3;move:1,0@13-15;pour@38-60;draw@38-60;move:-1,0@42-46')
+        }
         $workers = foreach ($try in $tries.Keys) {
             Start-Job -Name $try -ArgumentList $KitExe, $ExportExe, (Join-Path $Captures "export-smoke-$try"), "$BuildDir\smoke-$try.log", "$StageHome-$try", $tries[$try] {
                 param($kit, $program, $out, $log, $home_, $options)
@@ -190,6 +194,8 @@ switch ($command) {
         }
         $workers | Remove-Job
         $trip = (Get-Content (Join-Path $Captures 'export-smoke-lands\report.json') -Raw | ConvertFrom-Json).facts
+        $forms = (Get-Content (Join-Path $Captures 'export-smoke-forms\report.json') -Raw | ConvertFrom-Json).facts
+        if ($forms.original -eq 0 -or $forms.first -ge 3900 -or $forms.bank -le 0) { Fail 'the first air did not come back under both hands' }
         $went = @($trip.lands).Count
         if ($went -lt 2 -or $trip.landings -ne 1 -or -not ($trip.dives -like '*side 2,*')) { Fail "nobody came down on the right land in time ($went)" }
         Write-Host "Played with rubbish cleared all the time, and went over to $went lands, without an error."

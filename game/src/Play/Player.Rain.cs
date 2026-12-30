@@ -33,21 +33,7 @@ public sealed partial class Player
     private Num2? VisibleOffset(Vector3 point)
     {
         if (!_camera.IsPositionInFrustum(point)) return null;
-        Vector3 eye = _camera.Position;
-        var seen = _view.Seen;
-        int n = Mathf.CeilToInt(eye.DistanceTo(point) / 0.45f);
-        for (int i = 1; i < n; i++)
-        {
-            var p = eye.Lerp(point, i / (float)n);
-            if (seen.Has(p.X, p.Z) && p.Y < seen.GroundAt(p.X, p.Z) + seen.DepthAt(p.X, p.Z)) return null;
-            for (int k = 0; k < seen.Sinkers; k++)
-            {
-                var pot = seen.SinkerAt(k);
-                if (pot.Gone || p.Y < pot.At.Y || p.Y > pot.Top) continue;
-                float x = p.X - pot.At.X, z = p.Z - pot.At.Z;
-                if (x*x + z*z < pot.Radius * pot.Radius) return null;
-            }
-        }
+        if (!_view.Seen.ClearTo(_camera.Position.In(), point.In())) return null;
         var delta = new Num2(point.X - _drawn[Core.Figure.Joint.Pelvis].X, point.Z - _drawn[Core.Figure.Joint.Pelvis].Z);
         return new Num2(MathF.Round(Num2.Dot(delta, Eye.Right) * 0.5f), MathF.Round(Num2.Dot(delta, Eye.Ahead) * 0.5f));
     }

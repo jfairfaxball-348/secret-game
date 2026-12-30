@@ -26,6 +26,25 @@ public readonly record struct SeenSinker(Vector3 At, Vector3 Speed, Vector2 Tilt
 /// </summary>
 public sealed class SeenLand : IGround
 {
+    /// <summary>Is the line to a point clear of banks, pools and hanging weights?</summary>
+    public bool ClearTo(Vector3 eye, Vector3 point)
+    {
+        int n = (int)MathF.Ceiling(Vector3.Distance(eye, point) / 0.45f);
+        for (int i = 1; i < n; i++)
+        {
+            var p = Vector3.Lerp(eye, point, i / (float)n);
+            if (Has(p.X, p.Z) && p.Y < GroundAt(p.X, p.Z) + DepthAt(p.X, p.Z)) return false;
+            for (int k = 0; k < Sinkers; k++)
+            {
+                var pot = SinkerAt(k);
+                if (pot.Gone || p.Y < pot.At.Y || p.Y > pot.Top) continue;
+                float x = p.X - pot.At.X, z = p.Z - pot.At.Z;
+                if (x*x + z*z < pot.Radius * pot.Radius) return false;
+            }
+        }
+        return true;
+    }
+
     /// <summary>What a picture holds for each cell.</summary>
     private const int Ground = 0, Depth = 1, Speed = 3, Numbers = 4;
 

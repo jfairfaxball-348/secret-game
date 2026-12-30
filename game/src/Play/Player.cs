@@ -263,6 +263,7 @@ public sealed partial class Player : Node3D
             all += near;
         }
         throng = MathF.Min(0.55f * all, 1f);
+        if (_fray.Origin.Revealing) return to / MathF.Max(all, 0.6f);
         Num3 busy = (_who.Pouring > 0f ? _who.Aim.Place : _who.Drawing > 0f ? _who.Aim.Source : at) - at;
         if (_who.Known(_who.Heeds, out Other one)) return one.From(at);
         return busy != default ? new Num2(busy.X, busy.Z) : to / MathF.Max(all, 0.6f);
@@ -325,7 +326,7 @@ public sealed partial class Player : Node3D
                     }
                 }
                 moves |= does.Move.LengthSquared() > 0.1f;
-                _fray.Step(does);
+                _fray.Step(does, Eye);
                 if (_touch && Body.OnGround) { _touch = false; Landings++; }
                 _foes.Step();
                 tidings |= Body.Tidings;
@@ -343,7 +344,8 @@ public sealed partial class Player : Node3D
             bool wet = _who.Ground.Has(at.X, at.Z) && _who.Ground.DepthAt(at.X, at.Z) > 0.08f;
             Origin o = _fray.Origin;
             bool trickle = o.Quiet && o.MovingOn && (wet || Num2.DistanceSquared(o.Trickle, new(at.X, at.Z)) < 49f);
-            _hints.Watch(due * Body.StepSeconds, _who, tidings, moves, wet, _fray.Nearest, trickle);
+            _hints.Visible = !o.Revealing;
+            _hints.Watch(due * Body.StepSeconds, _who, tidings, moves, wet, _fray.Nearest, trickle, o.Quiet);
             Laps.Lap(0);
         }
         Draw((float)(_clock / Body.StepSeconds));

@@ -28,7 +28,8 @@ public class OriginTests
         Assert.Null(j.Origin);
         j.Here!.Restore(p.Fray, true);
         j.Feet!.Restore(p.Seen);
-        p.Fray.Origin.Restore(j.Origin, p.Who.Bearing);
+        p.Fray.Origin.Restore(j.Origin, p.Who.Bearing, j.Here.Shard.Land.Remains.Count > 0);
+        Assert.Equal(default(Imprint), p.Fray.Origin.FirstLoss);
         Assert.False(p.Fray.Origin.Aloft);
         Assert.Equal(Build.Default, p.Who.Bearing.Build);
         var next = JourneyFile.Read(JourneyFile.Write(j with { Origin = p.Fray.Origin.Save() }, 2));
@@ -67,6 +68,29 @@ public class OriginTests
         var read = JourneyFile.Read(JourneyFile.Write(j, 3));
         Assert.Equal(j.Air, Dive.Load(read.Air!, vessel).Save());
         Assert.Null(read.Origin);
+    }
+
+    [Fact]
+    public void Holding_both_through_a_whole_pass_needs_a_release_before_another()
+    {
+        var land = Grounds.Of(64, (x, y) => 8f, new FlowSettings());
+        var p = new Playing(land, 0f, 0f);
+        p.For(0.5f);
+        var origin = p.Fray.Origin;
+        var hands = new Wish(default, Pour: 1, Draw: 1);
+        void Hold()
+        {
+            for (int i = 0; i < 180; i++)
+                Assert.Equal(default, origin.Hands(hands, p.Who.Body, p.Fray.Nearest));
+        }
+        Hold();
+        Assert.True(origin.Again);
+        while (origin.Aloft) origin.Fall(hands, p.Who.Bearing);
+        Hold();
+        Assert.False(origin.Aloft);
+        origin.Hands(default, p.Who.Body, p.Fray.Nearest);
+        Hold();
+        Assert.True(origin.Again);
     }
 
     [Theory, InlineData(1), InlineData(2), InlineData(3)]
@@ -199,12 +223,19 @@ public class OriginTests
         }
         Assert.True(f.Origin.Turn > 0);
         Assert.Equal(Mood.Rises, f.Foes[0].Mood);
+        Assert.True(f.Origin.Revealing);
+        Assert.False(f.Origin.Rose);
         Assert.True(f.Buried(f.Foes[1]));
         Assert.Equal(f.Origin.Save(), copy.Fray.Origin.Save());
         Assert.Equal(land.Fingerprint(), copy.Land.Fingerprint());
         Assert.Equal(land.Grid.UnitsOf(375), land.SprungUnits);
         Assert.Equal(all, copy.Everything);
         Assert.Equal(0, land.Unaccounted);
+        p.For(1f);
+        Assert.True(f.Origin.Rose);
+        Assert.True(f.Origin.Revealing);
+        p.For(0.3f);
+        Assert.False(f.Origin.Revealing);
     }
 
     [Fact]

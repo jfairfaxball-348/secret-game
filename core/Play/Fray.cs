@@ -134,7 +134,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     }
 
     /// <summary>One step of <see cref="Body.StepSeconds"/> for everybody.</summary>
-    public void Step(in Wish wish)
+    public void Step(in Wish wish, Onlooker? eye = null)
     {
         News.Clear();
         who.Exchange.Gouts.Clear();
@@ -145,7 +145,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         foreach (Foe foe in Foes)
             if (foe.There && foe.Mood != Mood.Sleeps) who.Others.Add(new Other(foe.Which, foe.At, foe.Bulk.Speed, foe.Wide, foe.Tall, foe.Awake, foe.Exchange));
         who.Step(wish);
-        Origin.Stir(this, seen);
+        Origin.Stir(this, seen, eye);
         foreach (Foe foe in Foes)
             if (!Buried(foe)) foe.Step(this);
         Tie();

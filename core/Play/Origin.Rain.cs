@@ -15,7 +15,10 @@ public sealed partial class Origin
     private Vector2 _bank;
     private int _showers, _alone;
     public bool Quiet => _full > 0 && Turn == 0;
+    private const int AloneSteps = 120 * 8;
     public bool Alone => Quiet || _alone > 0;
+    public bool Revealing => _alone > AloneSteps - 150;
+    public bool Rose => Turn > 0 && _alone <= AloneSteps - 116;
     public int Turn { get; private set; }
     public int Steps { get; private set; }
     public Vector2 High { get; private set; }
@@ -61,7 +64,7 @@ public sealed partial class Origin
         land.SprungUnits += added;
     }
 
-    internal void Stir(Fray fray, SeenLand seen)
+    internal void Stir(Fray fray, SeenLand seen, Onlooker? eye)
     {
         if (_alone > 0) _alone--;
         if (!Quiet || Aloft) return;
@@ -99,19 +102,37 @@ public sealed partial class Origin
         if (_left != 0 || !body.OnGround || body.Losing || body.Lost > 0f || fray.Foes.Count == 0) return;
         // What rises takes the first sleeper's actual vessel. Favour wet ground
         // in front, where the invitation to use the hands has just been.
-        Vector2 right = new(-body.Ahead.Y, body.Ahead.X);
+        // Near a cliff, the way the body faces need not be the way we are
+        // looking. Require a second clear path, from the actual eye.
+        Vector2 ahead = eye?.Ahead ?? body.Ahead;
+        Vector2 right = new(-ahead.Y, ahead.X);
         float best = float.NegativeInfinity;
-        for (int i = 0; i < 25; i++)
+        for (int i = 0; i < 64; i++)
         {
-            float d = 4.7f + 0.8f * (i % 5);
-            Vector2 p = here + d * body.Ahead + ((i / 5) - 2) * 1.55f * right;
-            if (!seen.Has(p.X, p.Y) || !seen.Has(p.X + body.Ahead.X, p.Y + body.Ahead.Y)) continue;
+            float d = 4.3f + 0.95f * (i % 4);
+            float a = (i / 4) * MathF.Tau / 16;
+            Vector2 way = ahead * MathF.Cos(a) + right * MathF.Sin(a);
+            Vector2 p = here + d * way;
+            if (!seen.Has(p.X, p.Y) || !seen.Has(p.X + way.X, p.Y + way.Y)) continue;
             float h = seen.GroundAt(p.X, p.Y), wet = seen.DepthAt(p.X, p.Y);
-            if (Math.Abs(h - body.At.Y) > 2.4f || wet > 0.92f) continue;
+            if (Math.Abs(h - body.At.Y) > 2.4f || wet > 0.4f) continue;
             var (x, z) = seen.SlopeAt(p.X, p.Y);
             if (x * x + z * z > 0.52f) continue;
             float score = 2f * Math.Min(0.3f, wet) - 0.08f * Vector2.Distance(p, Trickle) - 0.1f * Math.Abs(6f - d);
+            score += 0.48f * Vector2.Dot(way, body.Ahead) + 0.36f * Vector2.Dot(way, ahead)
+                + 0.65f * Math.Abs(Vector2.Dot(way, right)) - 0.15f * Math.Abs(body.At.Y - h);
             if (score <= best) continue;
+            if (eye != null)
+            {
+                Vector3 middle = new(p.X, h + 0.65f, p.Y);
+                Vector3 aim = Vector3.Normalize(eye.Target - eye.Eye);
+                Vector3 off = middle - eye.Eye;
+                float depth = Vector3.Dot(aim, off);
+                Vector3 side = new(right.X, 0f, right.Y);
+                if (depth < 4 || Math.Abs(Vector3.Dot(off, side)) > depth * 0.46f ||
+                    Math.Abs(Vector3.Dot(off, Vector3.Cross(side, aim))) > depth * 0.3f ||
+                    !seen.ClearTo(eye.Eye, middle)) continue;
+            }
             bool clear = true;
             for (int j = 0; j < seen.Sinkers; j++)
             {
@@ -127,7 +148,7 @@ public sealed partial class Origin
         }
         if (WakesAt is not { } at) return;
         Turn = Steps;
-        _alone = 120 * 8;
+        _alone = AloneSteps;
         Foe first = fray.Foes[0];
         first.Emerge(fray, at, MathF.Atan2(here.X - at.X, here.Y - at.Y));
     }

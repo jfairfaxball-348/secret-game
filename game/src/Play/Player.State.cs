@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Godot;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Play;
@@ -19,13 +20,14 @@ public sealed partial class Player
 
     public void Resume(Journey j)
     {
-        _fray.Origin.Restore(j.Origin, _who.Bearing);
-        _figure.Fit(_fray.Origin.Now);
         Fields.Read(j.Player, s =>
         {
             if (j.Air != null) _fray.Keep(s);
             Keep(s);
         });
+        _fray.Origin.Restore(j.Origin, _who.Bearing, _fray.Lost ||
+            j.Here?.Shard.Land.Remains.Count > 0 || j.Past.Any(p => p.Sites > 0));
+        _figure.Fit(_fray.Origin.Now);
         if (j.Air == null)
         {
             if (_fray.Origin.Aloft) BeginForms();
