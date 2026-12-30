@@ -480,8 +480,10 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         float content = who.Exchange.Content, w = who.Exchange.Weight;
         if (content <= _t.Nothing)
         {
+            // A first loss recorded before there were fittings keeps its bare
+            // clay. A later loss still leaves the marks worn on that occasion.
+            who.Practice.Lost(Origin.FirstLoss.HasValue);
             Origin.Lost();
-            who.Practice.Lost();
             _clay = Remnant.Of(body, who.Bearing.Pose) with { Marks = who.Practice.Look };
             // Whatever the hands had called for must cease, even if the blow interrupted a draw.
             who.Exchange.Want(new Order { Of = -1, Rides = -1 });

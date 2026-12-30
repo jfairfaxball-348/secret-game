@@ -268,6 +268,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Generate a slope for each character and run the real fluid on it.
 - At least 24 abilities waking in basins, with combinations worth steering toward.
 - Channels that deepen, dams, and rain to start over.
+- *From Session 12.* Read the real transfer receipts in `Exchange.Settle` before they are cleared, when the land worker has stopped. Keep the new slope with the traveller, including in the air. Leave spent practice and the find with the place. The current journey and place are version 3, land 7. Take fixtures before changing them. Test different capacities and hands, including a fork (one payment), a wick, a still draw with a yoke, and a quit between the bell and its rush. Keep fitting and alteration chords free.
 - *From Session 10.* Count what the exchange actually did. Test how the slope grows for somebody who drains a high bell, somebody who raises a step and somebody who pours and draws the same puddle all day. A hand held against a full vessel can mean no transfer at all.
 - *From Session 02:* a 128 x 128 grid costs 0.1 ms a step, so the slope can really run beside a land.
 

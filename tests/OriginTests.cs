@@ -39,6 +39,25 @@ public class OriginTests
     }
 
     [Fact]
+    public void A_first_loss_before_there_were_fittings_is_not_redressed_by_a_later_one()
+    {
+        var p = new Playing(Grounds.Of(96, (_, _) => 10f, new FlowSettings { Rim = Rim.Wall }), 0, 0, weight: 0);
+        p.Fray.Origin.Restore(null, p.Who.Bearing, hadClay: true);
+        p.For(0.4f);
+        p.Who.Find = new(Piece.Fork, new(0, 1));
+        p.For(0.5f, new(default, Deeds.Gear, Pour: 1));
+        Assert.Equal(Piece.Fork, p.Who.Practice.Hand);
+        p.Fray.Add(Kind.Ewer, 0f, 3f, 0.9f, awake: true, facing: MathF.PI);
+        for (int i = 0; i < 600 && !p.Fray.Lost; i++)
+            p.Let(() => p.Fray.Foes[0].Angry <= 0f ? new Wish(Vector2.UnitY, Deeds.Strike, Deeds.Strike) : default);
+        Assert.True(p.Fray.Lost);
+        p.Step(default);
+        Assert.Equal(default(Imprint), p.Fray.Origin.Echo);
+        Assert.Equal(default(Patina), p.Who.Practice.FirstLoss);
+        Assert.Equal(Piece.Fork, Assert.Single(p.Land.Remains).Marks.Worn(Slot.Hand));
+    }
+
+    [Fact]
     public void The_fifth_land_keeps_the_clay_and_the_sixth_the_pending_blow()
     {
         Land land = LandFile.Read(Fixture("land-v5"));

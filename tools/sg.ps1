@@ -276,10 +276,11 @@ switch ($command) {
     }
 
     'hands'  {
-        # .\sg hands [--act="..."]
+        # .\sg hands [--act="..."] [--quality=low]
         # Plays the same script once with keys alone and once with a controller alone. Every act has to be in it, and the pictures have to be the same to the last bit.
         # Whoever makes a new act work adds it to $EveryAct and to the list of what must have been done.
         $act = Take-Option 'act' $EveryAct
+        $quality = Take-Option 'quality' 'high'
         $must = 'Up', 'Jump', 'Heavy', 'Slip', 'Pour', 'Draw', 'Strike', 'Focus', 'Gear'
         Build-All
         $made = @{}
@@ -287,7 +288,7 @@ switch ($command) {
             $out = Join-Path $Captures "hands-$by"
             if (Test-Path $out) { Remove-Item $out -Recurse -Force }
             New-Item -ItemType Directory -Force $out | Out-Null
-            $code = Start-Staged @($Godot, '--path', $GameDir, '--fixed-fps', '60') (@('--', "--out=$out") + $Everywhere + @("--act=$act", "--by=$by", '--size=960x540', '--columns=6', '--frames=30:24:33')) 120 "$out\log.txt" @('--quiet')
+            $code = Start-Staged @($Godot, '--path', $GameDir, '--fixed-fps', '60') (@('--', "--out=$out") + $Everywhere + @("--act=$act", "--by=$by", "--quality=$quality", '--size=960x540', '--columns=6', '--frames=30:24:33')) 120 "$out\log.txt" @('--quiet')
             if ($code -ne 0) { Fail "playing with $by" $code }
             $done = (Get-Content "$out\report.json" -Raw | ConvertFrom-Json).facts.done.Split(' ')
             foreach ($one in $must) { if ($done -notcontains $one) { Fail "with $by nobody did: $one" } }

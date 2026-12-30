@@ -116,7 +116,7 @@ public sealed class Practice
         Total += 8;
     }
 
-    internal void Lost() => FirstLoss ??= Look;
+    internal void Lost(bool earlier) => FirstLoss ??= earlier ? default(Patina) : Look;
     internal void Leave() => _spent.Clear();
 
     internal void Keep(Fields s, bool traveller)

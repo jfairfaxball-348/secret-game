@@ -71,6 +71,27 @@ public class FittingTests
     }
 
     [Fact]
+    public void A_reflection_uses_the_same_two_paths_or_the_same_drop_as_the_land()
+    {
+        var order = new Order { Hand = Piece.Fork, Stage = 2, Speed = new(0, 5, 8) };
+        var (speed, split) = order.Streams();
+        var image = new Vector4[Outline.Parts * 2];
+        Vector3 from = new(0, 1, 0);
+        Outline.WritePour(from, speed, Flights.Pull, 0, 0.1f, image, split);
+        Assert.Equal(6f, split.X);
+        Assert.True(image[^(Outline.OfPour + 1)].X > 2);
+        Assert.Equal(-image[^(Outline.OfPour + 1)].X, image[^1].X);
+        Assert.InRange(image[^1].Y, -1e-5f, 1e-5f);
+        order.Hand = Piece.Spout;
+        (speed, split) = order.Streams();
+        Outline.WritePour(from, speed, Flights.Pull, 0, 0.1f, image, split);
+        Assert.Equal(new Vector3(0, -17, 0), speed);
+        Assert.Equal(0f, image[^1].X);
+        Assert.Equal(0f, image[^1].Z);
+        Assert.InRange(image[^1].Y, -1e-5f, 1e-5f);
+    }
+
+    [Fact]
     public void All_twelve_come_up_and_only_the_replaced_slot_changes()
     {
         var p = Bank(0, Piece.None);
