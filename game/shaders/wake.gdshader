@@ -31,7 +31,8 @@ void vertex() {
 	vec3 way = before.xyz - next.xyz, view = CAMERA_POSITION_WORLD - here.xyz;
 	float moved = 4.0 * length(way), pixel = 2.0 * length(view) / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 	vec3 side = normalize(cross(way + vec3(1e-5, 0.0, 0.0), view));
-	float wide = here.w * (1.0 - 0.75 * UV.x);
+	// Pull the bright head into the point, including through a cutaway.
+	float wide = here.w * (1.0 - 0.75 * UV.x) * mix(0.28, 1.0, smoothstep(0.0, 0.24, UV.x));
 	// Nothing, where it stood still.
 	much = smoothstep(0.02, 0.10, moved) * step(0.001, here.w);
 	at = UV;
@@ -42,5 +43,5 @@ void fragment() {
 	float edge = 1.0 - at.y * at.y, left = 1.0 - at.x;
 	// Bright in the middle, with a dark edge, so that it shows before sand as well as before silver.
 	ALBEDO = mix(vec3(0.015, 0.02, 0.024), glow_tint * 1.35, smoothstep(0.16, 0.62, edge * (0.40 + 0.60 * left)));
-	ALPHA = much * pow(left, 1.4) * smoothstep(0.0, 0.30, edge) * smoothstep(0.0, 0.05, at.x + 0.03 * edge) * 0.95;
+	ALPHA = much * pow(left, 1.4) * smoothstep(0.0, 0.46, edge) * smoothstep(0.0, 0.18, at.x) * 0.94;
 }

@@ -150,6 +150,13 @@ void fragment() {
 	// An edge of light from the haze behind, so that it stands out before dark rock.
 	vec3 rim = (sky_mist * 0.9 + sky_veil * 0.35) * pow(1.0 - facing, 3.0) * mix(0.35, 1.0, full);
 	EMISSION = glow_tint * (vein * (0.55 + 0.75 * near_level) + near_level * 0.05) + rim;
+    if (inked > 0.5 && lifted < 0.5) {
+        // A thin dark edge on dry clay against the stream, and a silver
+        // one on wet clay against a pot. Keep the middle so its level reads.
+        float edge = (1.0 - smoothstep(0.08, 0.61, facing)) * smoothstep(6.0, 16.0, length(CAMERA_POSITION_WORLD - world));
+        EMISSION = mix(EMISSION, glow_tint * (0.018 + 0.53 * full), edge);
+        ALBEDO *= 1.0 - 0.88 * edge * (1.0 - full);
+    }
     if (sounding) {
         // A meniscus laps the scored outside of the cup, even seen from the back.
         float lip = 1.0 - smoothstep(0.025, 0.075 + blur, abs(under));

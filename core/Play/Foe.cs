@@ -140,7 +140,19 @@ public abstract partial class Foe
 
     internal void Step(Fray fray)
     {
-        if (Mood == Mood.Gone) return;
+        if (Mood == Mood.Gone)
+        {
+            // Only a foot remains. The channel below it still wears away.
+            if (this is Sounder)
+            {
+                Ground.Look(Home);
+                Bulk.Drop(Home with { Y = Floor(Home) }, Bulk.Facing);
+                Tip = Before = At;
+                Halts = Weight = 0;
+                Fell = false;
+            }
+            return;
+        }
         Fell = false;
         Ground.Look(Bulk.At);
         if (Halts > 0f) { Halts -= Dt; Before = Tip; return; }

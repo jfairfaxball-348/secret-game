@@ -160,7 +160,7 @@ void fragment() {
 	EMISSION = mix(0.55, 1.0, open_sky(around, world.y)) * silver_emission(flakes, max(folds * (1.0 - murk * 0.6), froth), normal, flake, view, mirror, thick, froth);
 	// Whoever is under it shows as something dark in all that brightness. Its light bends them, as any glass would.
 	float sunken = sunken_body(world, normalize(refract(-view, normalize(normal + slopes * 0.12), 0.75)));
-	float lit_here = (1.0 - 0.8 * below_somebody(world)) * (1.0 - 0.88 * sunken);
+	float lit_here = (1.0 - 0.8 * below_somebody(world)) * (1.0 - 0.97 * sunken);
 	EMISSION *= lit_here;
 	body.rgb *= lit_here;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normal, 0.0)).xyz);

@@ -15,3 +15,4 @@ Everything not listed here was made for this project. Outside assets must be CC0
 | `core/Lands/Sounding.cs`, `core/Look/SounderGuise.cs`, `figure.gdshader`, `FoeView.cs`, `Traces.cs` | Original terrain, turned clay, flanges, hollow moving ribs, plummet and its projected shadow. Geometry and motion made in code. | Project | Original | 14 |
 | `core/Sound/Air.cs`, `game/src/Play/Breath.cs` | Two live inharmonic resonances, friction noise, impacts and silence in the existing synthesiser. No samples. | Project | Original | 14 |
 | `game/src/World/Palette.cs` | Original rust and ink palette for the way into Quarter, blended as the thread takes hold. | Project | Original | 14 |
+| `game/shaders/wake.gdshader`, `figure.gdshader`, `fluid.gdshader`, `likeness.gdshaderinc` | Original changes to the existing trail, edges in reflected light and the silhouette under the surface. | Project | Original | 14 |

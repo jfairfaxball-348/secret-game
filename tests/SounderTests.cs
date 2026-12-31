@@ -188,6 +188,8 @@ public class SounderTests
         again.For(1);
         Assert.Equal(Measure.Still, again.Fray.Guardian!.Phase);
         Assert.False(again.Fray.Guardian.There);
+        Assert.Equal(0, again.Fray.Guardian.Weight);
+        Assert.InRange(MathF.Abs(again.Fray.Guardian.At.Y - again.Seen.GroundAt(0, 0)), 0, 0.02f);
     }
 
     private static void Same(Playing a, Playing b)

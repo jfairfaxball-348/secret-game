@@ -55,8 +55,9 @@ float sunken_body(vec3 from, vec3 way) {
 		if (a.w <= 0.0 || b.w > 1.5) continue;
 		vec3 gap;
 		vec2 near = pass_by(from, way, a.xyz, b.xyz, gap);
-		float soft = 0.02 + 0.035 * near.x;
-		dark = max(dark, (1.0 - smoothstep(a.w - soft * 0.4, a.w + soft, near.y)) * exp(-0.13 * near.x));
+		// Even a wrist under a torrent needs to cover more than one pixel.
+		float soft = 0.034 + 0.028 * near.x;
+		dark = max(dark, (1.0 - smoothstep(a.w, a.w + soft, near.y)) * exp(-0.10 * near.x));
 	}
 	return dark;
 }
