@@ -9,6 +9,22 @@ public sealed class OnlookerTests
 {
     private static readonly Vector3 Sun = new(0.45f, 0.55f, -0.7f);
 
+    [Fact]
+    public void A_quiet_shore_comes_close_only_at_rest_and_a_nudge_takes_over()
+    {
+        var (body, eye) = Begin(Place.Flat);
+        Vector2 here = new(1, 2);
+        for (int i = 0; i < 130; i++) eye.Step(body, Place.Flat, bank: here);
+        Assert.Equal(Onlooker.Usual, eye.Distance);
+        for (int i = 0; i < 720; i++) eye.Step(body, Place.Flat, bank: here);
+        Assert.InRange(eye.Distance, 7, 8.5f);
+        Assert.True(Sees(Place.Flat, eye.Eye, body.At + Vector3.UnitY));
+        float yaw = eye.Yaw;
+        for (int i = 0; i < 100; i++) eye.Step(body, Place.Flat, Vector2.UnitX, here);
+        Assert.True(eye.Distance > 12);
+        Assert.True(Math.Abs(eye.Yaw - yaw) > 1);
+    }
+
     private static (Body, Onlooker) Begin(IGround ground, float weight = 0.5f, float yaw = 0f)
     {
         var body = new Body { Weight = weight };

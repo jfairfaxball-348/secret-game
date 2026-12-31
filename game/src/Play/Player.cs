@@ -25,6 +25,7 @@ public sealed partial class Player : Node3D
     private readonly Controls _controls;
     private readonly Fray _fray;
     private readonly FoeView _foes;
+    private readonly SiltView _silts;
     private readonly Somebody _who;
     private readonly Camera3D _camera;
     private readonly Figurine _figure, _husk;
@@ -89,6 +90,7 @@ public sealed partial class Player : Node3D
         for (int i = 0; i < _stone.Length; i++)
             view.AddChild(_stone[i] = new Figurine(_figure, heavens, view) { Visible = false });
         AddChild(_foes = new FoeView(fray, view, heavens));
+        view.AddChild(_silts = new SiltView(view, heavens));
         AddChild(_wakes = new Wakes(1 + Fray.Most, heavens));
         view.Know(_likeness.Picture);
         AddChild(_traces = new Traces(view, heavens, controls, fray, _foes, Eye, _likeness));
@@ -118,6 +120,7 @@ public sealed partial class Player : Node3D
         Array.Clear(_shownSites);
         foreach (Figurine figure in _stone) figure.Visible = false;
         _foes.Take();
+        _silts.Show(_fray.Silts, 1, _camera.Position);
         _traces.Forget();
         _wakes.Forget();
         _shed = 9f;
@@ -376,7 +379,7 @@ public sealed partial class Player : Node3D
                 Eye.Heeds = Minds(out float throng);
                 bool tall = _fray.Guardian?.Engaged == true;
                 (Eye.Throng, Eye.Holds, Eye.Raise) = (throng, tall || _who.Heeds >= 0, tall ? 1.9f : 0f);
-                Eye.Step(Body, _view.Seen, nudge);
+                Eye.Step(Body, _view.Seen, nudge, QuietBank());
                 Remember();
                 Fall();
             }
@@ -425,6 +428,23 @@ public sealed partial class Player : Node3D
 
     private Num3 PourAt() => _who.Exchange.Requested.Hand == Piece.Spout ? Body.At : _who.Aim.Place;
 
+    private Num2? QuietBank()
+    {
+        if (_fray.Silts.Count == 0 || Eye.Heeds != default || Eye.Holds || Body.Wanted != default ||
+            Body.Stance != Stance.Stand || _who.Swing.Busy || _who.Drawing > 0 || _who.Pouring > 0) return null;
+        Num2 feet = new(Body.At.X, Body.At.Z);
+        float cost = 6.7f * 6.7f;
+        Num2? best = null;
+        foreach (var b in _fray.Silts.Banks)
+        {
+            if (b.Count < 3) continue;
+            Num2 to = b.Home - feet;
+            if (to.LengthSquared() >= cost || Math.Abs(_view.Seen.GroundAt(b.Home.X, b.Home.Y) - Body.At.Y) > 2.6f) continue;
+            (cost, best) = (to.LengthSquared(), to);
+        }
+        return best;
+    }
+
     private void Draw(float share)
     {
         Vector3 at = Num3.Lerp(_before.At, _now.At, share).Out();
@@ -458,6 +478,7 @@ public sealed partial class Player : Node3D
         if (Body.Lost > 0f && Filmed == null)
             up += new Vector3(Eye.Ahead.X, 0f, Eye.Ahead.Y) * Mathf.SmoothStep(0f, 0.4f, Body.Lost);
         _camera.LookAtFromPosition(eye, target, up);
+        _silts.Show(_fray.Silts, share, eye);
         Span<Num3> cord = stackalloc Num3[Cord.Points];
         for (int i = 0; i < cord.Length; i++) cord[i] = Num3.Lerp(_cordBefore[i], _cordNow[i], share);
         _tether.Show(cord, Num3.Lerp(_before.Drop, _now.Drop, share), Num3.Lerp(_before.From, _now.From, share), Num3.Lerp(_before.Bob, _now.Bob, share), Mathf.Lerp(_before.Size, _now.Size, share), Body.Weight, at, eye);

@@ -41,6 +41,22 @@ Every command exits with 0 only if it worked. An engine error, a script exceptio
 
 **Always go through `sg`.** There is no .NET on the machine outside `.local`, so anything started directly fails with "You must install .NET". Do not use `.\sg run --visible`: it shows the game on the player's screen.
 
+### Trying four banks
+
+Fresh ordinary play starts at middle (9/16 upscaled, five mirror steps, one square across a cell, glow and shadows). Existing preferences win. For historical comparisons the private stage still uses high unless told. Use `--quality=middle` to measure the new starting detail and `--quality=low` for the fallback.
+
+On a voyage the silt first stirs after the foot parts. In an unrecorded trial use `--banks` to begin with the same rule already in force. It also works when starting a fresh numbered trial. It never changes an exact resume. Give it at least 8 s for anybody to take shape. For instance
+
+```
+.\sg capture cups --land=court --weight=1 --at=0,-5.92,0.01,0 --bot=fill --frames=689,1003,1200,1720,1870,2417
+.\sg capture scoop --land=court --weight=1 --at=0,-5.92,0.01,0 --bot=stir --view=-5,14,-8,0,12.6,-4.1 --frames=1416,1780,2015,2304,2610,2886
+.\sg run --exported --land=pools --at=0,0,0.01,0 --view=0,38,-35,0,10,0 --fov=48 --seconds=80 --quality=middle
+```
+
+The four hands are `fill`, `skim`, `empty` and `stir`. Same starting weight, same seed, no presses outside the two triggers. In `sg banks` the dry court is 64 cells across. For pictures it has the very same middle at 256. A bot starts its thinking over when a book opens. The comparison in `sg banks` resumes the input at the identical tick instead. `--land=pools` lets all twelve real households form in sight. Use `--at` as well as `--view` or there will be nobody there. The timings split the frames into three ranges of population. For an exact count in each range omit `--watch`, which samples at most 8192 frames for those lines. The last column of watch.csv is the number of Silts.
+
+The main thread owns all Silts. One row of their search per body tick. They move in turns, one tenth per tick, using SeenLand, with feet interpolated between steps. The shore reads the local current, depth and amount of exposed bank once a second. Let a change hold for ten readings. A structure begins to help after four courses within 4 m, at the ordinary hands or on takeoff or contact. A copied hand makes a pressure order on the real pool. The rings, steps and trips in progress are part of the local cast, not the worker grid. Journey and visit 6, cast −6. Keep −5 as the first cast with a saved slope. A flight can keep any old cast until it lands. Loaded works already stand and the angle on a wheel begins anew.
+
 ### Taking pictures
 
 `.\sg capture NAME [options]`, for example:

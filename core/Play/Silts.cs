@@ -115,7 +115,6 @@ public sealed class Silts
 
     internal void Keep(Fields s)
     {
-        if (s.Reading) { _rest = null; _banks.Clear(); Count = 0; }
         s.List(_recent, a => (s.Value(a.At), s.Value(a.Did)));
         if (_recent.Count > 24) throw new InvalidDataException("Too many memories.");
         if (!s.Value(Awake)) return;
@@ -177,7 +176,7 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
             float r = 0.65f + 0.055f * k;
             var p = pool + Direction(k * 2.39996f) * r;
             if (!land.Has(p.X, p.Y)) continue;
-            float h = land.GroundAt(p.X, p.Y), d = land.DepthAt(p.X, p.Y);
+            float d = land.DepthAt(p.X, p.Y);
             var (x, z) = land.SlopeAt(p.X, p.Y);
             float c = MathF.Abs(d - 0.04f) * 3 + 0.33f * (x * x + z * z) + r * 0.08f;
             foreach (var site in land.Remains)
@@ -188,7 +187,7 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
                 float wide = pot.Radius + 1.2f;
                 if (!pot.Gone && Vector2.DistanceSquared(p, new(pot.At.X, pot.At.Z)) < wide * wide) c += 10;
             }
-            if (c < cost && float.IsFinite(h)) (cost, best) = (c, p);
+            if (c < cost) (cost, best) = (c, p);
         }
         return best;
     }

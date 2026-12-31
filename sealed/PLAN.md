@@ -319,6 +319,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - *From Session 13.* Tab or the touchpad (`Depths`) opens the Inner Slope at rest. Give the map its own way in, perhaps a change of view from inside. Keep the direct way back, both-hand alteration and Gear. Test an old traveller with no inner water and a quit in each view.
 - Benefits and tensions that travel downstream.
 - The Chorus: spreading, efficient and eerie.
+- *From Session 15.* A visit has the bank as it was, including work and local habits, in the cast (`Fray.Silts`). Keep a way to reach a populated land with no clay. The last five households are normally near somebody. Consider a downstream arrival in its own right. Let one of the four lives persist underneath any change the Chorus makes, so that something can be left behind.
 - *From Session 09.* `Journey.Past` has the latest immutable visit per seed. `Here` takes precedence over an earlier visit to the same place. At present only places with a body are offered again. Keep a way back by the cut thread. When reclaiming space account for every one of the four generations and the writer in progress.
 - *From Session 02:* overflow is counted exactly, fluid and silt apart, for every stretch of 8 cells of rim (`Grid.RimUnits`, `RimSiltUnits`, `StretchAt`).
 - *From Session 07:* the rim runs anywhere now, and is always 1024 places along closed lines (`Verge`), 128 stretches of 8. Where one lies is still in `StretchAt`.
@@ -336,6 +337,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Choose the single most interesting change and show it wordlessly.
 - *From Session 09.* Presently a restart costs zero steps. A chosen visit advances the land 160 steps while approaching. Keep a precise resume for brief interruptions, especially after the thread catches. Decide how to age the other lands once without modifying any file a backup names.
 - The gentle return after a long absence.
+- *From Session 15.* Take growth from the copy of the local cast, including partly carried loads. A bank that changes its way keeps its work. The animated raising and wheel angle are for the eye only. Give the opening shot time to show an almost finished change as it finishes.
 - *From Session 02:* the full simulation covers 100 seconds of one land in about one second. It can fill in a few minutes, but not days.
 
 **Done when**

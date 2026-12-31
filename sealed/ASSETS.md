@@ -16,3 +16,5 @@ Everything not listed here was made for this project. Outside assets must be CC0
 | `core/Sound/Air.cs`, `game/src/Play/Breath.cs` | Two live inharmonic resonances, friction noise, impacts and silence in the existing synthesiser. No samples. | Project | Original | 14 |
 | `game/src/World/Palette.cs` | Original rust and ink palette for the way into Quarter, blended as the thread takes hold. | Project | Original | 14 |
 | `game/shaders/wake.gdshader`, `figure.gdshader`, `fluid.gdshader`, `likeness.gdshaderinc` | Original changes to the existing trail, edges in reflected light and the silhouette under the surface. | Project | Original | 14 |
+| `game/src/Play/SiltView.cs`, `game/shaders/silt.gdshader`, `shade.gdshaderinc` | Original turned clay, little bodies, headdresses, spindles, bowls and sights. Procedural geometry, materials and movement with existing swatches and light. | Project | Original | 15 |
+| `core/Bots/BankHand.cs` | Original dry court and twelve test pools generated in code for the private stage. | Project | Original | 15 |

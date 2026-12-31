@@ -149,7 +149,7 @@ public sealed class FrameLog
         for (int k = 0; k < (Doings?.Names.Length ?? 0); k++)
         {
             List<double> some = Enumerable.Range(0, _frame.Count).Where(i => _doing[i] == k).Select(i => _frame[i]).ToList();
-            if (some.Count > 0) lines.Add(FormattableString.Invariant($"while {Doings!.Value.Names[k]}: {some.Count} frames, median {Percentile(some, 0.5):F2} ms, 99% under {Percentile(some, 0.99):F2} ms, worst {some.Max():F1} ms"));
+            if (some.Count > 0) lines.Add(FormattableString.Invariant($"while {Doings!.Value.Names[k]}: {some.Count} frames, median {Percentile(some, 0.5):F2} ms, 99% under {Percentile(some, 0.99):F2} ms, worst {some.Max():F1} ms, {some.Count(v => v > 1000.0 / 60)} above 1/60 s"));
         }
         return lines;
     }

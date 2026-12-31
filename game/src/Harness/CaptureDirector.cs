@@ -94,7 +94,7 @@ public sealed partial class CaptureDirector : Node
         if (Watch != null)
         {
             _watch = new StreamWriter(Path.Combine(_folder, "watch.csv")) { AutoFlush = true };
-            _watch.WriteLine("second,frame,elapsed,writes,landings,left,x,y,z,weight,pour,draw,paused,managed,after_gc,gen2,resident,private,video");
+            _watch.WriteLine("second,frame,elapsed,writes,landings,left,x,y,z,weight,pour,draw,paused,managed,after_gc,gen2,resident,private,video,silts");
         }
         Fit();
         RenderingServer.FramePostDraw += AfterDraw;
@@ -128,7 +128,7 @@ public sealed partial class CaptureDirector : Node
         ulong video = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed);
         writer.Write(FormattableString.Invariant($"{_seconds:F3},{_frame},{scene.Crossing?.Elapsed ?? 0:F3},{scene.Crossing?.Writes ?? 0},{scene.Player?.Landings ?? 0},{scene.Player?.Air?.Flight?.Left ?? -1:F2},"));
         writer.Write(FormattableString.Invariant($"{at.X:F3},{at.Y:F3},{at.Z:F3},{scene.Player?.Body.Weight ?? 0:F4},{who?.Pouring ?? 0:F2},{who?.Drawing ?? 0:F2},{GetTree().Paused},"));
-        writer.WriteLine(FormattableString.Invariant($"{GC.GetTotalMemory(false)},{gc.HeapSizeBytes - gc.FragmentedBytes},{GC.CollectionCount(2)},{process.WorkingSet64},{process.PrivateMemorySize64},{video}"));
+        writer.WriteLine(FormattableString.Invariant($"{GC.GetTotalMemory(false)},{gc.HeapSizeBytes - gc.FragmentedBytes},{GC.CollectionCount(2)},{process.WorkingSet64},{process.PrivateMemorySize64},{video},{scene.Player?.Fray.Silts.Count ?? 0}"));
     }
 
     private void Fit()

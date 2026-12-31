@@ -18,7 +18,7 @@ public sealed record Quality(string Name, float Scale, int MirrorSteps, int Squa
     public static readonly Quality[] All =
     [
         new("high", 1f, 10, 2, true, true),
-        new("middle", 0.75f, 6, 2, true, true),
+        new("middle", 0.5625f, 5, 1, true, true),
         new("low", 0.5f, 0, 1, false, false),
     ];
 

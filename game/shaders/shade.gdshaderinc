@@ -62,12 +62,16 @@ float below_somebody(vec3 world) {
 
 // Open a sightline through hanging clay and its ropes together. In perspective the hole is
 // just wider than the moving arms. Keep the object intact beyond them and in the sun shadow.
-bool hides_hands(vec3 world, vec2 pixel, vec3 eye) {
+bool hides_body(vec3 world, vec2 pixel, vec3 eye, float breadth) {
 	if (standing.w < 0.5) return false;
 	vec3 to = standing.xyz + vec3(0.0, 1.10, 0.0) - eye, off = world - eye;
 	float far = max(0.1, length(to)), along = dot(off, to) / far;
 	if (along > far - 0.22) return false;
-	float away = length(off - to * (along / far)), wide = 0.48 + 1.95 * along / far;
+	float away = length(off - to * (along / far)), wide = 0.48 + breadth * along / far;
 	float seen = smoothstep(wide * 0.72, wide * 1.15, away);
 	return seen < fract(52.9829189 * fract(dot(floor(pixel), vec2(0.06711056, 0.00583715)))) + 0.0001;
+}
+
+bool hides_hands(vec3 world, vec2 pixel, vec3 eye) {
+	return hides_body(world, pixel, eye, 1.95);
 }

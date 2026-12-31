@@ -63,7 +63,10 @@ public sealed partial class Main : Node
                 Laps = scene.Player is { } player ? [player.Laps, scene.View.Laps, scene.View.Aside] : [scene.View.Laps, scene.View.Aside],
                 Facts = scene.Facts,
                 Watch = options.Has("watch") ? scene : null,
-                Doings = scene.Crossing is { } crossing ? (() => crossing.Doing, Crossing.Doings) : null,
+                Doings = scene.Crossing is { } crossing ? (() => crossing.Doing, Crossing.Doings) :
+                    scene.Player is { } local && options.Text("land", "") == "pools"
+                        ? (() => local.Fray.Silts.Count switch { < 200 => 0, < 384 => 1, _ => 2 },
+                            ["fewer than 200", "200 to 383", "all 384"]) : null,
                 Apart = scene.Player is { } somebody ? () => somebody.Laps.Taken[2] : null,
                 Crop = options.Numbers("crop") is [var left, var top, var wide, var tall] ? new Rect2I((int)left, (int)top, (int)wide, (int)tall) : null,
                 Slit = options.Numbers("slit") is [var x0, var y0, var x1, var y1] ? [new Vector2I((int)x0, (int)y0), new Vector2I((int)x1, (int)y1)] : null,

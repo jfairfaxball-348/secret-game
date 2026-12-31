@@ -326,6 +326,7 @@ public sealed partial class PlayScene : Node3D
         var first = Player.Fray.Origin;
         var silts = Player.Fray.Silts;
         facts["silts"] = silts.Count;
+        facts["quality"] = _quality;
         facts["banks"] = string.Join(" / ", silts.Banks.Select(b =>
             FormattableString.Invariant($"{b.Life} {b.Home.X:F2},{b.Home.Y:F2} {b.Count} {b.Built} {b.Repeats}x{b.Lesson}")));
         if (Player.Fray.Guardian is { } g)

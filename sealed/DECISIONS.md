@@ -159,6 +159,12 @@ Tried in S07 and dropped: basins on the `Stair`, which ran over into loose matte
 
 134. **S14. One Bowl per voyage.** From the sixth departure on, pass it in the middle or fall to it. A half-finished fight and the cuts in the ground wait there. Step off it after the foot parts and the lands beneath have the light of Quarter. Keep the old light when one falls back to an old place. The first light changes on the way through the air. Leave new forms and rules to Session 18.
 
+135. **S15. They begin in a quiet place.** The first foot to break wakes the silt. The old light on an earlier land does not put it back to sleep. Ten quiet readings in one place are enough. Even millers begin in an eddy. Keep some room on a crowded land for somewhere the traveller has been. Keep local acts from before anybody got up to see them.
+136. **S15. A grain has to come home.** One silt walks out to fetch it and brings it back. Three grains make a course. A bank can be changed even after the ninth. The fast channel turns scoops that help a pour. A deep pool stands up in bowls that help a draw. Wet ground spreads a stamp through the stilts. A bank left high and dry opens its sight to give a jump more height. None takes a payment or gives an order. The last local exchange, leap or stamp comes back in little bodies. Their hands can move a pool but never add to it.
+137. **S15. Let the small stay small.** Revises 50 for Silts. They move between two nearby places and will not fight, cross the whole land or take orders. Give them the same ground and their own short steps even up close. One turned piece makes both a carrier and what it builds. Let the eye come in to watch when the hands let go. Save the whole bank, including trips, in the cast of that place. Neither the life nor its memory travels in the body.
+
+138. **S15. Leave the mirrors and the little shadows on.** Changes 31. On this machine the first setting in ordinary play is now middle. Remember any previous choice. At full population over twelve pools the high setting took about 30 ms for a frame even before anybody got up. Keep that one intact for finer pictures. Middle uses five mirror steps, one square along each side of a cell and a scale of 9/16, with the sky glow and cast shadows. The faster setting remains available. Staged comparisons still begin at high.
+
 ## Tools installed
 
 All of these are portable copies inside `.local/`. `.\sg setup` fetches the first three; the build fetches the rest.

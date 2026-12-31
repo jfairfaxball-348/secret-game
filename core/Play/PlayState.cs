@@ -81,8 +81,8 @@ public sealed partial class Fray
             }
         }
         else if ((uint)head > Most) throw new InvalidDataException("Invalid cast.");
+        if (s.Reading) Silts = new();
         if (head == Layout) Silts.Keep(s);
-        else if (s.Reading) Silts = new();
         int n = head < 0 || !s.Reading ? s.Count(Foes.Count, Most) : head;
         if (s.Reading)
         {

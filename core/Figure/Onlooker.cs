@@ -80,7 +80,7 @@ public sealed partial class Onlooker
     public void Shake(float strength) => _shake = MathF.Min(1f, MathF.Max(_shake, strength));
 
     /// <param name="nudge">From the player, if they care: right and up, -1 to 1.</param>
-    public void Step(Body body, IGround ground, Vector2 nudge = default)
+    public void Step(Body body, IGround ground, Vector2 nudge = default, Vector2? bank = null)
     {
         if (body.Stance == Stance.Cast) { LookUp(body, ground); return; }
         if (body.Lost > 0f) { LookAfter(body, ground); return; }
@@ -92,14 +92,20 @@ public sealed partial class Onlooker
 
         // What it looks at runs ahead of the body a little. Towards the eye even more, for that way the least can be seen.
         Vector2 ahead = Ahead;
+        // Give a quiet shore time to come into view. Keep the existing
+        // bearing if the people are behind us. A nudge always takes over.
+        Vector2 shore = bank.GetValueOrDefault();
+        float watch = bank.HasValue && rests && Vector2.Dot(shore, ahead) >= -0.1f
+            ? Smooth(_still - 1.2f, 3.3f) * (1 - Smooth(shore.Length() - 4.2f, 2.5f)) : 0f;
         float towards = MathF.Max(-Vector2.Dot(level, ahead), 0f);
         Vector2 lead = level * 0.30f - ahead * (towards * 0.22f);
         lead += Heeds * 0.28f;
+        lead += shore * (watch * 0.38f);
         if (lead.Length() > 4.5f) lead *= 4.5f / lead.Length();
         // Settle when the feet do. Otherwise a short run to a bank sends the eye out over it.
         _lead += (lead - _lead) * Share(body.OnGround && speed < 0.6f ? 0.22f : 0.55f);
         // Of somebody who walks along the bottom one sees the place above them.
-        float height = body.At.Y + Chest + Raise;
+        float height = body.At.Y + Chest + Raise - watch * 0.32f;
         if (body.OnGround) height = MathF.Max(height, body.At.Y + body.Submerged + 0.5f);
         // A jump does not move the picture until it gets high, or everything would nod with every hop.
         bool flies = body.Stance is Stance.Air or Stance.Slam;
@@ -124,6 +130,12 @@ public sealed partial class Onlooker
         {
             float off_ = MathF.Atan2(Cross(ahead, _sun), Vector2.Dot(ahead, _sun)), best = off_ >= 0f ? 1.45f : -1.45f, lacking = off_ - best;
             drift = Math.Clamp(-lacking * 1.2f, -1f, 1f) * 0.10f * MathF.Min((_still - 2.5f) / 3f, 1f);
+        }
+        if (watch > 0 && shore.LengthSquared() > 0.12f)
+        {
+            float a = MathF.Atan2(Cross(ahead, shore), Vector2.Dot(ahead, shore));
+            float best = a >= 0 ? 0.93f : -0.93f;
+            drift += (Math.Clamp(best - a, -0.38f, 0.38f) - drift) * watch;
         }
         if (Heeds.LengthSquared() > 2.25f)
         {
@@ -157,6 +169,7 @@ public sealed partial class Onlooker
         else _raised += -_raised * Share(1.6f) * MathF.Min(speed / 4f, 1f);
         _throng += (Throng - _throng) * Share(0.9f);
         slant = Math.Clamp(slant + 9f * _throng + _raised, Lowest, 58f);
+        slant += (18f - slant) * watch;
 
         // As far away as there is a clear view from.
         // Close enough to read both hands when there is one thing in reach.
@@ -166,6 +179,7 @@ public sealed partial class Onlooker
             (1f - Smooth(speed - 2f, 5f)) * (1f - Smooth(_throng - 0.58f, 0.38f));
         float far = Usual + 3.5f * _throng + Raise - 4.2f * close + Math.Clamp((speed - 8f) * 0.35f, 0f, 4f) +
             Math.Clamp((above - 4f) * 0.35f, 0f, 9f) + 2.5f * Smooth(_still - 3f, 5f), least = Steepest;
+        far += (6.6f + 0.64f * shore.Length() - far) * watch;
         foreach (float share in Shares)
         {
             least = MathF.Max(Need(ground, chest, _yaw, far * share), MathF.Max(Need(ground, _focus, _yaw, far * share), Need(ground, next, _yaw, far * share)));

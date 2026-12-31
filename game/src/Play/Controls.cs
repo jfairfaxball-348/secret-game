@@ -58,6 +58,9 @@ public sealed partial class Controls : Node
     public Controls(bool keeps)
     {
         _keeps = keeps;
+        // Start an ordinary new book within the measured frame budget.
+        // Existing settings still win. Leave the comparison stage at high.
+        if (keeps) Preferences.Quality = "middle";
         Hands = new Holding(Preferences.Bindings);
         ProcessMode = ProcessModeEnum.Always;
         // Before everything that wants to know.
