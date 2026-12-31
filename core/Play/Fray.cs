@@ -186,9 +186,13 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         _time += Dt;
         who.Hidden = Origin.Alone;
         var outside = who.Slope.Outside(wish);
-        who.Others.Clear();
-        foreach (Foe foe in Foes)
-            if (foe.There && foe.Mood != Mood.Sleeps) who.Others.Add(new Other(foe.Which, foe.At, foe.Bulk.Speed, foe.Wide, foe.Tall, foe.Awake, foe.Exchange));
+        // With no foes, Showing can supply its own partner for a demonstration.
+        if (Foes.Count != 0)
+        {
+            who.Others.Clear();
+            foreach (Foe foe in Foes)
+                if (foe.There && foe.Mood != Mood.Sleeps) who.Others.Add(new Other(foe.Which, foe.At, foe.Bulk.Speed, foe.Wide, foe.Tall, foe.Awake, foe.Exchange));
+        }
         // The last halted step clears the timer but keeps the preceding order.
         bool freshOrder = who.Halts <= 0;
         who.Step(outside);
