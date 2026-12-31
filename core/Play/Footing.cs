@@ -21,6 +21,7 @@ public sealed class Footing(SeenLand land) : IGround
     private float _feet;
 
     public SeenLand Land => land;
+    internal Sounder? Root { get; set; }
 
     /// <summary>All sinkers close by, with their numbers.</summary>
     public ReadOnlySpan<(int Which, SeenSinker As)> Around => _near.AsSpan(0, _many);
@@ -62,7 +63,7 @@ public sealed class Footing(SeenLand land) : IGround
     // Hard shoulders. A hollow one can stand on the clay, but cannot push it away.
     private float Stone(float x, float z)
     {
-        float high = 0f;
+        float high = Root?.Ledge(x, z) ?? 0f;
         for (int i = 0; i < land.Remains.Count; i++)
         {
             var at = land.Remains[i].At;
@@ -76,7 +77,7 @@ public sealed class Footing(SeenLand land) : IGround
     public float GroundAt(float x, float z)
     {
         bool on = Under(x, z, out float top) >= 0;
-        if (land.Remains.Count == 0) return on ? top : land.GroundAt(x, z);
+        if (Root == null && land.Remains.Count == 0) return on ? top : land.GroundAt(x, z);
         float high = land.GroundAt(x, z) + Stone(x, z);
         return on ? MathF.Max(high, top) : high;
     }

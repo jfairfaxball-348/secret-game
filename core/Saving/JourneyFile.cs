@@ -12,7 +12,7 @@ public enum Passage { Here, Free, Changing, Approaching }
 
 /// <summary>An immutable visit, written once before the first save that names it. The current
 /// land is always in the save itself. Only older lands are shared between generations.</summary>
-public sealed record Visit(Guid Id, ulong Seed, Form Form, int Left, int Sites);
+public sealed record Visit(Guid Id, ulong Seed, Form Form, int Left, int Sites, bool Below = false);
 
 public sealed record Place(Shard Shard, byte[] People)
 {
@@ -43,12 +43,13 @@ public sealed record FootingTime(double Clock, bool Pending, float Blend, long S
 }
 
 public sealed record Journey(ulong Seed, int Departures, ulong From, Form Form, int Side, Passage Phase,
-    double Seconds, Visit[] Past, byte[] Player, Place? Here, FootingTime? Feet, byte[]? Air, byte[]? Origin = null)
+    double Seconds, Visit[] Past, byte[] Player, Place? Here, FootingTime? Feet, byte[]? Air, byte[]? Origin = null,
+    int FirstOffer = Voyage.FirstOffer, bool Opened = false, bool Below = false)
 {
     /// <summary>On the left, take turns offering places with clay. Never offer the land underfoot.</summary>
-    public static Visit? Return(Visit[] past, ulong from, int departure)
+    public static Visit? Return(Visit[] past, ulong from, int departure, ulong? centre = null)
     {
-        var choices = past.Where(p => p.Seed != from && p.Sites > 0).ToArray();
+        var choices = past.Where(p => p.Seed != from && p.Seed != centre && p.Sites > 0).ToArray();
         return choices.Length == 0 ? null : choices[departure % choices.Length];
     }
 }
@@ -59,7 +60,9 @@ public static class JourneyFile
     // The cast and player blocks are unchanged. Lands migrate independently.
     // Three puts practice before the cast. Both visit and journey carry local use.
     // Four adds the inner water and the receipt from the bell to the traveller alone.
-    public const int Version = 4;
+    // Five remembers the way down, including the tier each earlier place belongs to.
+    // The cast has one new Kind with its own state. All existing layouts stay put.
+    public const int Version = 5;
     private const int JourneyMagic = 0x594a4753, PlaceMagic = 0x4c504753;
     private const int Limit = 64 << 20;
 
@@ -181,10 +184,12 @@ public static class JourneyFile
         w.Write(serial);
         w.Write(j.Seed); w.Write(j.Departures); w.Write(j.From); w.Write((int)j.Form);
         w.Write(j.Side); w.Write((int)j.Phase); w.Write(j.Seconds);
+        w.Write(j.FirstOffer); w.Write(j.Opened); w.Write(j.Below);
         w.Write(j.Past.Length);
         foreach (Visit p in j.Past)
         {
             w.Write(p.Id.ToByteArray()); w.Write(p.Seed); w.Write((int)p.Form); w.Write(p.Left); w.Write(p.Sites);
+            w.Write(p.Below);
         }
         Block(w, j.Origin ?? []);
         Block(w, j.Player);
@@ -217,9 +222,13 @@ public static class JourneyFile
         double seconds = r.ReadDouble();
         if (!Enum.IsDefined(phase) || !Enum.IsDefined(form) || side is < -1 or > 2 || !double.IsFinite(seconds))
             throw new InvalidDataException("Invalid journey.");
+        // An older flight must still see the three original destinations,
+        // including one that it has already caught.
+        int first = version >= 5 ? Count(r, 1000001) : Math.Max(Voyage.FirstOffer, departures + (phase == Passage.Here ? 0 : 1));
+        bool opened = version >= 5 && r.ReadBoolean(), below = version >= 5 && r.ReadBoolean();
         Visit[] past = new Visit[Count(r, 1000000)];
         for (int i = 0; i < past.Length; i++)
-            past[i] = new(new Guid(r.ReadBytes(16)), r.ReadUInt64(), (Form)r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
+            past[i] = new(new Guid(r.ReadBytes(16)), r.ReadUInt64(), (Form)r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), version >= 5 && r.ReadBoolean());
         byte[]? origin = version >= 2 ? Bytes(r) : null;
         byte[] player = Bytes(r);
         Place? here = null;
@@ -240,6 +249,6 @@ public static class JourneyFile
         }
         else air = Bytes(r);
         End(r);
-        return new(seed, departures, from, form, side, phase, seconds, past, player, here, feet, air, origin is { Length: > 0 } ? origin : null);
+        return new(seed, departures, from, form, side, phase, seconds, past, player, here, feet, air, origin is { Length: > 0 } ? origin : null, first, opened, below);
     }
 }

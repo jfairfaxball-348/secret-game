@@ -130,7 +130,24 @@ public sealed record FightTuning
     /// <summary>Almost not there. An empty skin on a thread.</summary>
     public FoeTuning Moult { get; init; } = new(12f, 0f, 0f, 0.42f, 1.75f, new(5.2f, 1.6f, 0.8f), new(6f, 3f, 2f), new(0.70f, 0.75f, 0.9f), 0.26f, new(0.8f, 1.0f, 1.2f), 3.2f, new(4.5f, 5.5f, 6.5f), new(2f, 4f, 5f), 0f, 5f);
 
-    public FoeTuning Of(Kind kind) => kind switch { Kind.Ewer => Ewer, Kind.Toller => Toller, _ => Moult };
+    /// <summary>The Sounder has one buried foot. The hollow part of it can still be lifted.</summary>
+    public FoeTuning Sounder { get; init; } = new(54f, 0.89f, 0f, 2.15f, 5.4f, new(0, 0, 0), new(4, 4, 4), new(1, 1, 1), 0.28f, new(0.72f, 0.72f, 0.72f), 16f, new(22, 26, 31), new(5, 6, 7), 2.1f, 52f, Heavy: true);
+    // The three strokes. Wind up, time to cross the mark and time to draw back.
+    public (float Tell, float Fly, float Pause) Stroke(Cut cut) => cut switch
+    {
+        Cut.Score => (0.98f, 0.64f, 0.64f),
+        Cut.Stitch => (0.64f, 0.22f, 0.21f),
+        _ => (1.12f, Sounder.Flies, 0.86f),
+    };
+    public float LiftsAt => 8f;
+    public float SeatsAt => 36f;
+    public float OpensAt => 2f;
+
+    public FoeTuning Of(Kind kind) => kind switch
+    {
+        Kind.Ewer => Ewer, Kind.Toller => Toller, Kind.Moult => Moult, Kind.Sounder => Sounder,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
 
     /// <summary>How well they see where somebody will be when their blow gets there, 0 to 1.</summary>
     public float Leads { get; init; } = 0.8f;

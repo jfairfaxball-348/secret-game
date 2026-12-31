@@ -5,7 +5,7 @@ using SecretGame.Core.Util;
 
 namespace SecretGame.Core.Play;
 
-public enum Kind { Ewer, Toller, Moult }
+public enum Kind { Ewer, Toller, Moult, Sounder }
 
 /// <summary>What one of them is about.</summary>
 public enum Mood
@@ -149,6 +149,13 @@ public abstract partial class Foe
         Weight += (Exchange.Weight - Weight) * 0.12f;
         Before = Tip;
         Drinking = 0f;
+        Move(fray);
+        Hold(Dt);
+        Want();
+    }
+
+    protected virtual void Move(Fray fray)
+    {
         if (Awake && Mood != Mood.Adrift && Exchange.Weight < Tuning.Lifts) Become(Mood.Adrift);
         switch (Mood)
         {
@@ -176,8 +183,6 @@ public abstract partial class Foe
         }
         // Whatever it carried falls past the land with it.
         if (There && Bulk.At.Y < Home.Y - 34f && !Ground.Has(Bulk.At.X, Bulk.At.Z)) { Exchange.LoseAll(Bulk.At, default); FellOff = true; Become(Mood.Gone); }
-        Hold(Dt);
-        Want();
     }
 
     /// <summary>What it does while nothing keeps it from it.</summary>

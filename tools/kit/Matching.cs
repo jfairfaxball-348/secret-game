@@ -32,6 +32,8 @@ internal static class Matching
         Check("journey", Math.Abs(a.Seconds - b.Seconds) < 0.000001 &&
             (a.Seed, a.Departures, a.From, a.Form, a.Side, a.Phase) == (b.Seed, b.Departures, b.From, b.Form, b.Side, b.Phase));
         Bytes("player, eye and cord", a.Player, b.Player);
+        Check("depth", (a.FirstOffer, a.Opened, a.Below) == (b.FirstOffer, b.Opened, b.Below) &&
+            a.Past.Select(p => p.Below).SequenceEqual(b.Past.Select(p => p.Below)));
         Bytes("measures and first fall", a.Origin, b.Origin);
         Bytes("flight", a.Air, b.Air);
         if (a.Here is { } first && b.Here is { } second)

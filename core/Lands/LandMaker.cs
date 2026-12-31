@@ -274,6 +274,7 @@ public sealed class Shard(Land land, ulong seed, Form form, int tries)
     public float Facing { get; internal set; }
     /// <summary>Who lies where in its ground. The first of these is met first.</summary>
     public IReadOnlyList<Haunts.Haunt> Haunts { get; internal set; } = [];
+    public bool Sounding => Haunts.Count == 1 && Haunts[0].Who is [(Kind.Sounder, _, _)];
     public Verdict Verdict { get; internal set; }
     /// <summary>The most of it that may be under fluid.</summary>
     internal float MostWet { get; set; }

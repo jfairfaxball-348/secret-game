@@ -55,7 +55,8 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     public List<Tale> News { get; } = [];
     /// <summary>Whoever is played has been cast off.</summary>
     public bool Lost => who.Body.Stance == Stance.Cast;
-    public bool CanLook => !Origin.Alone && !Origin.Aloft && who.Body.Stance == Stance.Stand &&
+    public Sounder? Guardian { get; private set; }
+    public bool CanLook => Guardian?.Engaged != true && !Origin.Alone && !Origin.Aloft && who.Body.Stance == Stance.Stand &&
         who.Body.Lost <= 0 && who.Reels <= 0 && !who.Swing.Busy && who.Choice == 0 && Nearest > 9f && who.Slope.Total > 0;
 
     // The body waits exactly where we left it. Do not ask a second set of
@@ -95,9 +96,11 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         {
             Kind.Ewer => new Ewer(which, land, seen, _t, seed),
             Kind.Toller => new Toller(which, land, seen, _t, seed),
+            Kind.Sounder => Guardian = new Sounder(which, land, seen, _t, seed),
             _ => new Moult(which, land, seen, _t, seed),
         };
         foe.Begin(x, z, full ?? foe.Tuning.Full, facing, awake);
+        if (foe is Sounder sounder) who.Ground.Root = sounder;
         Foes.Add(foe);
         return foe;
     }
@@ -111,13 +114,19 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         Origin.Leave();
         who.Leave();
         (land, seed) = (other, luck);
-        Foes.Clear();
+        ClearFoes();
         _clay = null;
         News.Clear();
         _swept.Clear();
         (_sweep, _began, _fallen) = (-1, _time - 9f, 0f);
         who.Others.Clear();
         who.Exchange.Enter(other);
+    }
+
+    private void ClearFoes()
+    {
+        Guardian = who.Ground.Root = null;
+        Foes.Clear();
     }
 
     // At the last completed step there may be a receipt without a next order.
@@ -238,6 +247,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         int out_ = who.Aim.Out;
         if (out_ < 0 || out_ >= Foes.Count || who.Drawing <= 0f || who.Exchange.Came <= 0f) return;
         Foe foe = Foes[out_];
+        if (foe is Sounder) return;
         Vector3 way = foe.Middle - who.Body.At - new Vector3(0f, 1f, 0f);
         float far = way.Length(), room = far - foe.Wide - near;
         if (room <= 0f) return;
@@ -270,7 +280,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
                 if (room > 0f && who.Body.Stance != Stance.Slip)
                 {
                     Vector2 way = away > 1e-3f ? off / away : a.Bulk.Ahead;
-                    float mine = a.Mass / (a.Mass + who.Mass), by = MathF.Min(room, 0.05f);
+                    float mine = a is Sounder ? 1f : a.Mass / (a.Mass + who.Mass), by = MathF.Min(room, 0.05f);
                     who.Body.Shove(new Vector3(way.X, 0f, way.Y) * (by * mine), Vector3.Zero);
                     a.Bulk.Aside(way * (-by * (1f - mine)));
                 }
@@ -377,7 +387,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         {
             bool strikes = foe.Mood == Mood.Strikes;
             if (!strikes && !foe.Fell || foe.Halts > 0f) continue;
-            float size = foe.Fell ? 1.35f + 0.8f * foe.Weight : foe.Size;
+            float size = foe.Fell && foe is not Sounder ? 1.35f + 0.8f * foe.Weight : foe.Size;
             Vector3 tip = foe.Kind == Kind.Moult ? foe.Middle : foe.Tip, moved = foe.Tip - foe.Before;
             if (who.Stays > 0f && Touches(tip, size, who.Left, Somebody.Wide, Somebody.Tall) && foe.Finds(Player)) Cheat(foe);
             else if (Touches(tip, size, who.Body.At, Somebody.Wide, Somebody.Tall) && foe.Finds(Player))
@@ -456,6 +466,20 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         if (by == Player && who.Slope.Has(Gift.Strike)) force *= 1.12f;
         float bites = foe.Mood is Mood.Open or Mood.Adrift ? 1f : _t.Bites(blow.Behind, content), hard = MathF.Min(1f, blow.Loss * bites / 14f);
         Vector3 inside = foe.At with { Y = at.Y };
+        if (foe is Sounder sounder)
+        {
+            // The foot is a piece of the land. A blow can empty its bowl,
+            // but the only way to bring the empty bowl down is to fill it.
+            if (sounder.Phase == Measure.Seated && blow.Heavy && full > _t.Brimful && blow.Behind >= _t.Breaks * content)
+            {
+                sounder.Settle(this);
+                return 1f;
+            }
+            float knocked = MathF.Min(content, blow.Loss * bites * force);
+            Burst(foe.Exchange, inside, blow.Way, knocked, 4, 5f, foe.Wide);
+            Tell(knocked < 0.5f ? What.Rang : What.Struck, foe.Which, by, at, blow.Way, hard, knocked);
+            return knocked < 0.5f ? 0f : bites;
+        }
         if (blow.Heavy && full > _t.Brimful && blow.Behind >= _t.Breaks * content)
         {
             Burst(foe.Exchange, foe.Middle, blow.Way, content, 9, 6.5f, foe.Wide);

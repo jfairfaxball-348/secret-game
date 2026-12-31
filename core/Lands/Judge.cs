@@ -57,7 +57,7 @@ internal static class Judge
         if (v.Wet < 0.03f || v.Runs < 30f) return "dry";
         if (v.Deepest > Deep + (later ? Deeper : 0f)) return "too deep";
         if (v.Relief < 3.5f) return "nothing to notice";
-        if (shard.Works.Select(w => w.Work).Distinct().Count() < 2) return "nothing to play with";
+        if (!shard.Sounding && shard.Works.Select(w => w.Work).Distinct().Count() < 2) return "nothing to play with";
         return null;
     }
 

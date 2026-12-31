@@ -57,7 +57,7 @@ public sealed partial class Fray
     {
         if (s.Reading)
         {
-            Foes.Clear();
+            ClearFoes();
             News.Clear();
             Who.Others.Clear();
             _clay = null;

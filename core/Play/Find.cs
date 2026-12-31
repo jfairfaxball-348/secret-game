@@ -12,6 +12,7 @@ public readonly record struct Find(Piece Piece, Vector2 At)
 
     public static Find On(Shard shard, int visit)
     {
+        if (shard.Sounding) return default;
         var land = shard.Land;
         var reach = new Reach(land.Grid, 0.5f);
         var ways = reach.Ways(reach.Near(shard.Start, 6f), false, out _);
