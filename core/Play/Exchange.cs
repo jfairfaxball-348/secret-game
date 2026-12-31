@@ -87,7 +87,7 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
     }
 
     // Only at the fence, after the worker has finished with these orders.
-    internal void Settle(Practice practice, Vector3 feet)
+    internal Vector3 Settle(Practice practice, Vector3 feet)
     {
         float poured = practice.Learn(feet, Use.Pour, _poured * 0.22f);
         // A high bell pays by a direct transfer as well as by the stream.
@@ -98,8 +98,15 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
         if (_now.Hand is Piece.Fork or Piece.Spout) practice.Open(feet, _now.Hand, _poured * 0.25f);
         if (_now.Hand == Piece.Wick || _now.Hand == Piece.Auger && _now.Out == null && _now.Of < 0)
             practice.Open(feet, _now.Hand, _drawn * 0.25f);
+        Vector3 kick = default;
+        if (_poured > 0 && practice.Slope.Has(Gift.Recoil))
+        {
+            var speed = _now.Streams().Speed;
+            kick = -speed * (_poured * 0.055f);
+        }
         _poured = _drawn = _rush = 0f;
         Size(practice.Capacity);
+        return kick;
     }
     private float _soaked;
     private Vector3 _hosed;

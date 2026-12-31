@@ -7,18 +7,22 @@ namespace SecretGame.Core.Play;
 public sealed partial class Somebody
 {
     // A new trial beginning with the skill of a previous traveller.
-    public byte[] Training() => Fields.Write(s => Practice.Keep(s, true));
+    public byte[] Training() => Fields.Write(s => { Practice.Keep(s, true); Slope.Keep(s); });
     public void BeginTrial(byte[] training)
     {
         float weight = Exchange.Weight;
-        Fields.Read(training, s => Practice.Keep(s, true));
+        Fields.Read(training, s => { Practice.Keep(s, true); Slope.Keep(s); });
         Practice.Leave();
         Exchange.Size(Practice.Capacity);
         Exchange.Carry(weight);
         Body.Weight = weight;
     }
 
-    internal void Settle() => Exchange.Settle(Practice, Body.At);
+    internal void Settle()
+    {
+        Vector3 kick = Exchange.Settle(Practice, Body.At);
+        if (kick != default && Body.Stance == Stance.Air) Body.Shove(default, kick);
+    }
 
     private void Learn(in Wish wish)
     {

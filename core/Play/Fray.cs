@@ -120,6 +120,10 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         who.Exchange.Enter(other);
     }
 
+    // At the last completed step there may be a receipt without a next order.
+    // Settle it before both the visit and the frozen vessel for the dive.
+    public void Depart() => who.Settle();
+
     /// <summary>On the thread of whoever steps everybody, between two steps of the land.</summary>
     public void HandOver()
     {
@@ -288,10 +292,10 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     private static bool Over(Vector3 a, float tallA, Vector3 b, float tallB) => a.Y < b.Y + tallB && b.Y < a.Y + tallA;
 
     /// <summary>What is poured on somebody also pushes them a little.</summary>
-    private static void Soak(Foe foe)
+    private void Soak(Foe foe)
     {
         if (foe.Exchange.Hosed is var hosed && hosed == Vector3.Zero || !foe.There) return;
-        foe.Bulk.Shove(hosed * new Vector3(1f, 0f, 1f) * (0.012f / foe.Mass));
+        foe.Bulk.Shove(hosed * new Vector3(1f, 0f, 1f) * ((who.Slope.Has(Gift.Drench) ? 0.033f : 0.012f) / foe.Mass));
     }
 
     // ---- blows -----------------------------------------------------------------------------------------
@@ -342,6 +346,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         {
             w = who.Body.Weight;
             float force = Somebody.Slam(who.Body.Impact, w), wide = _t.SlamWide.At(w) * (0.6f + 0.4f * force), stops = 0f;
+            if (who.Slope.Has(Gift.Shock)) wide *= 1.25f;
             foreach (Foe foe in Foes)
             {
                 var to = new Vector2(foe.At.X - at.X, foe.At.Z - at.Z);
@@ -447,6 +452,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         // Whoever stands open, or hangs there with no hold, takes all of it.
         if (by == Player) who.Practice.Learn(who.Body.At, Use.Strike, blow.Heavy ? 1.5f : 1f);
         float force = by == Player ? 1f + 0.24f * who.Practice.Ease(Use.Strike) : 1f;
+        if (by == Player && who.Slope.Has(Gift.Strike)) force *= 1.12f;
         float bites = foe.Mood is Mood.Open or Mood.Adrift ? 1f : _t.Bites(blow.Behind, content), hard = MathF.Min(1f, blow.Loss * bites / 14f);
         Vector3 inside = foe.At with { Y = at.Y };
         if (blow.Heavy && full > _t.Brimful && blow.Behind >= _t.Breaks * content)
@@ -472,7 +478,9 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         // Nobody wants to run after them across the whole land.
         float thrown = MathF.Min(_t.Thrown(content), foe.Mood == Mood.Adrift ? 0.7f : 1.7f) * MathF.Sqrt(bites);
         bool above = by == Player && blow.Heavy;
-        foe.Bulk.Shove(blow.Way * (blow.Push * thrown) + new Vector3(0f, foe.Pinned > 0f || above ? 0f : blow.Lift * MathF.Min(thrown, 1.2f), 0f));
+        float lift = blow.Lift * MathF.Min(thrown, 1.2f);
+        if (by == Player && who.Slope.Has(Gift.Lift)) lift += 2.7f;
+        foe.Bulk.Shove(blow.Way * (blow.Push * thrown) + new Vector3(0f, foe.Pinned > 0f || above ? 0f : lift, 0f));
         foe.Halt(blow.Stops);
         // Nobody can be held down for good.
         if (bites >= _t.Rings && foe.Reel(_t.FoeReels) && above) foe.Pin(_t.Pins);
@@ -517,13 +525,18 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             return;
         }
         bool breaks = blow.Heavy && w > _t.Brimful && blow.Behind >= _t.Breaks * content;
-        float bites = breaks ? 1f : _t.Bites(blow.Behind, content), loss = breaks ? content : MathF.Min(content, blow.Loss * bites), hard = MathF.Min(1f, 0.15f + loss / 14f);
+        float bites = breaks ? 1f : _t.Bites(blow.Behind, content);
+        float loss = breaks ? content : MathF.Min(content, blow.Loss * bites * (who.Slope.Has(Gift.Shell) ? 0.89f : 1f));
+        float hard = MathF.Min(1f, 0.15f + loss / 14f);
         bool robs = foe?.Kind == Kind.Moult;
         if (robs) who.Exchange.Lose(loss, chest, blow.Way * 3f, 0.9f, foe!.Exchange);
         else Burst(who.Exchange, chest, blow.Way, loss, breaks ? 10 : loss > 4f ? 4 : 2, 4f + 3f * hard, 0.3f);
         who.Practice.Learn(body.At, Use.Withstand, Math.Min(2f, loss * 0.3f));
         float thrown = _t.Thrown(content) * MathF.Sqrt(bites) * (1f - 0.28f * who.Practice.Ease(Use.Withstand));
-        who.Reel(blow.Way * (blow.Push * thrown) + new Vector3(0f, blow.Lift * MathF.Min(thrown, 1.6f) + (content < 6f ? 2f : 0f), 0f), _t.Reels.At(w) * (0.4f + 0.6f * bites), _t.Mercy);
+        if (who.Slope.Has(Gift.Root)) thrown *= 0.78f;
+        float reel = _t.Reels.At(w) * (0.4f + 0.6f * bites);
+        if (who.Slope.Has(Gift.Recover)) reel *= 0.74f;
+        who.Reel(blow.Way * (blow.Push * thrown) + new Vector3(0f, blow.Lift * MathF.Min(thrown, 1.6f) + (content < 6f ? 2f : 0f), 0f), reel, _t.Mercy);
         who.Halt(blow.Stops);
         foe?.Halt(blow.Stops);
         Tell(breaks ? What.Broke : robs ? What.Robbed : What.Struck, Player, by, chest, blow.Way, hard, loss);

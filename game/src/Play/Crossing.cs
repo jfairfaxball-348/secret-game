@@ -151,6 +151,7 @@ public sealed partial class Crossing : Node
                     View.Sleeps = true;
                     if (!View.Asleep) return;
                     int side = Route.Length == 0 ? -1 : Route[Which % Route.Length] - '0';
+                    Player.Fray.Depart();
                     _book?.Leave(_current!, Player, Which);
                     Player.Leave(Voyage.Air(_from), Drop > 0 ? Drop : _voyage.Distance(Which), side);
                     _phase = Phase.Falls;

@@ -93,11 +93,12 @@ internal static class Years
         var p = Level(Samples[0]);
         long all = p.Everything;
         for (int i = 0; i < 1800; i++) p.Step(new(default, Draw: 1));
-        Require(p.Who.Practice.Done(Use.Draw) == 0, "A full hand learned to draw.");
+        Require(p.Who.Practice.Done(Use.Draw) == 0 && p.Who.Slope.Total == 0, "A full hand learned to draw.");
         for (int i = 0; i < 18000; i++)
             p.Step(i % 90 < 35 ? new(default, Pour: 1) : new(default, Draw: 1));
         var w = p.Who.Practice;
-        Console.WriteLine($"Repeated safe exchange, 600 s: pour {w.Done(Use.Pour):F2}, draw {w.Done(Use.Draw):F2}");
+        Console.WriteLine($"Repeated safe exchange, 600 s: pour {w.Done(Use.Pour):F2}, draw {w.Done(Use.Draw):F2}, inside {w.Slope.Earned:F3}, {w.Slope.Water:F4} m3");
+        Require(Math.Abs(w.Slope.Earned - 8) < 0.0001, "Unbounded internal water.");
         Require(w.Done(Use.Pour) == Practice.PerPlace && w.Done(Use.Draw) == Practice.PerPlace, "Farming.");
         Require(all == p.Everything, "Corner lost fluid.");
     }
@@ -107,6 +108,7 @@ internal static class Years
         foreach (bool room in new[] { false, true })
         {
             Playing p = Level(learned);
+            double start = p.Who.Slope.Earned;
             if (room) p.For(1.25f, new(default, Pour: 1));
             p.For(0.6f);
             Foe foe = p.Fray.Add(Kind.Toller, 0, 3.55f, awake: true, facing: MathF.PI);
@@ -115,7 +117,11 @@ internal static class Years
             Require(foe.Mood == Mood.Gathers && !foe.Other, "No high bell.");
             for (int k = 0; k < 25 && foe.Mood == Mood.Gathers; k++) p.Step(new(default, Draw: 1));
             Require(room == (foe.Mood == Mood.Open), "Lost the choice to make room.");
-            if (!room) continue;
+            if (!room)
+            {
+                Require(start == p.Who.Slope.Earned, "Credit through a full vessel.");
+                continue;
+            }
             var copy = Restore(p);
             long was = p.Exchange.Carried;
             p.Step(default);
@@ -123,13 +129,19 @@ internal static class Years
             float took = (float)p.Land.Grid.CubicMetresOf(p.Exchange.Carried - was);
             Require(took >= 7.9999f && took <= 8.31f && p.Exchange.Carried == copy.Exchange.Carried &&
                 p.Everything == all && copy.Everything == all && State(p).SequenceEqual(State(copy)), "Rush lost on reopening.");
+            double before = p.Who.Slope.Earned;
+            var paid = Restore(copy);
+            foreach (var trial in new[] { p, copy, paid }) trial.Step(default);
+            double credit = p.Who.Slope.Earned - before;
+            Require(credit >= 7.19 && credit < 7.51 && State(p).SequenceEqual(State(paid)) &&
+                State(p).SequenceEqual(State(copy)), "Wrong rush credit.");
             var dive = new Dive(88, 1200, p.Exchange);
             for (int t = 0; t < 95; t++) dive.Step(new(Vector2.UnitX, Pour: 1));
             Dive next = Dive.Load(dive.Save(), copy.Exchange);
             Require(next.Thread > 0, "Dry thread.");
             while (!dive.Done) { dive.Step(default); next.Step(default); }
             Require(next.Save().SequenceEqual(dive.Save()), "Changed descent.");
-            Console.WriteLine($"  {p.Exchange.Most:F0} full resisted, spent caught, resumed {took:F4} incl. ordinary draw, thread {next.Thread}");
+            Console.WriteLine($"  {p.Exchange.Most:F0} full resisted, spent caught, resumed {took:F4} incl. ordinary draw, credit {credit:F4}, thread {next.Thread}");
         }
     }
 

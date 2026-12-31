@@ -1,4 +1,5 @@
 using System.Numerics;
+using SecretGame.Core.Bots;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Lands;
@@ -95,6 +96,94 @@ public class SlopeTests
         p.Step(Look);
         Assert.True(p.Who.Slope.Inside);
         return p;
+    }
+
+    [Theory, InlineData(1), InlineData(2), InlineData(5)]
+    public void Raise_a_step_spend_on_a_bank_then_take_the_flow_through_a_visit_and_both_parts_of_a_dive(int seed)
+    {
+        var (key, form) = new Voyage((ulong)seed)[0];
+        var shard = LandMaker.Make(key, form);
+        var p = new Playing(shard.Land, shard.Start.X, shard.Start.Y, facing: shard.Facing, seed: (ulong)seed);
+        p.For(1.6f);
+        long all = p.Everything;
+        p.For(1.14f, new(default, Pour: 1));
+        int pot = p.Who.Aim.Into;
+        Assert.True(pot >= 0, "Lost the pot");
+        p.For(1.8f);
+        var jar = p.Land.Sinkers.All[pot];
+        var hands = new Tinker(p);
+        hands.Go(new(jar.At.X, jar.At.Z), 4f, 2);
+        hands.Wait(0.4f);
+        hands.Face(new(jar.At.X, jar.At.Z));
+        float low = jar.At.Y;
+        long held = jar.Held;
+        double before = p.Who.Slope.Earned;
+        p.For(1.1f, new(default, Draw: 1));
+        p.For(1.2f);
+        Assert.True(jar.Held < held && jar.At.Y > low + 0.05f, $"held {held} to {jar.Held}, height {low} to {jar.At.Y}");
+        Assert.True(p.Who.Slope.Earned > before, "No gain");
+        Assert.Equal(all, p.Everything);
+        Tinker t = new(p);
+        t.Feed(Gift.Leap, 0.26f);
+        var q = Again(p);
+        foreach (Playing trial in new[] { p, q })
+        {
+            var bot = new Tinker(trial);
+            bot.Feed(Gift.Leap, 1);
+            bot.Wait(2.5f);
+            Assert.True(trial.Who.Slope.Has(Gift.Leap), $"Water {trial.Who.Slope.Spent}, filled {trial.Who.Slope.Fill(Gift.Leap)}");
+            bot.CallBack(0.6f);
+            Assert.Equal(0, trial.Who.Slope.Awake);
+            bot.Rain();
+            bot.Feed(Gift.Hoist, 0.6f);
+            bot.LookWithin();
+        }
+        Assert.Equal(State(p), State(q));
+        p.Fray.Depart();
+        var old = JourneyFile.ReadPlace(JourneyFile.WritePlace(Saved.Take(shard, p.Fray, false)));
+        var fly = new Dive(key, 1200, p.Exchange);
+        for (int i = 0; i < 100; i++) fly.Step(new(default, Pour: 1));
+        foreach (bool caught in new[] { false, true })
+        {
+            if (caught) while (!fly.Caught) fly.Step(default);
+            var j = JourneyFile.Read(JourneyFile.Write(new((ulong)seed, 0, key, form, 0,
+                caught ? Passage.Approaching : Passage.Free, 10, [], State(p), null, null, fly.Save()), 1));
+            var resumed = new Playing(Floor(), 0, 0);
+            Fields.Read(j.Player, s => resumed.Fray.Keep(s));
+            Assert.Equal(fly.Save(), Dive.Load(j.Air!, resumed.Exchange).Save());
+            Assert.Equal(State(p), State(resumed));
+            resumed.Enter(old.Shard.Land, shard.Start.X, shard.Start.Y);
+            old.Restore(resumed.Fray, false);
+            Assert.Equal(p.Who.Slope.Spent, resumed.Who.Slope.Spent);
+            Assert.Equal(p.Who.Slope.Hill!.Grid.Fingerprint(), resumed.Who.Slope.Hill!.Grid.Fingerprint());
+            Assert.Equal(p.Who.Practice.Done(Use.Draw), resumed.Who.Practice.Done(Use.Draw));
+        }
+    }
+
+    [Theory, InlineData(Piece.Wick), InlineData(Piece.Yoke)]
+    public void A_draw_earns_only_what_arrived_through_each_fitting(Piece piece)
+    {
+        var land = Floor();
+        if (piece == Piece.Wick) land.Pour(0, -5, 1.6f, land.Grid.UnitsOf(21));
+        var p = new Playing(land, 0, 0, weight: 0.2f);
+        p.Who.Practice.TryOn([piece], 1);
+        p.For(0.3f);
+        if (piece == Piece.Yoke) p.Fray.Add(Kind.Toller, 0, 4.6f, 0.75f, true, MathF.PI);
+        long all = p.Everything, held = p.Exchange.Carried;
+        Wish draw = new(default, piece == Piece.Wick ? Deeds.Gear : Deeds.None, Draw: 1);
+        p.For(0.24f, draw);
+        var other = Again(p);
+        foreach (var trial in new[] { p, other })
+        {
+            trial.For(0.16f, draw);
+            trial.Fray.Depart();
+            Assert.True(trial.Exchange.Carried > held);
+            Assert.True(trial.Who.Practice.Done(piece) > 8);
+            double taken = trial.Land.Grid.CubicMetresOf(trial.Exchange.Carried - held);
+            Assert.Equal(taken * (piece == Piece.Wick ? 0.22 : 0.45 * 1.5), trial.Who.Slope.Earned, 4);
+            Assert.Equal(all, trial.Everything);
+        }
+        Assert.Equal(State(p), State(other));
     }
 
     [Theory, InlineData(1), InlineData(5), InlineData(77), InlineData(2), InlineData(7), InlineData(11)]

@@ -264,6 +264,7 @@ public sealed partial class Somebody
     private void Shed()
     {
         (Left, Stays) = (Body.At, _fight.Cheats);
+        if (Slope.Has(Gift.Decoy)) Stays += 0.18f;
         Vector2 way = Body.Ahead;
         Exchange.Lose(MathF.Min(_fight.Sheds, _fight.ShedsShare * Exchange.Content), Body.At + new Vector3(0f, 0.9f, 0f), new Vector3(-way.X, 1.2f, -way.Y), 0.7f);
     }
@@ -286,6 +287,7 @@ public sealed partial class Somebody
         Hoisted = 0f;
         if (Body.OnGround || Body.Stance == Stance.Slam || lost == 0f) return;
         float up = hoist * Heavy * lost / Mass;
+        if (up > 0 && Pouring > 0 && Slope.Has(Gift.Hoist)) up *= 1.36f;
         Body.Shove(Vector3.Zero, new Vector3(0f, up, 0f));
         Hoisted = Math.Clamp(up / (plain * Body.StepSeconds), 0f, 1f);
     }
@@ -306,6 +308,7 @@ public sealed partial class Somebody
             if (room <= 0f) return;
             way /= far;
             float closing = Vector3.Dot(Body.Speed - s.Speed, way), much = pull * wish.Draw * MathF.Min(room, 1f) * Math.Clamp(1f - closing / quick, 0f, 1f) * Body.StepSeconds;
+            if (Slope.Has(Gift.Tow)) much *= 1.7f;
             Exchange.Push(k, way * -much);
             if (!Body.OnGround) Body.Shove(Vector3.Zero, way * (much / Mass));
             return;
@@ -356,7 +359,7 @@ public sealed partial class Somebody
             float force = Slam(Body.Impact, w);
             // Fluid that stands near by is thrown back too, even if the place itself is dry.
             Exchange.Press(at, 1.5f + 2.6f * force, 1.6f + 9f * force, 5);
-            if (bare) Exchange.Dent(at, 0.6f + 1.35f * force, 2f * MathF.Pow(force, 1.2f), 4);
+            if (bare) Exchange.Dent(at, 0.6f + 1.35f * force, (Slope.Has(Gift.Quarry) ? 3f : 2f) * MathF.Pow(force, 1.2f), 4);
             Shake(at, force);
         }
         else if ((news & Tidings.Landed) != 0 && Landing(Body.Impact, w) is var force && force > 0f)
@@ -376,7 +379,13 @@ public sealed partial class Somebody
         if (!Ground.Land.Has(at.X, at.Y) || Swing.Bob.Y - Ground.Land.GroundAt(at.X, at.Y) > 1.2f) return;
         Exchange.Press(at, 0.9f + 1.2f * w, 0.6f + 3.4f * w, 3);
         if (Ground.On(at.X, at.Y) is var on && on >= 0) Exchange.Push(on, new Vector3(0f, -4f - 9f * w, 0f) * Mass * 0.4f);
-        else Exchange.Dent(at, 0.45f + 0.6f * w, 0.10f + 0.65f * w * w, 2);
+        else
+        {
+            Exchange.Dent(at, 0.45f + 0.6f * w, 0.10f + 0.65f * w * w, 2);
+            if (Slope.Has(Gift.Split))
+                for (int i = 1; i <= 4; i++)
+                    Exchange.Dent(at + Body.Ahead * (0.65f * i), 0.55f, 0.17f + 0.3f * w, i);
+        }
         Shake(at, 0.12f + 0.34f * w);
     }
 
@@ -481,8 +490,10 @@ public sealed partial class Somebody
         Exchange.Want(new Order
         {
             Hand = hand, Stage = stage,
-            Pour = Pouring * (1f + 0.17f * Practice.Ease(Use.Pour)), From = right, Speed = _aim.Speed, Seconds = _aim.Seconds,
-            Draw = (_aim.Out >= 0 ? Drawing * _fight.Drains : Drawing) * (1f + 0.18f * Practice.Ease(Use.Draw)),
+            Pour = Pouring * (1f + 0.17f * Practice.Ease(Use.Pour) + (Slope.Has(Gift.Pour) ? 0.21f : 0)),
+            From = right, Speed = _aim.Speed, Seconds = _aim.Seconds,
+            Draw = (_aim.Out >= 0 ? Drawing * _fight.Drains * (Slope.Has(Gift.Siphon) ? 1.22f : 1f) : Drawing)
+                * (1f + 0.18f * Practice.Ease(Use.Draw) + (Slope.Has(Gift.Draw) ? 0.15f : 0)),
             Source = _aim.Source, Of = _aim.Of, HandL = left, HandR = right,
             Out = Known(_aim.Out, out Other one) ? one.Exchange : null,
             Rides = Rides, Off = Rides < 0 ? default : Off(Rides),

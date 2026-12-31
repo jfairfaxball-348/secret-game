@@ -343,6 +343,10 @@ switch ($command) {
         Build-Kit
         & $KitExe practice @rest; exit $LASTEXITCODE
     }
+    'slope' {
+        Build-Kit
+        & $KitExe slope @rest; exit $LASTEXITCODE
+    }
     'spar'   {
         # .\sg spar [--fights=12] [--seed=1] [--only=NAME] [--tell=0] [--each] [--toys], or on lands that were made: --made=26 [--from=1] [--form=NAME] [--each] [--tell]
         # Lets bots fight, three that do it more or less well and some that do one thing over and over. Fails if better is not clearly better, or if one habit wins everywhere.
@@ -409,6 +413,7 @@ switch ($command) {
   .\sg interrupt  cut off exported play and check recovery  --count=100 --mode=walk|travel|edge --seed=9
   .\sg match      compare two staged records at the same time  101 102
   .\sg hands      keys and controller do the same
+  .\sg slope      compare different habits with the same hands
   .\sg react      how soon a press is answered       --react=20 --rates=60,30
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
   .\sg lands      make many grounds and draw maps     NAME --seeds=24 --from=1 --form=all

@@ -30,6 +30,29 @@ public sealed class Tinker(Playing play, ulong seed = 1)
 
     public void Wait(float seconds) => Play.For(seconds);
 
+    public void LookWithin() => Play.Step(new(default, Deeds.Depths, Deeds.Depths));
+
+    /// <summary>Choose by the mark at the head of the stream and the side of
+    /// the dam, as on the page. No access to cell heights or incoming flows.</summary>
+    public void TurnTo(Gift mark)
+    {
+        Slope s = Play.Who.Slope;
+        if (!s.Inside) LookWithin();
+        if (!s.Inside) throw new InvalidOperationException("Could not stand and look.");
+        var r = s.Hill!.Rivers.Single(a => a.First == (Gift)((int)mark / 3 * 3));
+        Play.Step(new(r.Axis with { Y = -r.Axis.Y }));
+        if (mark == r.Gives(s.Blocked(s.Way))) Play.Step(new(default, Deeds.Strike, Deeds.Strike));
+    }
+
+    public void Feed(Gift mark, float seconds, float force = 1)
+    {
+        TurnTo(mark);
+        Play.For(seconds, new(default, Pour: force));
+    }
+
+    public void CallBack(float seconds) => Play.For(seconds, new(default, Draw: 1));
+    public void Rain() => Play.For(1.4f, new(default, Deeds.Heavy));
+
     /// <summary>Goes there. Returns whether it got there in time.</summary>
     public bool Go(Vector2 to, float near = 1.2f, float patience = 45f)
     {
