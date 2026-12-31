@@ -19,6 +19,19 @@ public sealed class OnlookerTests
         return (body, eye);
     }
 
+    [Fact]
+    public void Idle_hands_write_the_same_zero_as_an_idle_bot_at_any_bearing()
+    {
+        var eye = new Onlooker(Sun);
+        for (int i = 0; i < 32; i++)
+        {
+            eye.Begin(new Body(), MathF.Tau * i / 32);
+            Vector2 idle = eye.Meant(default);
+            Assert.Equal(0, BitConverter.SingleToInt32Bits(idle.X));
+            Assert.Equal(0, BitConverter.SingleToInt32Bits(idle.Y));
+        }
+    }
+
     private static bool Sees(IGround ground, Vector3 from, Vector3 to)
     {
         for (int i = 0; i <= 200; i++)

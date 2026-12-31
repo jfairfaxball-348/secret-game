@@ -37,6 +37,29 @@ public sealed record Palette(string Name)
         Glow = new(0.74f, 0.86f, 0.88f),
     };
 
+    /// <summary>The first glimpse of Quarter. Iron dust over ink, the same cold silver.</summary>
+    public static readonly Palette Quarter = new("quarter")
+    {
+        High = new(0.028f, 0.012f, 0.028f),
+        Mist = new(0.205f, 0.088f, 0.062f),
+        Deep = new(0.011f, 0.004f, 0.014f),
+        Veil = new(0.42f, 0.23f, 0.16f),
+        Shapes = new(0.49f, 0.35f, 0.28f),
+        Sun = new(2.59f, 2.02f, 1.76f),
+        Bone = new(0.39f, 0.195f, 0.121f),
+        Slate = new(0.049f, 0.030f, 0.048f),
+        Dust = new(0.46f, 0.31f, 0.215f),
+        Glow = Half.Glow,
+        Shades =
+        [
+            (new(0.39f, 0.195f, 0.121f), new(0.049f, 0.030f, 0.048f), new(0.46f, 0.31f, 0.215f)),
+            (new(0.29f, 0.12f, 0.074f), new(0.052f, 0.04f, 0.057f), new(0.41f, 0.23f, 0.14f)),
+            (new(0.23f, 0.164f, 0.16f), new(0.045f, 0.034f, 0.05f), new(0.42f, 0.26f, 0.20f)),
+        ]
+    };
+
+    public static Palette At(bool below) => below ? Quarter : Half;
+
     /// <summary>The rock and what lies on it, in several shades that go together. Every land has one of them, so that no two that are seen one after the other look quite alike.</summary>
     private (Vector3 Bone, Vector3 Slate, Vector3 Dust)[] Shades { get; init; } =
     [
@@ -66,18 +89,23 @@ public sealed record Palette(string Name)
         RenderingServer.GlobalShaderParameterSet("dust", dust);
     }
 
+    private static readonly StringName SkyHigh = "sky_high", SkyMist = "sky_mist", SkyDeep = "sky_deep",
+        SkyVeil = "sky_veil", ShapeTint = "shape_tint", SunTint = "sun_tint", GlowTint = "glow_tint";
+
+    public void Towards(Palette next, float share)
+    {
+        RenderingServer.GlobalShaderParameterSet(SkyHigh, High.Lerp(next.High, share));
+        RenderingServer.GlobalShaderParameterSet(SkyMist, Mist.Lerp(next.Mist, share));
+        RenderingServer.GlobalShaderParameterSet(SkyDeep, Deep.Lerp(next.Deep, share));
+        RenderingServer.GlobalShaderParameterSet(SkyVeil, Veil.Lerp(next.Veil, share));
+        RenderingServer.GlobalShaderParameterSet(ShapeTint, Shapes.Lerp(next.Shapes, share));
+        RenderingServer.GlobalShaderParameterSet(SunTint, Sun.Lerp(next.Sun, share));
+        RenderingServer.GlobalShaderParameterSet(GlowTint, Glow.Lerp(next.Glow, share));
+    }
+
     public void Apply()
     {
-        void Set(string name, Vector3 v) => RenderingServer.GlobalShaderParameterSet(name, v);
-        Set("sky_high", High);
-        Set("sky_mist", Mist);
-        Set("sky_deep", Deep);
-        Set("sky_veil", Veil);
-        Set("shape_tint", Shapes);
-        Set("sun_tint", Sun);
-        Set("bone", Bone);
-        Set("slate", Slate);
-        Set("dust", Dust);
-        Set("glow_tint", Glow);
+        Towards(this, 0);
+        Tint(null);
     }
 }

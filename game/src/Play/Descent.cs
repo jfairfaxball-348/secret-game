@@ -108,9 +108,9 @@ public sealed partial class Descent : Node3D
         Draw(dive, 0f, 0f);
     }
 
-    public void Offer(int side, Shard shard)
+    public void Offer(int side, Shard shard, Palette palette)
     {
-        _below[side].Take(shard);
+        _below[side].Take(shard, palette);
         _seen = side == 2;
     }
 

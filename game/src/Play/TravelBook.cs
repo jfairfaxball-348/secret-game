@@ -65,7 +65,7 @@ internal sealed class TravelBook(string path, bool pulse)
         Console.Error.WriteLine(FormattableString.Invariant($"restored {Began:R}"));
     }
 
-    public Visit? Offer(ulong from, int which) => Journey.Return(_past, from, which);
+    public Visit[] Past => _past;
     public Place Earlier(Visit visit) => _journal.Earlier(visit);
 
     private void Queue(Action write)
@@ -74,10 +74,10 @@ internal sealed class TravelBook(string path, bool pulse)
         _writing = Task.Run(async () => { await previous.ConfigureAwait(false); write(); });
     }
 
-    public void Leave(Shard shard, Player player, int which)
+    public void Leave(Shard shard, Player player, int which, bool below)
     {
         Place place = Place.Take(shard, player.Fray, false);
-        var visit = new Visit(Guid.NewGuid(), shard.Seed, shard.Form, which, shard.Land.Remains.Count);
+        var visit = new Visit(Guid.NewGuid(), shard.Seed, shard.Form, which, shard.Land.Remains.Count, below);
         _past = [.. _past.Where(p => p.Seed != shard.Seed), visit];
         _departure = player.Save(true);
         Queue(() => _journal.Store(visit, place));
@@ -93,7 +93,7 @@ internal sealed class TravelBook(string path, bool pulse)
     public void Finish() => _writing.GetAwaiter().GetResult();
 
     public void Record(ulong seed, int which, ulong from, Form form, int side, Passage phase, Player player,
-        LandView view, Shard? shard, double delta, bool final)
+        LandView view, Shard? shard, double delta, bool final, int first, bool opened, bool below)
     {
         Seconds += Math.Min(delta, 0.1);
         Dive? flight = player.Air?.Flight;
@@ -117,7 +117,8 @@ internal sealed class TravelBook(string path, bool pulse)
             _buffer = here.Shard.Land;
         }
         var page = new Journey(seed, which, from, form, side, phase, Seconds, _past,
-            flight == null ? player.Save(false) : _departure!, here, time, player.Air?.Flight != null ? player.Air.Save() : null, player.Fray.Origin.Save());
+            flight == null ? player.Save(false) : _departure!, here, time, player.Air?.Flight != null ? player.Air.Save() : null,
+            player.Fray.Origin.Save(), first, opened, below);
         Queue(() => _journal.Save(page));
         Writes++;
         if (final) Finish();

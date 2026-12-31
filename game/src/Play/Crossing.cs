@@ -26,7 +26,10 @@ public sealed partial class Crossing : Node
     private int _side = -1;
     private Shard? _current;
     private readonly TravelBook? _book;
-    private Visit? _offer;
+    private Destinations _offers;
+    private readonly bool _trial;
+    private int _first = Voyage.FirstOffer;
+    private bool _opened, _below, _entering;
     private Journey? _opening;
     private readonly Vector3 _sun;
     private readonly Helper _maker;
@@ -56,8 +59,9 @@ public sealed partial class Crossing : Node
     public int Doing => _phase == Phase.Goes ? 2 : _maker.Busy && !_maker.Ready ? 1 : Player?.Air?.Flight != null ? 3 : 0;
     public bool Hands => _phase == Phase.Goes || _stages;
 
-    public Crossing(ulong seed, Vector3 sun, string? book, bool pulse)
+    public Crossing(ulong seed, Vector3 sun, string? book, bool pulse, bool trial)
     {
+        _trial = trial;
         (_seed, _voyage, _sun) = (seed, new Voyage(seed), sun);
         if (book != null) _book = new TravelBook(book, pulse);
         _maker = new Helper("next land", Make);
@@ -85,25 +89,28 @@ public sealed partial class Crossing : Node
             _opening = j;
             _seed = j.Seed;
             _voyage = new Voyage(_seed);
+            (_first, _opened, _below) = (j.FirstOffer, j.Opened, j.Below);
             if (j.Air != null)
             {
                 three = true;
                 departure = j.Departures;
-                _offer = _book.Offer(j.From, departure);
+                _offers = Destinations.Choose(_voyage, _book.Past, j.From, departure, _opened, _first);
             }
         }
         for (int k = 0; k < (three ? 3 : 1) && !_quitting; k++)
         {
             ulong began = Time.GetTicksUsec();
-            Place? saved = three && k == 0 && _offer != null ? _book!.Earlier(_offer) : _opening?.Here;
+            Place? saved = three && _offers.Earlier(k) is { } visit ? _book!.Earlier(visit) : _opening?.Here;
+            bool sounding = three ? k == 1 && _offers.Sounding : !alone && _trial;
             var (seed, form) = three ? _voyage.Below(departure, k) : _voyage[departure + 1];
-            Shard shard = saved?.Shard ?? LandMaker.Make(seed, form, again: Rubbish.Quiet);
+            Shard shard = saved?.Shard ?? (sounding ? Sounding.Make(_voyage.SoundingSeed)
+                : LandMaker.Make(seed, form, again: Rubbish.Quiet));
             if (_quitting) return;
             Rubbish.Quiet();
             _stages = true;
             // Only an actual return lets the old site run on. Resuming must not advance it at all.
             Staged staged = new(shard.Land, _sun, _opening?.Here != null ? 0 : Staged.Falls, alone);
-            if (three && saved != null) shard.FaceLastSite(staged.Seen);
+            if (three && k == 0 && saved != null) shard.FaceLastSite(staged.Seen);
             _stages = false;
             var find = saved == null ? Find.On(shard, departure + 1) : default;
             _made[k] = new Made(shard, staged, (Time.GetTicksUsec() - began) / 1000.0, saved, find);
@@ -125,12 +132,15 @@ public sealed partial class Crossing : Node
         {
             Phase.Comes => Passage.Approaching, Phase.Goes => Passage.Changing, _ => Passage.Free
         };
-        _book.Record(_seed, Which, _from, _form, flight?.Near ?? _side, phase, Player, View, _current, delta, final);
+        _book.Record(_seed, Which, _from, _form, flight?.Near ?? _side, phase, Player, View, _current, delta, final,
+            _first, _opened, _below);
     }
 
     public void Report(Godot.Collections.Dictionary facts)
     {
         facts["departure"] = Which;
+        facts["below"] = _below;
+        facts["opened"] = _opened;
         facts["side"] = Player?.Air?.Flight?.Near ?? _side;
         if (_book == null) return;
         facts["visits"] = _book.Visits;
@@ -152,7 +162,8 @@ public sealed partial class Crossing : Node
                     if (!View.Asleep) return;
                     int side = Route.Length == 0 ? -1 : Route[Which % Route.Length] - '0';
                     Player.Fray.Depart();
-                    _book?.Leave(_current!, Player, Which);
+                    if (_current!.Sounding && Player.Fray.Guardian?.Phase == Measure.Still) _opened = true;
+                    _book?.Leave(_current, Player, Which, _below);
                     Player.Leave(Voyage.Air(_from), Drop > 0 ? Drop : _voyage.Distance(Which), side);
                     _phase = Phase.Falls;
                     return;
@@ -166,9 +177,10 @@ public sealed partial class Crossing : Node
                     // The rehearsal land shares the cast. Let its last Act finish
                     // before replacing those vessels with the ones in the file.
                     View.Settle();
+                    Palette.At(_below).Apply();
                     Player!.Resume(open);
                     _book!.Check(open, Player, View);
-                    for (int i = 0; i < 3; i++) Player.Air!.Offer(i, _made[i]!.Shard);
+                    Offer(Player.Air!);
                     Player.Air!.Redraw(Player.Eye.ShakeShare);
                     _opening = null;
                     _phase = Phase.Falls;
@@ -186,11 +198,12 @@ public sealed partial class Crossing : Node
                 {
                     if (!_maker.Ready && !Exact) return;
                     _maker.Finish();
-                    for (int i = 0; i < 3; i++) air.Offer(i, _made[i]!.Shard);
+                    Offer(air);
                 }
                 if (air.Flight!.Caught) Enter(air.Flight.Near);
                 break;
             case Phase.Goes:
+                ChangeLight();
                 if (View.Enters) return;
                 Made here = _made[_pick]!;
                 Told.Add(FormattableString.Invariant($"{here.Shard.Form} {here.Shard.Seed}: made in {here.Took:F0} ms at try {here.Shard.Tries}, entered in {(Time.GetTicksUsec() - _left) / 1000.0:F0} ms"));
@@ -208,6 +221,7 @@ public sealed partial class Crossing : Node
                 else Land();
                 break;
             case Phase.Comes:
+                ChangeLight();
                 Dive dive = Player!.Air!.Flight!;
                 if (!dive.Done) return;
                 Dives.Add(Describe(dive));
@@ -218,12 +232,27 @@ public sealed partial class Crossing : Node
 
     public static string Describe(Dive dive) => FormattableString.Invariant($"{dive.Down:F1}/{dive.Distance:F0} m in {dive.Time:F3} s, side {dive.Near}, {dive.Speed:F2} m/s, {dive.Blows} blows, weight {dive.Weight:F3}, line {dive.String:F3}, {dive.StepsHeld} steps held");
 
+    private void Offer(Descent air)
+    {
+        for (int i = 0; i < 3; i++)
+            air.Offer(i, _made[i]!.Shard, Palette.At(_offers.Below(i, _opened)));
+    }
+
+    private void ChangeLight()
+    {
+        if (_below != _entering && Player?.Air?.Flight is { } dive)
+            Palette.At(_below).Towards(Palette.At(_entering), Math.Min(1, dive.Guided * 1.4f));
+    }
+
     private void Enter(int pick)
     {
+        _entering = Player?.Air?.Flight != null ? _offers.Below(pick, _opened) : _below;
         (_phase, _pick, _left) = (Phase.Goes, pick, Time.GetTicksUsec());
         Made made = _made[pick]!;
         View.Enter(made.Staged, () =>
         {
+            if (Player?.Air?.Flight == null) Palette.At(_entering).Apply();
+            Palette.At(_entering).Tint(made.Shard.Seed);
             Settle(made.Shard, made.Saved, _opening?.Here != null);
             if (Player != null && made.Saved == null) Player.Fray.Who.Find = made.Find;
         });
@@ -252,7 +281,8 @@ public sealed partial class Crossing : Node
             _book?.Arrived();
         }
         (_phase, _here, _from, _form) = (Phase.Stays, 0, shard.Seed, shard.Form);
-        _offer = _book?.Offer(_from, Which);
+        _below = _entering;
+        _offers = Destinations.Choose(_voyage, _book?.Past ?? [], _from, Which, _opened, _first);
         _maker.Start();
     }
 }

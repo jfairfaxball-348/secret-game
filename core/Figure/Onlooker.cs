@@ -59,7 +59,7 @@ public sealed partial class Onlooker
     public Onlooker(Vector3 sun) => _sun = Vector2.Normalize(new Vector2(sun.X, sun.Z));
 
     /// <summary>The direction on the land that is meant by left and right, up and down on a stick or on keys.</summary>
-    public Vector2 Meant(Vector2 stick) => Right * stick.X + Ahead * stick.Y;
+    public Vector2 Meant(Vector2 stick) => stick == default ? default : Right * stick.X + Ahead * stick.Y;
 
     /// <summary>Begins anew, looking in this direction, in radians from z towards x.</summary>
     public void Begin(Body body, float yaw, bool fromDive = false)

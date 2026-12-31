@@ -54,6 +54,22 @@ public sealed record Journey(ulong Seed, int Departures, ulong From, Form Form, 
     }
 }
 
+/// <summary>Make the same three choices before takeoff and on reopening a flight.
+/// The next lands can be prepared while the fight is still undecided. Only
+/// fresh lands change depth with the result. Visits always keep their own.</summary>
+public readonly record struct Destinations(Visit? Left, bool Sounding, Visit? Middle)
+{
+    public static Destinations Choose(Voyage voyage, Visit[] past, ulong from, int departure, bool opened, int first)
+    {
+        bool centre = voyage.Offers(departure, from, opened, first);
+        return new(Journey.Return(past, from, departure, centre ? voyage.SoundingSeed : null), centre,
+            centre ? Array.Find(past, p => p.Seed == voyage.SoundingSeed) : null);
+    }
+
+    public Visit? Earlier(int side) => side == 0 ? Left : side == 1 ? Middle : null;
+    public bool Below(int side, bool opened) => Earlier(side)?.Below ?? (opened && !(side == 1 && Sounding));
+}
+
 public static class JourneyFile
 {
     // Version two adds the traveller's origin outside both places and flights.

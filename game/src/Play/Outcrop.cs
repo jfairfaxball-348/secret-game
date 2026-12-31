@@ -30,7 +30,7 @@ internal sealed partial class Outcrop : MeshInstance3D
         CastShadow = ShadowCastingSetting.Off;
     }
 
-    public void Take(Shard shard)
+    public void Take(Shard shard, Palette palette)
     {
         var land = shard.Land;
         var grid = land.Grid;
@@ -43,7 +43,7 @@ internal sealed partial class Outcrop : MeshInstance3D
             }
         _image.SetData(Size, Size, false, Image.Format.Rgbaf, _data);
         _map.Update(_image);
-        _look.SetShaderParameter(Shade, Palette.Half.Shade(shard.Seed).Bone);
+        _look.SetShaderParameter(Shade, palette.Shade(shard.Seed).Bone);
         Cut = null;
         if (land.Remains.Count > 0)
         {

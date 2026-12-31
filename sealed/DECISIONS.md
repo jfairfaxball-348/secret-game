@@ -157,6 +157,8 @@ Tried in S07 and dropped: basins on the `Stair`, which ran over into loose matte
 132. **S14. One fixed end, one free.** The Sounder has driven its foot into a bowl so many times that there are two holes clear through the back of it. The flanges take a footstep. One thread runs down through its great moving point to where that point will fall. When it falls, it takes back what it beats out of a body, to the last drop that fits. Its own weight is all there is to beat.
 133. **S14. Take, give, take.** Draining or beating out what is in the bowl lifts its ribs clear. Then it scores the ground sideways. Pour enough into it to make it come down again. Its foot gives, and it stitches faster until the last of its weight is taken or it breaks full. Keep the new stream beds and the stump. Let the air go quiet for two seconds, with its clock still running.
 
+134. **S14. One Bowl per voyage.** From the sixth departure on, pass it in the middle or fall to it. A half-finished fight and the cuts in the ground wait there. Step off it after the foot parts and the lands beneath have the light of Quarter. Keep the old light when one falls back to an old place. The first light changes on the way through the air. Leave new forms and rules to Session 18.
+
 ## Tools installed
 
 All of these are portable copies inside `.local/`. `.\sg setup` fetches the first three; the build fetches the rest.

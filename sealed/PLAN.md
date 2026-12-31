@@ -349,7 +349,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The second depth: palette, land forms, its changed physical rule, four new Unmoored behaviours.
 - Its guardian.
 - The turn: returning to an old land and finding it inhabited.
-- *From Session 07:* what makes a depth is in four places: which forms there are (`Forms`), their shades (`Palette.Tint`, chosen in `PlayScene.Tint`), who lies where (`Lairs`) and in which order they come (`Voyage`). None of them knows of depths yet. Give them one number, and keep that of Half as it is, or every saved number becomes another land.
+- *From Sessions 07 and 14.* The thread already takes the sky through to rust and ink, with three shades for the ground. `Crossing` and `Destinations` remember which lands are below. Keep their old light on returns. `Forms`, `Lairs` and `Voyage` still use Half's tables everywhere. Preserve their numbers and the three lands offered in a saved flight. The maker starts work before a fight ends, so prepare for either outcome or start a second batch on victory.
 
 **Done when**
 

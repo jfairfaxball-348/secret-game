@@ -14,3 +14,4 @@ Everything not listed here was made for this project. Outside assets must be CC0
 | `core/Figure/Watershed.cs`, `game/shaders/inside.gdshader`, `game/src/Play/InnerView.cs`, `Sketch.cs` | Original relief from the live grid, clay strata, wet metal, rain, cut marks and hand drawings generated in code with existing strokes and glyphs | Project | Original | 13 |
 | `core/Lands/Sounding.cs`, `core/Look/SounderGuise.cs`, `figure.gdshader`, `FoeView.cs`, `Traces.cs` | Original terrain, turned clay, flanges, hollow moving ribs, plummet and its projected shadow. Geometry and motion made in code. | Project | Original | 14 |
 | `core/Sound/Air.cs`, `game/src/Play/Breath.cs` | Two live inharmonic resonances, friction noise, impacts and silence in the existing synthesiser. No samples. | Project | Original | 14 |
+| `game/src/World/Palette.cs` | Original rust and ink palette for the way into Quarter, blended as the thread takes hold. | Project | Original | 14 |

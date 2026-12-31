@@ -70,7 +70,8 @@ public sealed partial class PlayScene : Node3D
     {
         _options = options;
         _first = Task.Run(First);
-        if (Travels) Crossing = new Crossing(options.Seed, Heavens.Towards, options.Book, options.Has("pulse"));
+        if (Travels) Crossing = new Crossing(options.Seed, Heavens.Towards, options.Book, options.Has("pulse"),
+            options.Has("sounding") && !options.Opening);
         _view = options.Numbers("view");
         _side = options.Numbers("side");
         _near = options.Text("near", "").Split('/', StringSplitOptions.RemoveEmptyEntries)
@@ -133,7 +134,7 @@ public sealed partial class PlayScene : Node3D
         Loading.Done("its look");
         var sinkers = new SinkerView(View, Heavens);
         View.AddChild(sinkers);
-        Tint();
+        Palette.Half.Tint(_shard?.Seed);
         Loading.Done("what stands on it");
         AddChild(_camera = new Camera3D { Fov = _options.Number("fov", 42f), Far = 1200f });
         if (sketch != null)
@@ -190,7 +191,6 @@ public sealed partial class PlayScene : Node3D
             Crossing.Settle = (shard, saved, resume) =>
             {
                 _shard = shard;
-                Tint();
                 sinkers.Take();
                 if (fray == null) return;
                 fray.Enter(shard.Land, shard.Seed);
@@ -243,18 +243,18 @@ public sealed partial class PlayScene : Node3D
         Player!.Begin(Of(0, start.X), Of(1, start.Y), Of(2, 45f), at.Length > 3 ? Mathf.DegToRad(at[3]) : _shard?.Facing ?? 0f);
     }
 
-    /// <summary>Gives the land they are on its own shade of rock.</summary>
-    private void Tint() => Palette.Half.Tint(_shard?.Seed);
 
     /// <summary>Somebody to play in the player's stead, if asked for: one who knows this land.</summary>
     private void Bot()
     {
         if (!_options.Has("bot")) return;
         string skill = _options.Text("bot", "average");
-        if (skill is "light" or "heavy" or "hasty")
+        if (skill is "light" or "heavy" or "hasty" or "pass")
         {
-            var hand = new SoundingHand(skill == "heavy", Hearing.Practised(), _options.Seed, skill == "hasty");
-            Player!.Led = hand.Decide;
+            var hand = new SoundingHand(skill is "heavy" or "pass", Hearing.Practised(), _options.Seed, skill == "hasty");
+            var leave = Diver.Leave(_options.Number("stay", 1.8f));
+            Player!.Led = fray => skill == "pass" && (fray.Guardian == null || fray.Guardian.Phase == Measure.Still)
+                ? leave(fray) : hand.Decide(fray);
             return;
         }
         if (skill == "new")

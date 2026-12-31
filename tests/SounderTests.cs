@@ -40,6 +40,36 @@ public class SounderTests
         }
     }
 
+    [Fact]
+    public void The_bowl_keeps_its_place_until_it_opens_and_the_older_bank_keeps_its_light()
+    {
+        Voyage voyage = new(34);
+        ulong bowl = voyage.SoundingSeed;
+        Visit first = new(Guid.NewGuid(), 6, Form.Shell, 4, 1);
+        Visit middle = new(Guid.NewGuid(), bowl, Form.Bowl, 6, 2);
+        Visit lower = new(Guid.NewGuid(), 8, Form.Stair, 9, 1, true);
+        var page = JourneyFile.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "data", "free-v4.land")))
+            with { Past = [first, middle, lower], Opened = true, Below = true, FirstOffer = 5 };
+        var saved = JourneyFile.Read(JourneyFile.Write(page, 31));
+        Assert.True(saved.Opened && saved.Below);
+        Assert.Equal(page.Past, saved.Past);
+        Destinations Options(int d, ulong from, bool opened = false) =>
+            Destinations.Choose(voyage, saved.Past, from, d, opened, saved.FirstOffer);
+        Assert.False(Options(4, 6).Sounding);
+        Assert.True(Options(5, 6).Sounding);
+        Assert.False(Options(6, bowl).Sounding);
+        var trying = Options(7, 8);
+        Assert.Equal(middle, trying.Earlier(1));
+        Assert.Equal(first, trying.Earlier(0));
+        var departing = Options(8, bowl);
+        Assert.False(departing.Below(1, false));
+        Assert.True(departing.Below(1, true));
+        Assert.False(departing.Below(0, true));
+        Assert.True(Options(9, bowl, true).Below(0, true));
+        Assert.False(Options(10, 8, true).Sounding);
+        Assert.True(Options(10, 8, true).Below(2, true));
+    }
+
     private static Playing On(Shard shard, float z = -6f, float weight = 0.5f)
     {
         var p = new Playing(shard.Land, 0, z, weight: weight, seed: shard.Seed);
