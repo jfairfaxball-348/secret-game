@@ -283,6 +283,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Build the guardian of Half: three phases, played on land that the fight reshapes.
 - Its arena, arrival, sound and silence, and what happens to the place afterwards.
 - The way down to Quarter.
+- *From Session 13.* Try the guardian with a dry slope, with several small pours and with one deep course. `sg slope` and `Tinker.Feed` make real examples. Keep the same practice history and encounter when comparing. Make a guardian under way count as a danger for `Fray.CanLook` even when the two are far apart. If a phase can be drained, account for the actual transfer in the existing settlement.
 - *From Session 10.* Give each phase a change that can be seen at both ends of the stream. Try the fight with the eye behind a raised limb and at the foot of a wall. A close draw that brings a lifted weight down is already a pleasure on the Toller. Give this one its own answer.
 - *From Session 06:* "A new foe" in `TECH.md` lists what one consists of. All of them are one mesh on bones, dressed in `figure`. Something ten times as large needs feet that are ground to stand on (`Footing` knows the tops of sinkers, which is the pattern), and its shape takes longer than 0.1 s to make. Weight is what decides fights here, so its phases could be how full it is.
 - *From Session 07:* its arena can be a form like the others (`Forms`), which then passes the same check, with `Lairs` told to leave it empty. `Voyage` decides when it comes.
@@ -315,6 +316,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 - Moor lands, let overflow feed those below, and rearrange them.
 - The view into the depths: a wordless vertical map that is lovely to look at.
+- *From Session 13.* Tab or the touchpad (`Depths`) opens the Inner Slope at rest. Give the map its own way in, perhaps a change of view from inside. Keep the direct way back, both-hand alteration and Gear. Test an old traveller with no inner water and a quit in each view.
 - Benefits and tensions that travel downstream.
 - The Chorus: spreading, efficient and eerie.
 - *From Session 09.* `Journey.Past` has the latest immutable visit per seed. `Here` takes precedence over an earlier visit to the same place. At present only places with a body are offered again. Keep a way back by the cut thread. When reclaiming space account for every one of the four generations and the writer in progress.

@@ -167,6 +167,31 @@ public sealed class ChoosingTests
         Assert.Empty(allowed);
     }
 
+    [Fact]
+    public void A_single_real_rest_invites_a_look_then_the_lesson_stays_learned()
+    {
+        var hint = new Hinting(new Preferences(new Bindings(Usual)));
+        foreach (var act in Hinting.Told.Where(a => a != Act.Depths)) hint.Learn(act);
+        var rest = new Doings(true, false, false, 0.5f, Within: true);
+        foreach (var busy in new[] { rest with { Moves = true }, rest with { Quiet = true },
+            rest with { Near = 6 }, rest with { Within = false }, rest with { Stands = false } })
+        {
+            for (int i = 0; i < 19; i++) hint.Step(0.1f, rest);
+            Assert.Null(hint.Now);
+            hint.Step(0.1f, busy);
+        }
+        for (int i = 0; i < 22; i++) hint.Step(0.1f, rest);
+        Assert.Equal(Act.Depths, hint.Now);
+        hint.Step(0.1f, rest with { Near = 4 });
+        Assert.Null(hint.Now);
+        for (int i = 0; i < 30; i++) hint.Step(0.1f, rest);
+        Assert.Equal(Act.Depths, hint.Now);
+        Assert.True(hint.Learn(Act.Depths));
+        Assert.True(hint.Did);
+        for (int i = 0; i < 1200; i++) hint.Step(0.1f, rest);
+        Assert.Null(hint.Now);
+    }
+
     private static List<(float At, Act? Now)> Play(Preferences preferences, float seconds, Func<float, Doings> who, Action<float, Hinting>? does = null)
     {
         var hinting = new Hinting(preferences);

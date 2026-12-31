@@ -3,6 +3,7 @@ using SecretGame.Core.Bots;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Lands;
+using SecretGame.Core.Look;
 using SecretGame.Core.Play;
 using SecretGame.Core.Saving;
 using Saved = SecretGame.Core.Saving.Place;
@@ -96,6 +97,71 @@ public class SlopeTests
         p.Step(Look);
         Assert.True(p.Who.Slope.Inside);
         return p;
+    }
+
+    [Fact]
+    public void Each_cup_has_its_own_short_drawable_name()
+    {
+        var names = Enum.GetValues<Gift>().Select(Slope.Label).ToArray();
+        Assert.Equal(24, names.Distinct().Count());
+        foreach (string label in names)
+        {
+            Assert.InRange(label.Split(' ').Length, 1, 5);
+            Assert.True(Letters.Has(label), label);
+        }
+    }
+
+    [Fact]
+    public void Three_channels_together_send_a_slip_jump_faster_and_higher_than_the_same_hands_after_rain()
+    {
+        var p = Filled(5, 26);
+        var t = new Tinker(p);
+        t.Feed(Gift.Vault, 3.7f);
+        t.Feed(Gift.Leap, 1);
+        t.Feed(Gift.Slip, 1);
+        t.Wait(6);
+        foreach (var gift in new[] { Gift.Vault, Gift.Leap, Gift.Slip }) Assert.True(p.Who.Slope.Has(gift), gift.ToString());
+        var q = Again(p);
+        new Tinker(q).Rain();
+        Assert.Equal(0, q.Who.Slope.Awake);
+        foreach (var play in new[] { p, q })
+        {
+            play.Step(Look);
+            play.For(0.1f, new(Vector2.UnitY, Deeds.Slip, Deeds.Slip));
+            Assert.Equal(Stance.Slip, play.Who.Body.Stance);
+            play.Step(new(Vector2.UnitY, Deeds.Jump, Deeds.Jump));
+            Assert.Equal(Stance.Air, play.Who.Body.Stance);
+        }
+        Assert.True(p.Who.Body.Level.Length() > 1.1f * q.Who.Body.Level.Length());
+        Assert.True(p.Who.Body.Speed.Y > q.Who.Body.Speed.Y + 3);
+        Assert.Equal(q.Everything, p.Everything);
+    }
+
+    [Fact]
+    public void The_hands_that_closed_it_must_let_go_even_across_a_quit()
+    {
+        var p = Filled(2);
+        p.Exchange.Carry(0.7f);
+        long held = p.Exchange.Carried;
+        var tick = p.Land.Grid.Steps;
+        var at = p.Who.Body.At;
+        p.Step(new(Vector2.UnitX, Deeds.Depths | Deeds.Strike, Deeds.Depths | Deeds.Strike, Pour: 1));
+        Assert.False(p.Who.Slope.Inside);
+        Assert.True(p.Who.Slope.Returning);
+        Assert.Equal(tick, p.Land.Grid.Steps);
+        Assert.Equal(at, p.Who.Body.At);
+        var copy = Again(p);
+        foreach (var play in new[] { p, copy })
+        {
+            play.For(0.8f, new(default, Deeds.Strike, Pour: 1));
+            Assert.False(play.Who.Swing.Busy);
+            Assert.Equal(held, play.Exchange.Carried);
+            play.For(0.1f);
+            Assert.False(play.Who.Slope.Returning);
+            play.For(0.35f, new(default, Pour: 1));
+            Assert.True(play.Exchange.Carried < held);
+        }
+        Assert.Equal(State(p), State(copy));
     }
 
     [Theory, InlineData(1), InlineData(2), InlineData(5)]

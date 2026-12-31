@@ -53,6 +53,13 @@ public sealed class Hinting(Preferences preferences)
 
     public void Step(float seconds, in Doings who)
     {
+        // A string of brief stops while travelling is not a rest. This
+        // invitation belongs to a quiet stretch with both hands free.
+        if (!Could(Act.Depths, who))
+        {
+            _could[Array.IndexOf(Told, Act.Depths)] = 0;
+            if (Now == Act.Depths) End(false);
+        }
         // In reach of something that will answer, let it speak before the general lessons.
         // Time looking elsewhere never counts towards it. Do not keep asking after it goes away.
         Invitation ahead = who.Stands ? who.Ahead : Invitation.None;
@@ -116,7 +123,7 @@ public sealed class Hinting(Preferences preferences)
         Act.Draw => Knows(Act.Up) && who.Wet && who.Weight < 0.85f && who.Near > Close,
         Act.Pour => Knows(Act.Jump) && !who.Wet && who.Weight > 0.3f && who.Near > Close,
         Act.Heavy => Knows(Act.Jump) && who.Weight > 0.3f,
-        Act.Depths => who.Within && !who.Quiet && !who.Moves && who.Near > Close,
+        Act.Depths => who.Within && !who.Quiet && !who.Moves && who.Near > Close && who.Ahead == Invitation.None,
         _ => false,
     };
 

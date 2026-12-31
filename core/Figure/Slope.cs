@@ -29,7 +29,7 @@ public sealed class Slope(ulong seed)
         Gift.Draw => "DRAW FASTER", Gift.Tow => "PULL POTS CLOSER", Gift.Siphon => "DRAIN FOES FASTER",
         Gift.Strike => "HIT HARDER", Gift.Lift => "TOSS FOES HIGHER", Gift.Split => "CRACK GROUND AHEAD",
         Gift.Root => "LESS KNOCKBACK", Gift.Shell => "SPILL LESS WHEN HIT", Gift.Recover => "RECOVER SOONER",
-        Gift.Run => "RUN FASTER", Gift.Wade => "WADE FASTER", Gift.Vault => "LEAP FROM A SLIP",
+        Gift.Run => "RUN FASTER", Gift.Wade => "WADE FASTER", Gift.Vault => "HIGHER SLIP LEAPS",
         _ => throw new ArgumentOutOfRangeException(nameof(gift))
     };
     public long Spent { get; private set; }

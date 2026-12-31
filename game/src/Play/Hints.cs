@@ -76,7 +76,8 @@ public sealed partial class Hints : CanvasLayer
             if (!known.Contains(Act.Pour) && body.Weight > 0.18f) ahead = Invitation.Spill;
             else if (!known.Contains(Act.Draw) && body.Weight < 0.85f) ahead = Invitation.Drink;
         }
-        bool within = !who.Hidden && !beside && !who.Swing.Busy && who.Slope.Water >= 1.5f && body.Stance == Stance.Stand;
+        bool within = !who.Hidden && !beside && use == Piece.None && !who.Swing.Busy && who.Choice == 0 &&
+            who.Reels <= 0 && pours <= 0 && who.Drawing <= 0 && who.Slope.Water >= 1.5f && body.Stance == Stance.Stand;
         _hinting.Step(seconds, new Doings(body.OnGround && body.Down <= 0f && body.Lost <= 0f, moves, wet, body.Weight, near, ahead, quiet, within));
         if (_hinting.Now is { } now)
         {

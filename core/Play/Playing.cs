@@ -59,6 +59,17 @@ public sealed class Playing
     /// <summary>A thirtieth of a second.</summary>
     public void Step(Wish wish)
     {
+        if (Who.Slope.Inside || (wish.Pressed & Deeds.Depths) != 0 && Fray.CanLook)
+        {
+            // Opening and closing both own the whole input frame. No order,
+            // interpolation or extra body steps sneak through on release.
+            for (int i = 0; i < Between; i++, wish = wish.Again)
+            {
+                Fray.Inward(wish);
+                if (!Who.Slope.Inside) break;
+            }
+            return;
+        }
         Before();
         for (int i = 0; i < Between; i++, wish = wish.Again)
         {
@@ -73,8 +84,10 @@ public sealed class Playing
         Before();
         for (int i = 0; i < Between; i++)
         {
-            Seen.Blend = (i + 1f) / Between;
+            bool inside = Who.Slope.Inside;
+            if (!inside) Seen.Blend = (i + 1f) / Between;
             Fray.Step(decide());
+            if (inside && !Who.Slope.Inside) break;
         }
     }
 

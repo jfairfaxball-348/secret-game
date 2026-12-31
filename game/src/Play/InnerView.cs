@@ -27,6 +27,7 @@ public sealed partial class InnerView : CanvasLayer
     private float _age, _beat;
     private int _last, _first = 4;
     private Watershed? _seen;
+    private bool _covered;
     private long _step = -1;
     private float _size;
     private readonly float[] _pulse = new float[24];
@@ -65,6 +66,7 @@ public sealed partial class InnerView : CanvasLayer
         if (rehearse) _first--;
         if (!_slope.Inside && !rehearse)
         {
+            Uncover();
             if (Visible) Visible = false;
             _age = 0;
             return;
@@ -76,7 +78,15 @@ public sealed partial class InnerView : CanvasLayer
         float seconds = (float)delta;
         _age += seconds;
         _beat += seconds;
-        _material.SetShaderParameter(Page, new Vector4(room.X / room.Y, _size / room.Y, _beat, rehearse ? 0f : Math.Min(1f, _age * 7f)));
+        float opacity = rehearse ? 0f : Math.Min(1f, _age * 7f);
+        _material.SetShaderParameter(Page, new Vector4(room.X / room.Y, _size / room.Y, _beat, opacity));
+        // Draw the land through the opening, then spare the cost of drawing
+        // it behind solid clay. All its materials stay alive and ready.
+        if (opacity == 1 && !_covered && !GetViewport().Disable3D)
+        {
+            GetViewport().Disable3D = true;
+            _covered = true;
+        }
         if (_slope.Hill is not { } hill) return;
         if (hill != _seen || hill.Grid.Steps != _step) Send(hill);
         var river = hill.Rivers[_slope.Way];
@@ -90,6 +100,15 @@ public sealed partial class InnerView : CanvasLayer
         _last = _slope.Awake;
         _sheet.QueueRedraw();
     }
+
+    private void Uncover()
+    {
+        if (!_covered) return;
+        GetViewport().Disable3D = false;
+        _covered = false;
+    }
+
+    public override void _ExitTree() => Uncover();
 
     private void Draw(Sheet sheet)
     {
