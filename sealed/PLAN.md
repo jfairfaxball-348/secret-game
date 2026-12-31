@@ -290,9 +290,9 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 **Done when**
 
-- [ ] The careful bot improves over repeated attempts, and the careless one does not get through by luck.
-- [ ] Every death can be traced to a readable cause.
-- [ ] It can be beaten both mostly light and mostly heavy.
+- [x] The careful bot improves over repeated attempts, and the careless one does not get through by luck.
+- [x] Every death can be traced to a readable cause.
+- [x] It can be beaten both mostly light and mostly heavy.
 
 ## Part four: the others
 
