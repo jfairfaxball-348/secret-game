@@ -241,6 +241,7 @@ public sealed partial class Crossing : Node
             Player!.Resume(open);
             _book!.Check(open, Player, View);
             View.Sleeps = Player.Away || Player.Fray.Origin.Aloft;
+            View.Held = Player.Fray.Who.Slope.Inside;
             _opening = null;
         }
         else

@@ -129,6 +129,21 @@ public sealed class Watershed
         }
     }
 
+    // The same rock is underneath. Reuse the large arrays and wash away the
+    // depth, motion and all previous cuts without generating another hill.
+    internal void Wash()
+    {
+        Array.Clear(_worn);
+        Array.Clear(_held);
+        _rock.CopyTo(Grid.Ground, 0);
+        ShapeDams(OriginalDams);
+        Array.Clear(Grid.Depth);
+        Array.Clear(Grid.FlowX);
+        Array.Clear(Grid.FlowY);
+        Array.Clear(Grid.Speed);
+        Grid.Steps = 0;
+    }
+
     // The inside has no loose banks to topple into its pools. Only moving,
     // substantial strands cut the bed, by at most the thickness of the glaze.
     internal int Measure(bool cut, int previous)

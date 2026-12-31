@@ -81,6 +81,21 @@ public sealed class Sketch
     public void Draw(in Pen pen, Act act, int picture, Vector2 foot, float metre, Invitation target = Invitation.None)
     {
         float line = MathF.Max(metre * Thin, 1.6f);
+        if (act == Act.Depths)
+        {
+            Vector2 centre = foot - Vector2.Down * metre;
+            float open = Mathf.SmoothStep(0.55f, 1.3f, picture / (float)Showing.PerSecond);
+            pen.Ring(centre, metre * 0.23f, line);
+            for (int k = 0; k < Watershed.Ways; k++)
+            {
+                Vector2 way = Watershed.Axis(k).Out();
+                Vector2 a = centre + way * (0.23f * metre), b = centre + way * (0.78f * metre);
+                pen.Line(a, b, line);
+                pen.Ring(b, metre * 0.11f, line);
+                if (k == 1 || k == 5) pen.Dot(a.Lerp(b, open), 0.085f * metre);
+            }
+            return;
+        }
         if (act == Act.Gear)
         {
             Fitting(pen, foot, metre, false, picture == 0 ? 1 : Mathf.SmoothStep(0.1f, 0.64f, picture / (2f * Showing.PerSecond)));

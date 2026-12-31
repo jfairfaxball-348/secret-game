@@ -65,7 +65,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         Slope slope = who.Slope;
         if ((wish.Pressed & Deeds.Depths) != 0)
         {
-            if (slope.Inside) slope.Close();
+            if (slope.Inside) slope.Close(wish);
             else if (CanLook) slope.Open(Origin.Original.Code);
             else return false;
             return true;
@@ -168,11 +168,12 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         foreach (Foe foe in Foes) foe.Exchange.Gouts.Clear();
         _time += Dt;
         who.Hidden = Origin.Alone;
-        if (Foes.Count == 0) { who.Step(wish); return; }
+        var outside = who.Slope.Outside(wish);
+        if (Foes.Count == 0) { who.Step(outside); return; }
         who.Others.Clear();
         foreach (Foe foe in Foes)
             if (foe.There && foe.Mood != Mood.Sleeps) who.Others.Add(new Other(foe.Which, foe.At, foe.Bulk.Speed, foe.Wide, foe.Tall, foe.Awake, foe.Exchange));
-        who.Step(wish);
+        who.Step(outside);
         Origin.Stir(this, seen, eye);
         foreach (Foe foe in Foes)
             if (!Buried(foe)) foe.Step(this);

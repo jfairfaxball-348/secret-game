@@ -36,6 +36,7 @@ public sealed partial class Player : Node3D
     private readonly Likeness _likeness = new(Build.Default);
     private readonly Veil _veil;
     private readonly Hints _hints;
+    private readonly InnerView _inside;
     private readonly Pose _drawn = new(), _left = new();
     /// <summary>How much the bob is held by the hand and not by the hip, 0 to 1, and where it was when it was last swung, as seen from the feet.</summary>
     private float _held;
@@ -78,6 +79,7 @@ public sealed partial class Player : Node3D
     {
         (_view, _controls, _camera, _fray, _who) = (view, controls, camera, fray, fray.Who);
         AddChild(_hints = hints);
+        AddChild(_inside = new InnerView(controls, fray.Who.Slope, hints.Shows));
         Eye = new Onlooker(Heavens.Towards.In());
         _meant = Eye.Meant;
         AddChild(_figure = new Figurine(Build.Default, heavens, view) { Inked = 1f });
@@ -307,7 +309,25 @@ public sealed partial class Player : Node3D
         if (due > 0)
         {
             _clock -= due * (double)Body.StepSeconds;
-            Wish wish = _controls.Hands.Wish(_meant);
+            bool inside = _who.Slope.Inside;
+            Wish wish = _controls.Hands.Wish(inside ? static stick => stick : _meant);
+            if (inside || (wish.Pressed & Deeds.Depths) != 0 && _fray.CanLook && Led == null)
+            {
+                wish = wish with { Move = _controls.Hands.Stick };
+                for (int i = 0; i < due; i++, wish = wish.Again)
+                {
+                    _fray.Inward(wish);
+                    if (!_who.Slope.Inside) break;
+                }
+                if (inside != _who.Slope.Inside)
+                {
+                    _view.Held = _who.Slope.Inside;
+                    _hints.Within();
+                }
+                _hints.Visible = !_who.Slope.Inside;
+                Laps.Lap(0);
+                return;
+            }
             Num2 nudge = _controls.Hands.Eye;
             Tidings tidings = Tidings.None;
             bool moves = false;
@@ -322,7 +342,7 @@ public sealed partial class Player : Node3D
                 }
                 if (Travels)
                 {
-                    does = _fray.Origin.Hands(does, Body, _fray.Nearest);
+                    if (!_who.Slope.Returning) does = _fray.Origin.Hands(does, Body, _fray.Nearest);
                     if (_fray.Origin.Aloft)
                     {
                         BeginForms();

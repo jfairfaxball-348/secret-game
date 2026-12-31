@@ -14,7 +14,7 @@ public sealed class Choosing(Preferences preferences, IReadOnlyDictionary<Source
     public static readonly Act[][] Deeds =
     [
         [Act.Up, Act.Left, Act.Down, Act.Right], [Act.Jump], [Act.Slip], [Act.Strike], [Act.Heavy], [Act.Focus], [Act.Draw], [Act.Pour],
-        [Act.Gear], [Act.EyeUp, Act.EyeLeft, Act.EyeDown, Act.EyeRight], [Act.Pause],
+        [Act.Gear], [Act.Depths], [Act.EyeUp, Act.EyeLeft, Act.EyeDown, Act.EyeRight], [Act.Pause],
     ];
 
     public enum Word { On, Shake, Rumble, Detail, Usual, Leave }

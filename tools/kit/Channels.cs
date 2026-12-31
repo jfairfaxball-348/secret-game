@@ -84,7 +84,8 @@ internal static class Channels
 
     public static int Run(string[] args)
     {
-        if (args.Length > 0 && args is not ["--short"]) return 2;
+        if (args is not [_] && args is not [_, "--short"]) return 2;
+        Directory.CreateDirectory(args[0]);
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var builds = new List<Build>();
         foreach (ulong seed in new ulong[] { 1, 2, 5 })
@@ -92,6 +93,7 @@ internal static class Channels
             var play = Trained(seed);
             Console.WriteLine($"Seed {seed}  {play.Who.Slope.Water:F3} m3 from {play.Who.Slope.Earned:F2}");
             byte[] history = play.Who.Training();
+            File.WriteAllBytes(Path.Combine(args[0], $"practice-{seed}.bin"), history);
             if (seed == 1) builds.Add(new("bare", 0, history));
             var habits = Habits.Select(h => Shape(history, h)).ToArray();
             Check(habits.Select(b => b.Active).Distinct().Count() == habits.Length, "Duplicate habits.");
@@ -109,7 +111,7 @@ internal static class Channels
                 }
             }
         }
-        if (args.Length == 0) Spar(builds);
+        if (args.Length == 1) Spar(builds);
         return 0;
     }
 

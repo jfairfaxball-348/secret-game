@@ -39,6 +39,8 @@ public sealed partial class Hints : CanvasLayer
         AddChild(_sheet = new Sheet(Draw));
     }
 
+    public void Within() => _hinting.Learn(Act.Depths);
+
     /// <summary>Tells it what whoever is played has done since the last picture.</summary>
     /// <param name="near">How far away the nearest of the others is who is up to something.</param>
     public void Watch(float seconds, Somebody who, Tidings tidings, bool moves, bool wet, float near, bool trickle = false, bool quiet = false)
@@ -74,7 +76,8 @@ public sealed partial class Hints : CanvasLayer
             if (!known.Contains(Act.Pour) && body.Weight > 0.18f) ahead = Invitation.Spill;
             else if (!known.Contains(Act.Draw) && body.Weight < 0.85f) ahead = Invitation.Drink;
         }
-        _hinting.Step(seconds, new Doings(body.OnGround && body.Down <= 0f && body.Lost <= 0f, moves, wet, body.Weight, near, ahead, quiet));
+        bool within = !who.Hidden && !beside && !who.Swing.Busy && who.Slope.Water >= 1.5f && body.Stance == Stance.Stand;
+        _hinting.Step(seconds, new Doings(body.OnGround && body.Down <= 0f && body.Lost <= 0f, moves, wet, body.Weight, near, ahead, quiet, within));
         if (_hinting.Now is { } now)
         {
             if (_share <= 0f || _act == now && _target == _hinting.Target)

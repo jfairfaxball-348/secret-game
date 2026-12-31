@@ -79,7 +79,7 @@ function Show-Timing([string]$file) {
 
 # A place where everything can be done that a player can do, and all of it in one go. Whoever makes a new act work adds it here.
 $Everywhere = @('--land=toys', '--find=Fork', '--do=pour:-3,-13,3,30@0-3', '--at=-3,-16,0.1,0', '--weight=0.3', '--foes=toller:-3,2,0.7,1;ewer:14,-16,0.5,0;moult:-17,-16,0,0')
-$EveryAct = 'gear@0.16-0.72;pour@0.2-0.68;gear@4.36-5.42;draw@0.8-2.2;move:0,1@2.4-3.4;jump@2.9-3.2;move:1,0@3.4-4.2;slip@3.7-3.8;pour@4.4-5.4;move:0,-1@5.5-6.2;jump@5.6-6.1;heavy@5.95-6.1;heavy@7.4-7.5;eye:1,0@7.9-8.3;eye:0,1@8.3-8.6;move:-1,0@8.6-9.2;slip@8.8-9.1;focus@9.2-9.3;move:0,1@9.4-10.6;strike@10.0-10.05;strike@10.3-10.35;strike@10.6-10.65;heavy@11.2-11.3;move:0,1@11.8-12.3;slip@12.0-12.1;strike@12.2-12.25'
+$EveryAct = 'gear@0.16-0.72;pour@0.2-0.68;gear@7.56-8.62;draw@0.8-2.2;depths@2.26-2.39;move:1,0@2.5-2.65;pour@2.7-3.6;strike@3.8-3.94;draw@4.8-5;depths@5.46-5.54;move:0,1@5.6-6.6;jump@6.1-6.4;move:1,0@6.6-7.4;slip@6.9-7;pour@7.6-8.6;move:0,-1@8.7-9.4;jump@8.8-9.3;heavy@9.15-9.3;heavy@10.6-10.7;eye:1,0@11.1-11.5;eye:0,1@11.5-11.8;move:-1,0@11.8-12.4;slip@12-12.3;focus@12.4-12.5;move:0,1@12.6-13.8;strike@13.2-13.25;strike@13.5-13.55;strike@13.8-13.85;heavy@14.4-14.5;move:0,1@15-15.5;slip@15.2-15.3;strike@15.4-15.45'
 $StageHome = Join-Path $Local 'stage-home'
 function Start-Staged([string[]]$program, [string[]]$gameOptions, [int]$seconds, [string]$log, [string[]]$stageOptions = @(), [string[]]$window = @('--windowed')) {
     # Every unattended run goes through here: private desktop, own settings folder, no sound, a time limit, and
@@ -177,7 +177,7 @@ switch ($command) {
         # Try the ordinary acts, going over from land to land and coming back into
         # the first air with both hands held. A bad engine lifetime fails quickly here.
         $tries = @{
-            rubbish = @('--play=14', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere
+            rubbish = @('--play=17', '--collect', "--act=$EveryAct", '--by=keys') + $Everywhere
             lands = @('--play=120', '--landings=1', '--collect=10', '--bot=average', '--stay=1', '--route=2', '--record=1')
             forms = @('--play=53', '--collect=10', '--opening', '--record=1', '--by=pad', '--act=move:-1,0@1-3;move:1,0@13-15;pour@38-60;draw@38-60;move:-1,0@42-46')
         }
@@ -194,6 +194,8 @@ switch ($command) {
         }
         $workers | Remove-Job
         $trip = (Get-Content (Join-Path $Captures 'export-smoke-lands\report.json') -Raw | ConvertFrom-Json).facts
+        $all = (Get-Content (Join-Path $Captures 'export-smoke-rubbish\report.json') -Raw | ConvertFrom-Json).facts
+        if (!$all.hill -or $all.inside -or $all.missing -ne 0) { Fail 'did not visit the inside and come back' }
         $forms = (Get-Content (Join-Path $Captures 'export-smoke-forms\report.json') -Raw | ConvertFrom-Json).facts
         if ($forms.original -eq 0 -or $forms.first -ge 3900 -or $forms.bank -le 0) { Fail 'the first air did not come back under both hands' }
         $went = @($trip.lands).Count
@@ -281,14 +283,14 @@ switch ($command) {
         # Whoever makes a new act work adds it to $EveryAct and to the list of what must have been done.
         $act = Take-Option 'act' $EveryAct
         $quality = Take-Option 'quality' 'high'
-        $must = 'Up', 'Jump', 'Heavy', 'Slip', 'Pour', 'Draw', 'Strike', 'Focus', 'Gear'
+        $must = 'Up', 'Jump', 'Heavy', 'Slip', 'Pour', 'Draw', 'Strike', 'Focus', 'Gear', 'Depths'
         Build-All
         $made = @{}
         foreach ($by in 'keys', 'pad') {
             $out = Join-Path $Captures "hands-$by"
             if (Test-Path $out) { Remove-Item $out -Recurse -Force }
             New-Item -ItemType Directory -Force $out | Out-Null
-            $code = Start-Staged @($Godot, '--path', $GameDir, '--fixed-fps', '60') (@('--', "--out=$out") + $Everywhere + @("--act=$act", "--by=$by", "--quality=$quality", '--size=960x540', '--columns=6', '--frames=30:24:33')) 120 "$out\log.txt" @('--quiet')
+            $code = Start-Staged @($Godot, '--path', $GameDir, '--fixed-fps', '60') (@('--', "--out=$out") + $Everywhere + @("--act=$act", "--by=$by", "--quality=$quality", '--size=960x540', '--columns=6', '--frames=30:24:41')) 120 "$out\log.txt" @('--quiet')
             if ($code -ne 0) { Fail "playing with $by" $code }
             $done = (Get-Content "$out\report.json" -Raw | ConvertFrom-Json).facts.done.Split(' ')
             foreach ($one in $must) { if ($done -notcontains $one) { Fail "with $by nobody did: $one" } }
@@ -299,7 +301,7 @@ switch ($command) {
                     [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($_.FullName)))
                 })
             } finally { $sha.Dispose() }
-            if ($made[$by].Count -ne 33) { Fail "expected 33 pictures for $by, got $($made[$by].Count)" }
+            if ($made[$by].Count -ne 41) { Fail "expected 41 pictures for $by, got $($made[$by].Count)" }
         }
         $differ = @(0..($made['keys'].Count - 1) | Where-Object { $made['keys'][$_] -ne $made['pad'][$_] })
         if ($made['keys'].Count -ne $made['pad'].Count -or $differ.Count) { Fail "keys and controller do not do the same: $($differ.Count) of $($made['keys'].Count) pictures differ" }
@@ -345,7 +347,7 @@ switch ($command) {
     }
     'slope' {
         Build-Kit
-        & $KitExe slope @rest; exit $LASTEXITCODE
+        & $KitExe slope $Captures @rest; exit $LASTEXITCODE
     }
     'spar'   {
         # .\sg spar [--fights=12] [--seed=1] [--only=NAME] [--tell=0] [--each] [--toys], or on lands that were made: --made=26 [--from=1] [--form=NAME] [--each] [--tell]

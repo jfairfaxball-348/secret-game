@@ -218,6 +218,8 @@ public sealed partial class PlayScene : Node3D
 
     private void Trial(Somebody who)
     {
+        if (_options.Has("practice") && _options.Has("out"))
+            who.BeginTrial(System.IO.File.ReadAllBytes(_options.Text("practice", "")));
         if (_options.Has("find"))
             who.Find = new(Enum.Parse<Piece>(_options.Text("find", ""), true), new(who.Body.At.X, who.Body.At.Z + 1.9f));
         if (_options.Has("worn"))
@@ -304,6 +306,18 @@ public sealed partial class PlayScene : Node3D
         var who = Player.Fray.Who;
         var worn = who.Practice;
         facts["capacity"] = who.Exchange.Most;
+        facts["inside"] = who.Slope.Inside;
+        facts["earned"] = who.Slope.Earned;
+        facts["spent"] = who.Slope.Spent;
+        facts["available"] = who.Slope.Water;
+        facts["way"] = who.Slope.Way;
+        facts["awake"] = string.Join(" ", Enum.GetValues<Gift>().Where(who.Slope.Has));
+        if (who.Slope.Hill is { } hill)
+        {
+            facts["river"] = hill.Rivers[who.Slope.Way].First.ToString();
+            facts["hill"] = hill.Grid.Fingerprint().ToString("X16");
+            facts["missing"] = who.Slope.Spent - hill.Grid.FluidUnits();
+        }
         facts["practice"] = worn.Total;
         facts["marks"] = (long)worn.Look.Code;
         facts["worn"] = $"{worn.Hand} {worn.Back} {worn.Line}";

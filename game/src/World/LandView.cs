@@ -390,6 +390,8 @@ public sealed partial class LandView : Node3D, IShows
     /// <summary>While travelling the old land ends with its last outstanding step. The new one waits for the traveller.</summary>
     public bool Sleeps { get; set; }
     public bool Asleep => Sleeps && !_helper.Busy && !Enters;
+    /// <summary>Even the last pending picture stays in place while looking within.</summary>
+    public bool Held { get; set; }
 
     /// <summary>
     /// Shows another land from now on. Everything in it that takes long has been made elsewhere, and what is left is done a little in each of the next frames, so that none of them takes longer than usual.
@@ -462,6 +464,7 @@ public sealed partial class LandView : Node3D, IShows
         Laps.Clear();
         Aside.Clear();
         _knocks.Clear();
+        if (Held) return;
         if (_coming is { } staged)
         {
             Laps.Begin();

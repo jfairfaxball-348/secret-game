@@ -8,7 +8,7 @@ public enum Invitation { None, Fill, Lift, Drench, Drain, Spill, Drink }
 /// <param name="Moves">It goes where the player wants.</param>
 /// <param name="Wet">There is something at its feet to draw from.</param>
 /// <param name="Near">How far away the nearest is who is up to something, in metres. Very far if nobody is.</param>
-public readonly record struct Doings(bool Stands, bool Moves, bool Wet, float Weight, float Near = 999f, Invitation Ahead = Invitation.None, bool Quiet = false);
+public readonly record struct Doings(bool Stands, bool Moves, bool Wet, float Weight, float Near = 999f, Invitation Ahead = Invitation.None, bool Quiet = false, bool Within = false);
 
 /// <summary>
 /// Decides when to show the player what a button is for. Whoever finds out by themselves is never told: a hint comes only after something could have been done
@@ -17,7 +17,7 @@ public readonly record struct Doings(bool Stands, bool Moves, bool Wet, float We
 public sealed class Hinting(Preferences preferences)
 {
     /// <summary>The acts that need a hint, in the order in which they are of use. Moving is <see cref="Act.Up"/> for all four.</summary>
-    public static readonly Act[] Told = [Act.Up, Act.Strike, Act.Jump, Act.Slip, Act.Focus, Act.Draw, Act.Pour, Act.Heavy];
+    public static readonly Act[] Told = [Act.Up, Act.Strike, Act.Jump, Act.Slip, Act.Focus, Act.Draw, Act.Pour, Act.Heavy, Act.Depths];
 
     /// <summary>With somebody this near there is no time for anything that does not help against them.</summary>
     public const float Close = 9f;
@@ -116,6 +116,7 @@ public sealed class Hinting(Preferences preferences)
         Act.Draw => Knows(Act.Up) && who.Wet && who.Weight < 0.85f && who.Near > Close,
         Act.Pour => Knows(Act.Jump) && !who.Wet && who.Weight > 0.3f && who.Near > Close,
         Act.Heavy => Knows(Act.Jump) && who.Weight > 0.3f,
+        Act.Depths => who.Within && !who.Quiet && !who.Moves && who.Near > Close,
         _ => false,
     };
 
@@ -129,6 +130,7 @@ public sealed class Hinting(Preferences preferences)
         Act.Draw => 1.5f,
         Act.Pour => 8f,
         Act.Slip => 10f,
+        Act.Depths => 2.1f,
         _ => 16f,
     };
 }

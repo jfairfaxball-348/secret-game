@@ -60,6 +60,7 @@ public sealed class Showing
         Act.Heavy => Slams,
         Act.Pour or Act.Draw => Hands,
         Act.Strike => Strikes,
+        Act.Depths => Turns,
         Act.Focus => Turns,
         _ => default,
     };
