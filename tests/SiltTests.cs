@@ -115,6 +115,21 @@ public class SiltTests
     }
 
     [Fact]
+    public void A_pause_on_the_last_step_of_a_draw_does_not_multiply_it_again()
+    {
+        var p = new Playing(BankHand.Court(1), 0, BankHand.Start, weight: 1);
+        p.Fray.Silts.Wake();
+        var hand = new BankHand(HabitAtWater.Fill);
+        for (int i = 0; i < 41 * 30; i++) p.Let(hand.Decide);
+        p.For(0.2f, new(default, Draw: 1));
+        float draw = p.Exchange.Requested.Draw;
+        Assert.True(draw > 1);
+        p.Who.Halt(Body.StepSeconds);
+        p.Fray.Step(default);
+        Assert.Equal(draw, p.Exchange.Requested.Draw);
+    }
+
+    [Fact]
     public void A_local_memory_can_be_older_than_its_witnesses()
     {
         var p = new Playing(BankHand.Court(2), 0, BankHand.Start, weight: 1);

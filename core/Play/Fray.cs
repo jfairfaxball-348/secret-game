@@ -189,9 +189,11 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         who.Others.Clear();
         foreach (Foe foe in Foes)
             if (foe.There && foe.Mood != Mood.Sleeps) who.Others.Add(new Other(foe.Which, foe.At, foe.Bulk.Speed, foe.Wide, foe.Tall, foe.Awake, foe.Exchange));
+        // The last halted step clears the timer but keeps the preceding order.
+        bool freshOrder = who.Halts <= 0;
         who.Step(outside);
         if (Guardian?.Phase == Measure.Still) Silts.Wake();
-        Silts.Step(seen, who);
+        Silts.Step(seen, who, freshOrder);
         if (Foes.Count == 0) return;
         Origin.Stir(this, seen, eye);
         foreach (Foe foe in Foes)

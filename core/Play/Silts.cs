@@ -45,7 +45,7 @@ public sealed class Silts
             if (Vector2.DistanceSquared(b.Home, here) < 144) b.Saw(did);
     }
 
-    internal void Step(SeenLand land, Somebody who)
+    internal void Step(SeenLand land, Somebody who, bool freshOrder)
     {
         Body body = who.Body;
         if ((body.Tidings & Tidings.Slammed) != 0) Remember(body.At, Gesture.Stamp);
@@ -57,7 +57,7 @@ public sealed class Silts
         int count = 0;
         foreach (var bank in _banks)
         {
-            bank.Step(land, who, feet, _ticks);
+            bank.Step(land, who, feet, _ticks, freshOrder);
             count += bank.Count;
         }
         Count = count;
@@ -234,7 +234,7 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
         Lesson = what;
     }
 
-    internal void Step(SeenLand land, Somebody who, Vector2 feet, int ticks)
+    internal void Step(SeenLand land, Somebody who, Vector2 feet, int ticks, bool freshOrder)
     {
         _age++;
         _since++;
@@ -263,7 +263,7 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
 
         float distance = Vector2.DistanceSquared(home, feet);
         bool near = distance < 16 && MathF.Abs(who.Body.At.Y - _height) < 4;
-        if (near && Built >= 4 && who.Body.Stance != Stance.Cast && who.Halts <= 0) Help(who);
+        if (near && Built >= 4 && who.Body.Stance != Stance.Cast && freshOrder) Help(who);
         bool shock = distance < 49 && (who.Body.Tidings & Tidings.Slammed) != 0;
         if (shock) Scattered++;
         for (int i = 0; i < Count; i++)
