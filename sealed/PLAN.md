@@ -308,9 +308,9 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 **Done when**
 
-- [ ] The same land shaped four ways produces four visibly different peoples.
-- [ ] Hundreds of Silts fit in the frame budget.
-- [ ] Nobody asks the player for anything.
+- [x] The same land shaped four ways produces four visibly different peoples.
+- [x] Hundreds of Silts fit in the frame budget.
+- [x] Nobody asks the player for anything.
 
 ### Session 16: The cascade
 
