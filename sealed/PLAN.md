@@ -274,9 +274,9 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 **Done when**
 
-- [ ] Different pouring habits lead bots to clearly different builds.
-- [ ] It can be understood from watching, with labels of five words or fewer.
-- [ ] No build is unbeatable or hopeless in simulation.
+- [x] Different pouring habits lead bots to clearly different builds.
+- [x] It can be understood from watching, with labels of five words or fewer.
+- [x] No build is unbeatable or hopeless in simulation.
 
 ### Session 14: The first great thing
 

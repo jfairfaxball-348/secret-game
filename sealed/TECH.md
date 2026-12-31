@@ -49,7 +49,7 @@ Every command exits with 0 only if it worked. An engine error, a script exceptio
 .\sg capture close --frames=700 --view=-32,46,30,-14,26,2     fixed camera: eye, then target
 ```
 
-- 60 frames are one second. Time is exact, so frame N is the same moment on every run. Compare the PNGs exactly first. At high quality in Sessions 11 and 12 rerunning even the same input sometimes moved a colour channel by one on a few pixels. Compare repeated runs of each device and the play state before drawing conclusions. `sg hands` still requires all 41 hashes to agree.
+- 60 frames are one second. Time is exact, so frame N is the same moment on every run. Compare the PNGs exactly first. At high quality in Sessions 11 and 12 rerunning even the same input sometimes moved a colour channel by one on a few pixels. Session 13 saw it once at low too, on a single pixel of frame 774. Compare repeated runs of each device and the play state before drawing conclusions. `sg hands` still requires all 41 hashes to agree.
 - Only frames near a kept one are drawn (16 before it). The rest are simulated at full speed: two minutes of play take about 6 seconds. Add `--draw-all` if something only moves when drawn, such as particles.
 - Look at `sheet.png` first. It costs one image. A capture of a single frame has no sheet.
 - Default size is 1920x1080.
