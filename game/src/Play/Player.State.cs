@@ -25,7 +25,7 @@ public sealed partial class Player
             if (j.Air != null) _fray.Keep(s);
             Keep(s);
         });
-        if (BitConverter.ToInt32(j.Air != null ? j.Player : j.Here!.People) > Fray.Layout)
+        if (BitConverter.ToInt32(j.Air != null ? j.Player : j.Here!.People) > Fray.WithSlope)
             _who.Slope.Earlier(j.Seed);
         _fray.Origin.Restore(j.Origin, _who.Bearing, _fray.Lost ||
             j.Here?.Shard.Land.Remains.Count > 0 || j.Past.Any(p => p.Sites > 0));

@@ -23,7 +23,7 @@ public class SounderTests
         Assert.Equal(j.Here!.Shard.Land.Fingerprint(), v.Shard.Land.Fingerprint());
         j.Here.Restore(p.Fray, true);
         Assert.True(p.Who.Slope.Total > 0);
-        Assert.Equal(j.Here.People, Fields.Write(s => p.Fray.Keep(s)));
+        Assert.Equal(j.Here.People, Fields.Write(s => p.Fray.Keep(s, layout: Fray.WithSlope)));
         var voyage = new Voyage(j.Seed);
         Assert.True(voyage.Offers(j.Departures, j.From, j.Opened, j.FirstOffer));
         foreach (string name in new[] { "free", "caught" })

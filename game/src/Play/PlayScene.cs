@@ -86,6 +86,8 @@ public sealed partial class PlayScene : Node3D
     private (Shard?, Staged) First()
     {
         if (Travels) return (null, Staged.Nowhere(Heavens.Towards));
+        if (Named == "court") return (null, new Staged(BankHand.Court(_options.Seed, 256), Heavens.Towards));
+        if (Named == "pools") return (null, new Staged(BankHand.Pools(), Heavens.Towards, Staged.Falls));
         if (Named == "sounding")
         {
             Shard bowl = Sounding.Make(_options.Seed);
@@ -173,6 +175,7 @@ public sealed partial class PlayScene : Node3D
             }
             else
             {
+                if (_options.Has("banks") || Named is "pools" or "court") fray.Silts.Wake();
                 if (_shard != null) fray.Who.Find = Find.On(_shard, 0);
                 Bot();
                 Begin();
@@ -196,6 +199,7 @@ public sealed partial class PlayScene : Node3D
                 fray.Enter(shard.Land, shard.Seed);
                 if (saved != null) saved.Restore(fray, resume);
                 else Others(fray);
+                if (_options.Has("banks") && !resume) fray.Silts.Wake();
                 Player!.Enter();
                 Bot();
             };
@@ -249,6 +253,12 @@ public sealed partial class PlayScene : Node3D
     {
         if (!_options.Has("bot")) return;
         string skill = _options.Text("bot", "average");
+        if (Enum.TryParse<HabitAtWater>(skill, true, out var habit))
+        {
+            var hand = new BankHand(habit);
+            Player!.Led = _ => hand.Decide();
+            return;
+        }
         if (skill is "light" or "heavy" or "hasty" or "pass")
         {
             var hand = new SoundingHand(skill is "heavy" or "pass", Hearing.Practised(), _options.Seed, skill == "hasty");
@@ -314,6 +324,10 @@ public sealed partial class PlayScene : Node3D
             facts["audio_skips"] = _breath.Skips;
         }
         var first = Player.Fray.Origin;
+        var silts = Player.Fray.Silts;
+        facts["silts"] = silts.Count;
+        facts["banks"] = string.Join(" / ", silts.Banks.Select(b =>
+            FormattableString.Invariant($"{b.Life} {b.Home.X:F2},{b.Home.Y:F2} {b.Count} {b.Built} {b.Repeats}x{b.Lesson}")));
         if (Player.Fray.Guardian is { } g)
             facts["sounding"] = FormattableString.Invariant($"{g.Phase} {g.Mood} {g.Cut} {g.Strokes} {g.Exchange.Content:F2}");
         var who = Player.Fray.Who;

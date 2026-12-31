@@ -48,6 +48,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     private float _time, _began = -9f, _fallen;
 
     public Origin Origin { get; } = new();
+    public Silts Silts { get; private set; } = new();
     public Somebody Who => who;
     public FightTuning Tuning => _t;
     public List<Foe> Foes { get; } = [];
@@ -114,6 +115,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         Origin.Leave();
         who.Leave();
         (land, seed) = (other, luck);
+        Silts = new();
         ClearFoes();
         _clay = null;
         News.Clear();
@@ -131,7 +133,13 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
 
     // At the last completed step there may be a receipt without a next order.
     // Settle it before both the visit and the frozen vessel for the dive.
-    public void Depart() => who.Settle();
+    private void SettleHands()
+    {
+        Silts.Remember(who.Body.At, who.Exchange.SeenAtHandOver);
+        who.Settle();
+    }
+
+    public void Depart() => SettleHands();
 
     /// <summary>On the thread of whoever steps everybody, between two steps of the land.</summary>
     public void HandOver()
@@ -143,7 +151,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             land.Remains.Add(_clay.Settle(land) with { Owner = Origin.Now });
             _clay = null;
         }
-        who.Settle();
+        SettleHands();
         Origin.Rain(land);
         who.Exchange.HandOver();
         foreach (Foe foe in Foes) foe.Exchange.HandOver();
@@ -178,11 +186,13 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         _time += Dt;
         who.Hidden = Origin.Alone;
         var outside = who.Slope.Outside(wish);
-        if (Foes.Count == 0) { who.Step(outside); return; }
         who.Others.Clear();
         foreach (Foe foe in Foes)
             if (foe.There && foe.Mood != Mood.Sleeps) who.Others.Add(new Other(foe.Which, foe.At, foe.Bulk.Speed, foe.Wide, foe.Tall, foe.Awake, foe.Exchange));
         who.Step(outside);
+        if (Guardian?.Phase == Measure.Still) Silts.Wake();
+        Silts.Step(seen, who);
+        if (Foes.Count == 0) return;
         Origin.Stir(this, seen, eye);
         foreach (Foe foe in Foes)
             if (!Buried(foe)) foe.Step(this);

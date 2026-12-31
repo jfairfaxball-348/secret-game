@@ -254,6 +254,7 @@ public sealed partial class Crossing : Node
             if (Player?.Air?.Flight == null) Palette.At(_entering).Apply();
             Palette.At(_entering).Tint(made.Shard.Seed);
             Settle(made.Shard, made.Saved, _opening?.Here != null);
+            if (_opened && _opening?.Here == null) Player?.Fray.Silts.Wake();
             if (Player != null && made.Saved == null) Player.Fray.Who.Find = made.Find;
         });
     }
@@ -269,6 +270,7 @@ public sealed partial class Crossing : Node
             View.RestoreTime(open.Feet!);
             Player!.Resume(open);
             _book!.Check(open, Player, View);
+            if (_opened) Player.Fray.Silts.Wake();
             View.Sleeps = Player.Away || Player.Fray.Origin.Aloft;
             View.Held = Player.Fray.Who.Slope.Inside;
             _opening = null;

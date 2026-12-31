@@ -78,7 +78,8 @@ public static class JourneyFile
     // Four adds the inner water and the receipt from the bell to the traveller alone.
     // Five remembers the way down, including the tier each earlier place belongs to.
     // The cast has one new Kind with its own state. All existing layouts stay put.
-    public const int Version = 5;
+    // Six keeps each bank's witnesses, buildings and people in the local cast.
+    public const int Version = 6;
     private const int JourneyMagic = 0x594a4753, PlaceMagic = 0x4c504753;
     private const int Limit = 64 << 20;
 

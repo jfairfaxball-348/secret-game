@@ -78,6 +78,8 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
     private const int Shuts = 20;
     private long _most = land.Grid.UnitsOf(most);
     private float _poured, _drawn, _rush;
+    // A completed movement of weight, never a press against an empty bank.
+    internal Gesture SeenAtHandOver => _poured > 0 ? Gesture.Pour : _drawn > 0 ? Gesture.Draw : Gesture.None;
     internal void Size(float value)
     {
         if (value == most) return;

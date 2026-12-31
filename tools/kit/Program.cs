@@ -22,6 +22,7 @@ return args[0] switch
     "practice" => Years.Run(rest),
     "slope" => Channels.Run(rest),
     "sounding" => Soundings.Run(rest),
+    "banks" => Banks.Run(rest),
     "swatch" => SwatchPicture.Save(rest),
     "display-off" => MachineState.TurnDisplayOff(),
     _ => Unknown(args[0]),
