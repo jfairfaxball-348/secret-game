@@ -53,6 +53,7 @@ public sealed partial class FoeView : Node3D
     private readonly SeenLand _seen;
     private readonly Fray _fray;
     private readonly One[] _all = new One[Fray.Most];
+    private readonly MeshInstance3D _shadow;
     /// <summary>For each kind its shape and what that is drawn with.</summary>
     private readonly (ArrayMesh Mesh, ShaderMaterial Look)[] _shapes = new (ArrayMesh, ShaderMaterial)[Mould.Kinds];
     private int _many;
@@ -79,6 +80,7 @@ public sealed partial class FoeView : Node3D
         ShaderMaterial cord = Look("cord"), under = Look("under", 1);
         cord.SetShaderParameter("points", _points);
         cord.SetShaderParameter("soaked", 0.3f);
+        cord.SetShaderParameter("hanging", true);
         ArrayMesh tube = Lines.Tube();
         var patch = new PlaneMesh { Size = new Vector2(2f, 2f), SubdivideWidth = 15, SubdivideDepth = 15 };
         for (int kind = 0; kind < _shapes.Length; kind++)
@@ -89,6 +91,7 @@ public sealed partial class FoeView : Node3D
             clay.SetShaderParameter("shoulders", mould.Shoulders);
             clay.SetShaderParameter("arms", new Vector2I(mould.First, mould.Last));
             clay.SetShaderParameter("sways", 0.2f);
+            clay.SetShaderParameter("sounding", kind == (int)Kind.Sounder);
             _shapes[kind] = (Figurine.Made(Ahead.Others[kind].Result), clay);
         }
         MeshInstance3D Part(Mesh mesh, ShaderMaterial look, bool shadow)
@@ -97,6 +100,8 @@ public sealed partial class FoeView : Node3D
             AddChild(part);
             return part;
         }
+        _shadow = Part(patch, under, false);
+        _shadow.CustomAabb = new Aabb(-200f, -80f, -200f, 400f, 300f, 400f);
         for (int k = 0; k < _all.Length; k++)
         {
             // Until it is given one, each has the shape of some kind, so that all of them are drawn in the first pictures.
@@ -168,12 +173,22 @@ public sealed partial class FoeView : Node3D
     {
         bool rehearses = _rehearses > 0;
         if (rehearses && --_rehearses == 0) for (int k = _many; k < _all.Length; k++) _all[k].Shows(false, false);
+        // The bob darkens the ground where it will fall. On the sideways
+        // stroke let the shadow pass along the furrow ahead of it.
+        _shadow.Visible = rehearses || _fray.Guardian is { Engaged: true };
+        if (_fray.Guardian is { Engaged: true } g)
+        {
+            Num3 contact = g.Tip;
+            if (g.Mood == Mood.Gathers)
+                contact = g.Cut == Cut.Score ? g.SweepAt(g.Tell * 0.5f) : g.Aimed;
+            _shadow.SetInstanceShaderParameter(Where, new Vector4(contact.X, contact.Z, 1.75f * g.Size, 0.22f + 0.65f * g.Tell));
+        }
         if (_many == 0) return;
         Span<Num4> all = MemoryMarshal.Cast<byte, Num4>(_bytes.AsSpan()), points = MemoryMarshal.Cast<byte, Num4>(_lineBytes.AsSpan());
         foreach (One one in There)
         {
             bool shows = rehearses || one.Guise.Shows && !_fray.Buried(one.Foe);
-            one.Shows(shows, shows && one.Roped);
+            one.Shows(shows, shows && one.Roped && one.Foe.There);
             if (!shows) continue;
             Num3 root = Num3.Lerp(one.WasThen.At, one.IsNow.At, share);
             Mould mould = one.Guise.Mould;

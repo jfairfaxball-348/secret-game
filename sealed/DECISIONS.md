@@ -154,6 +154,9 @@ Tried in S07 and dropped: basins on the `Stair`, which ran over into loose matte
 130. **S13. A drop and matching cuts tell it.** The drop in the heart dwindles. On the clay and beside the hands, the same one, two or three strokes acquire a second ring when a cup fills. A drawing shows where the water can go. Keep a short name for what each cup does. Show no prices or ranks. Draw from the outer end to reconsider just one stream. Hold for a shower to wash the whole thing clean.
 131. **S13. Find a quiet place to look within.** Tab or the pad's view button opens and closes it. Keep movement, both hands, the blow and the stamp on their own bindings. The land waits, including the last picture it owes the eye. On leaving, let the stream run out its remaining time. Require the hands to let go before they can spend in the world again. Keep the same hill through a landing or a loss.
 
+132. **S14. One fixed end, one free.** The Sounder has driven its foot into a bowl so many times that there are two holes clear through the back of it. The flanges take a footstep. One thread runs down through its great moving point to where that point will fall. When it falls, it takes back what it beats out of a body, to the last drop that fits. Its own weight is all there is to beat.
+133. **S14. Take, give, take.** Draining or beating out what is in the bowl lifts its ribs clear. Then it scores the ground sideways. Pour enough into it to make it come down again. Its foot gives, and it stitches faster until the last of its weight is taken or it breaks full. Keep the new stream beds and the stump. Let the air go quiet for two seconds, with its clock still running.
+
 ## Tools installed
 
 All of these are portable copies inside `.local/`. `.\sg setup` fetches the first three; the build fetches the rest.

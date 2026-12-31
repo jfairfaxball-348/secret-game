@@ -285,6 +285,17 @@ public sealed partial class Traces : Node3D
             if (hard > 0.55f) { _eye.Shake(0.30f * hard * near); _controls.Rumble(0f, 0.25f * hard * near, 0.06f); }
         }
         if (foe.Bulk.Impact > 3f && !Wet(foe.At.Out())) _puffs.Ring(foe.At.Out(), 5, 1.4f + 0.2f * foe.Bulk.Impact, 0.35f, 0.24f, 0.8f, now);
+        if (foe is Sounder g && g.Cut == Cut.Score && g.Mood is Mood.Gathers or Mood.Strikes)
+        {
+            Num3 along = g.Mood == Mood.Strikes ? g.Tip : g.SweepAt(g.Tell);
+            if (Num3.Distance(along, _dragged[g.Which]) > 0.62f)
+            {
+                _dragged[g.Which] = along;
+                if (Wet(along.Out())) Splash(along.Out(), 0.4f, 1.4f, 5);
+                else _puffs.Raise(along.Out(), Vector3.Up * 0.6f, 0.46f, 0.3f, 0.56f, now);
+            }
+            return;
+        }
         if (foe.Kind != Kind.Toller || foe.Mood is Mood.Gathers or Mood.Strikes or Mood.Adrift) return;
         // Its head ploughs along behind it.
         Num3 tip = foe.Tip;

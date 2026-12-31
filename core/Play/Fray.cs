@@ -553,11 +553,16 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         float bites = breaks ? 1f : _t.Bites(blow.Behind, content);
         float loss = breaks ? content : MathF.Min(content, blow.Loss * bites * (who.Slope.Has(Gift.Shell) ? 0.89f : 1f));
         float hard = MathF.Min(1f, 0.15f + loss / 14f);
-        bool robs = foe?.Kind == Kind.Moult;
+        // On the way up the buried point takes the spill with it. When
+        // lifted it only scores the bed. What passes capacity falls back.
+        bool robs = foe is Moult or Sounder { Phase: not Measure.Lifted };
         if (robs) who.Exchange.Lose(loss, chest, blow.Way * 3f, 0.9f, foe!.Exchange);
         else Burst(who.Exchange, chest, blow.Way, loss, breaks ? 10 : loss > 4f ? 4 : 2, 4f + 3f * hard, 0.3f);
         who.Practice.Learn(body.At, Use.Withstand, Math.Min(2f, loss * 0.3f));
         float thrown = _t.Thrown(content) * MathF.Sqrt(bites) * (1f - 0.28f * who.Practice.Ease(Use.Withstand));
+        // It pulls the spill in as it strikes. Keep the empty traveller on
+        // the bank rather than launching them through either of the two holes.
+        if (foe is Sounder) thrown = MathF.Min(thrown, 1.48f);
         if (who.Slope.Has(Gift.Root)) thrown *= 0.78f;
         float reel = _t.Reels.At(w) * (0.4f + 0.6f * bites);
         if (who.Slope.Has(Gift.Recover)) reel *= 0.74f;

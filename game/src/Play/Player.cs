@@ -242,7 +242,7 @@ public sealed partial class Player : Node3D
         else if (_held >= 1f) _plumb.Take(Body.At + _swung, Body.Speed);
         _held = busy ? MathF.Min(_held + Body.StepSeconds / 0.05f, 1f) : MathF.Max(_held - Body.StepSeconds / 0.10f, 0f);
         _wakes.Step(0, Body.At + _swung, busy && (swing.Stage == Stage.Flies || swing.Fell) ? swing.Size : 0f);
-        foreach (Foe foe in _fray.Foes) _wakes.Step(1 + foe.Which, foe.Tip, foe.Mood == Mood.Strikes || foe.Fell ? foe.Kind switch { Kind.Ewer => 0.13f, Kind.Toller => 0.42f, _ => 0f } : 0f);
+        foreach (Foe foe in _fray.Foes) _wakes.Step(1 + foe.Which, foe.Tip, foe.Mood == Mood.Strikes || foe.Fell ? foe.Kind switch { Kind.Ewer => 0.13f, Kind.Toller => 0.42f, Kind.Sounder => foe.Size * 0.7f, _ => 0f } : 0f);
         if ((Body.Tidings & Tidings.Slipped) != 0 && Body.Weight > 0.02f)
         {
             // What it was a moment ago.
@@ -268,6 +268,11 @@ public sealed partial class Player : Node3D
             all += near;
         }
         throng = MathF.Min(0.55f * all, 1f);
+        if (_fray.Guardian is { Engaged: true } g)
+        {
+            throng = 1;
+            return new Num2(g.At.X - at.X, g.At.Z - at.Z);
+        }
         if (_fray.Origin.Revealing) return to / MathF.Max(all, 0.6f);
         Num3 busy = (_who.Pouring > 0f ? PourAt() : _who.Drawing > 0f ? _who.Aim.Source : at) - at;
         if (_who.Known(_who.Heeds, out Other one)) return one.From(at);
@@ -342,7 +347,8 @@ public sealed partial class Player : Node3D
                 }
                 if (Travels)
                 {
-                    if (!_who.Slope.Returning) does = _fray.Origin.Hands(does, Body, _fray.Nearest);
+                    if (!_who.Slope.Returning) does = _fray.Origin.Hands(does, Body,
+                        _fray.Guardian?.Engaged == true ? 0 : _fray.Nearest);
                     if (_fray.Origin.Aloft)
                     {
                         BeginForms();
@@ -360,7 +366,8 @@ public sealed partial class Player : Node3D
                 Swings();
                 _traces.Step();
                 Eye.Heeds = Minds(out float throng);
-                (Eye.Throng, Eye.Holds) = (throng, _who.Heeds >= 0);
+                bool tall = _fray.Guardian?.Engaged == true;
+                (Eye.Throng, Eye.Holds, Eye.Raise) = (throng, tall || _who.Heeds >= 0, tall ? 1.9f : 0f);
                 Eye.Step(Body, _view.Seen, nudge);
                 Remember();
                 Fall();

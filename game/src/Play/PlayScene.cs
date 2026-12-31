@@ -85,6 +85,11 @@ public sealed partial class PlayScene : Node3D
     private (Shard?, Staged) First()
     {
         if (Travels) return (null, Staged.Nowhere(Heavens.Towards));
+        if (Named == "sounding")
+        {
+            Shard bowl = Sounding.Make(_options.Seed);
+            return (bowl, new Staged(bowl.Land, Heavens.Towards, Staged.Falls));
+        }
         FlowSettings settings = new FlowSettings().Changed(_options.Text("set", ""));
         if (_options.Has("load")) return (null, new Staged(LandFile.Read(System.IO.File.ReadAllBytes(_options.Text("load", "")), settings), Heavens.Towards));
         return LandMaker.Named(Named, _options.Seed) is { } shard ? (shard, new Staged(shard.Land, Heavens.Towards, Staged.Falls))
@@ -246,6 +251,12 @@ public sealed partial class PlayScene : Node3D
     {
         if (!_options.Has("bot")) return;
         string skill = _options.Text("bot", "average");
+        if (skill is "light" or "heavy" or "hasty")
+        {
+            var hand = new SoundingHand(skill == "heavy", Hearing.Practised(), _options.Seed, skill == "hasty");
+            Player!.Led = hand.Decide;
+            return;
+        }
         if (skill == "new")
         {
             var stranger = _stranger ??= new Stranger(_options.Whole("taste", 0));
@@ -279,7 +290,7 @@ public sealed partial class PlayScene : Node3D
             if (Toys) Haunts.Fill(fray);
             else if (_shard != null) foreach (Haunts.Haunt haunt in _shard.Haunts) Haunts.Fill(fray, haunt, _shard.Start);
             // Before there is any land, one of each, so that whatever draws them has done it once.
-            else if (Travels) Haunts.Fill(fray, new Haunts.Haunt("nowhere", [(Kind.Ewer, -3f, 2f), (Kind.Toller, 0f, 4f), (Kind.Moult, -3f, -2f)]), default);
+            else if (Travels) Haunts.Fill(fray, new Haunts.Haunt("nowhere", [(Kind.Ewer, -3f, 2f), (Kind.Toller, 0f, 4f), (Kind.Moult, -3f, -2f), (Kind.Sounder, 3f, 2f)]), default);
         }
         foreach (string one in asked.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -303,6 +314,8 @@ public sealed partial class PlayScene : Node3D
             facts["audio_skips"] = _breath.Skips;
         }
         var first = Player.Fray.Origin;
+        if (Player.Fray.Guardian is { } g)
+            facts["sounding"] = FormattableString.Invariant($"{g.Phase} {g.Mood} {g.Cut} {g.Strokes} {g.Exchange.Content:F2}");
         var who = Player.Fray.Who;
         var worn = who.Practice;
         facts["capacity"] = who.Exchange.Most;

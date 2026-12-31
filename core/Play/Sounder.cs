@@ -178,7 +178,7 @@ public sealed class Sounder(int which, Land land, SeenLand seen, FightTuning fig
 
     private Vector3 Surface(Vector3 p) => p with { Y = Floor(p) + 0.44f };
 
-    private Vector3 SweepAt(float t)
+    public Vector3 SweepAt(float t)
     {
         var (sin, cos) = MathF.SinCos((2f * t - 1f) * 1.42f);
         Vector3 radius = Aimed - At;

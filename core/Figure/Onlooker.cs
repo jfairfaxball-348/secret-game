@@ -49,6 +49,8 @@ public sealed partial class Onlooker
     public bool Holds { get; set; }
     /// <summary>How much goes on round about, 0 to 1. The more, the further away it stays, and the more it looks down on it.</summary>
     public float Throng { get; set; }
+    /// <summary>Height above the usual aim for a tall subject. Supplied each step.</summary>
+    public float Raise { get; set; }
     private float _throng;
     /// <summary>How much of the shaking the player wants, 0 to 1.</summary>
     public float ShakeShare { get; set; } = 1f;
@@ -97,7 +99,7 @@ public sealed partial class Onlooker
         // Settle when the feet do. Otherwise a short run to a bank sends the eye out over it.
         _lead += (lead - _lead) * Share(body.OnGround && speed < 0.6f ? 0.22f : 0.55f);
         // Of somebody who walks along the bottom one sees the place above them.
-        float height = body.At.Y + Chest;
+        float height = body.At.Y + Chest + Raise;
         if (body.OnGround) height = MathF.Max(height, body.At.Y + body.Submerged + 0.5f);
         // A jump does not move the picture until it gets high, or everything would nod with every hop.
         bool flies = body.Stance is Stance.Air or Stance.Slam;
@@ -162,7 +164,7 @@ public sealed partial class Onlooker
         float reach = Heeds.Length();
         float close = Smooth(reach, 1.5f) * (1f - Smooth(reach - 5f, 5f)) *
             (1f - Smooth(speed - 2f, 5f)) * (1f - Smooth(_throng - 0.58f, 0.38f));
-        float far = Usual + 3.5f * _throng - 4.2f * close + Math.Clamp((speed - 8f) * 0.35f, 0f, 4f) +
+        float far = Usual + 3.5f * _throng + Raise - 4.2f * close + Math.Clamp((speed - 8f) * 0.35f, 0f, 4f) +
             Math.Clamp((above - 4f) * 0.35f, 0f, 9f) + 2.5f * Smooth(_still - 3f, 5f), least = Steepest;
         foreach (float share in Shares)
         {

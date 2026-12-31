@@ -13,9 +13,14 @@ namespace SecretGame.Core.Look;
 /// <param name="Around">From where its feet are to any part of it, with its cord, it is never further than that, in metres: to the sides, down and up.</param>
 public sealed record Mould(Pose Rest, (int From, int To)[] Between, Func<Solid.Mesh> Shape, float Empty, float Brimful, float Shoulders, int First, int Last, float Coarse, Vector3 Around)
 {
-    public const int Kinds = 3;
+    public const int Kinds = 4;
 
-    public static Mould Of(Kind kind) => kind switch { Kind.Ewer => EwerGuise.Cast, Kind.Toller => TollerGuise.Cast, _ => MoultGuise.Cast };
+    public static Mould Of(Kind kind) => kind switch
+    {
+        Kind.Ewer => EwerGuise.Cast, Kind.Toller => TollerGuise.Cast,
+        Kind.Moult => MoultGuise.Cast, Kind.Sounder => SounderGuise.Cast,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
 
     /// <summary>A pose at rest in which every bone is turned to the front.</summary>
     internal static Pose Still(Vector3[] joints, int bones)
@@ -56,7 +61,7 @@ public abstract class Guise
     /// <summary>Where a foot of it has come down in this step, and how hard, 0 to 1.</summary>
     public List<(Vector3 At, float Hard)> Trod { get; } = [];
     /// <summary>Whether there is anything of it to be seen.</summary>
-    public bool Shows => Foe.Mood != Mood.Gone;
+    public bool Shows => Foe.Mood != Mood.Gone || Foe is Sounder;
 
     protected Guise(Foe foe, Mould mould)
     {
@@ -71,6 +76,7 @@ public abstract class Guise
         Ewer ewer => new EwerGuise(ewer),
         Toller toller => new TollerGuise(toller),
         Moult moult => new MoultGuise(moult),
+        Sounder sounder => new SounderGuise(sounder),
         _ => throw new ArgumentException($"Nobody knows how a {foe.Kind} looks."),
     };
 

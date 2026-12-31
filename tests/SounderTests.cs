@@ -4,6 +4,8 @@ using SecretGame.Core.Figure;
 using SecretGame.Core.Lands;
 using SecretGame.Core.Play;
 using SecretGame.Core.Saving;
+using SecretGame.Core.Sound;
+using SecretGame.Core.Look;
 using Saved = SecretGame.Core.Saving.Place;
 
 namespace SecretGame.Tests;
@@ -65,7 +67,7 @@ public class SounderTests
     [Fact]
     public void The_point_marks_the_place_before_it_falls_and_empty_clay_stays()
     {
-        var p = On(Sounding.Make(18));
+        var p = On(Sounding.Make(18), weight: 0.10f);
         var g = p.Fray.Guardian!;
         long all = p.Everything;
         float ground = p.Land.GroundAt(0, -6);
@@ -86,15 +88,154 @@ public class SounderTests
                         Assert.Equal(mark, t.At);
                         blows++;
                     }
-                return default;
+                // Come back into reach if the light body was thrown clear.
+                return p.Who.Body.At.Z < -10 ? new(Vector2.UnitY) : default;
             });
         }
-        Assert.True(p.Fray.Lost);
+        Assert.True(p.Fray.Lost, $"{g.Strokes} strokes, at {p.Who.Body.At}, {p.Exchange.Content}, {g.Mood}, {g.Phase}");
         Assert.True(warnings > 60 && blows >= 1);
         p.For(0.65f);
         Assert.Single(p.Land.Remains);
         Assert.False(g.Engaged);
         Assert.True(p.Land.GroundAt(0, -6) < ground - 0.12f);
         Assert.Equal(all, p.Everything);
+    }
+
+    [Theory, InlineData(1), InlineData(2), InlineData(5)]
+    public void The_same_hands_finish_on_both_sides_of_each_quit(int seed)
+    {
+        var s = Sounding.Make((ulong)seed);
+        var a = On(s, s.Start.Y, 0.88f);
+        var bot = new SoundingHand(true, Hearing.Practised(), (ulong)seed);
+        var g = a.Fray.Guardian!;
+        long all = a.Everything;
+        float before = s.Land.GroundAt(0, 0);
+        Playing? b = null;
+        HashSet<Measure> stages = [];
+        HashSet<Cut> cuts = [];
+        var shape = Guise.Of(g);
+        int draws = 0, pours = 0;
+        for (int i = 0; i < 1200; i++)
+        {
+            if (g.Engaged) Assert.False(a.Fray.CanLook);
+            if (g.Mood == Mood.Gathers) cuts.Add(g.Cut);
+            shape.Step();
+            Assert.All(shape.Pose.Joints, point =>
+                Assert.True(float.IsFinite(point.Length()) && Vector3.Distance(g.At, point) <= 22f));
+            if (a.Who.Drawing > 0 && a.Who.Aim.Out == g.Which) draws++;
+            if (a.Who.Pouring > 0 && a.Who.Aim.Onto == g.Which) pours++;
+            if (b != null && i % 30 == 0) Same(a, b);
+            if ((g.Mood is Mood.Gathers or Mood.Gone) && stages.Add(g.Phase))
+            {
+                if (b != null) Same(a, b);
+                var place = Saved.Take(s, a.Fray, true);
+                var feet = FootingTime.Take(a.Seen, 0.01, false, s.Land.Grid.Steps, new());
+                Journey page = new(14, 6, s.Seed, s.Form, 1, Passage.Here, a.Seconds, [], [], place, feet, null);
+                var j = JourneyFile.Read(JourneyFile.Write(page, i + 1));
+                b = new Playing(j.Here!.Shard.Land, 0, 0);
+                j.Feet!.Restore(b.Seen);
+                j.Here.Restore(b.Fray, true);
+                Same(a, b);
+            }
+            int next = 0;
+            Wish[] wishes = new Wish[4];
+            a.Let(() => wishes[next++] = bot.Decide(a.Fray));
+            next = 0;
+            b?.Let(() => wishes[next++]);
+            if (stages.Contains(Measure.Still)) break;
+        }
+        Assert.Equal(4, stages.Count);
+        Assert.Equal(3, cuts.Count);
+        Assert.True(draws > 0 && pours > 0 && a.Who.Slope.Earned > 0);
+        a.For(2f);
+        b!.For(2f);
+        Same(a, b);
+        Assert.Equal(all, a.Everything);
+        Assert.True(s.Land.GroundAt(0, 0) < before - 0.7f);
+        var visit = JourneyFile.ReadPlace(JourneyFile.WritePlace(Saved.Take(s, a.Fray, false)));
+        var again = new Playing(visit.Shard.Land, 0, -5);
+        visit.Restore(again.Fray, false);
+        again.For(1);
+        Assert.Equal(Measure.Still, again.Fray.Guardian!.Phase);
+        Assert.False(again.Fray.Guardian.There);
+    }
+
+    private static void Same(Playing a, Playing b)
+    {
+        Assert.Equal(a.Everything, b.Everything);
+        Assert.Equal(a.Land.Fingerprint(), b.Land.Fingerprint());
+        Assert.Equal(Fields.Write(s => a.Fray.Keep(s)), Fields.Write(s => b.Fray.Keep(s)));
+    }
+
+    [Theory, InlineData(Measure.Laden), InlineData(Measure.Lifted), InlineData(Measure.Seated)]
+    public void Each_stroke_can_be_seen_before_it_casts_somebody_off(Measure until)
+    {
+        var p = On(Sounding.Make(1), -15.5f, 0.88f);
+        var hand = new SoundingHand(true, Hearing.Practised(), 1);
+        var g = p.Fray.Guardian!;
+        int ticks = 0, stroke = 0, last = -1;
+        for (int i = 0; i < 1350 && last < 0; i++)
+            p.Let(() =>
+            {
+                if (g.Strokes != stroke) (stroke, ticks) = (g.Strokes, 0);
+                if (g.Mood == Mood.Gathers) ticks++;
+                foreach (var t in p.Fray.News)
+                    if (t.What == What.CastOff && t.Who == Fray.Player)
+                    {
+                        Assert.Equal(g.Which, t.By);
+                        Assert.Equal(until, g.Phase);
+                        Assert.Equal((Cut)until, g.Cut);
+                        Assert.Equal(0f, p.Exchange.Weight);
+                        var off = t.At - g.Tip;
+                        Assert.True(new Vector2(off.X, off.Z).Length() < g.Size + Somebody.Wide);
+                        last = ticks;
+                    }
+                if (g.Phase != until) return hand.Decide(p.Fray);
+                var at = p.Who.Body.At;
+                Vector2 near = new(at.X, at.Z);
+                return near.Length() > 6 ? new(-Vector2.Normalize(near)) : default;
+            });
+        Assert.True(last >= 60, $"{until}, {last} steps, {g.Mood}, {g.Phase}, at {p.Who.Body.At}");
+    }
+
+    [Fact]
+    public void The_sound_tightens_in_each_stroke_then_goes_quiet_without_stopping_the_clock()
+    {
+        var p = On(Sounding.Make(1), -15.5f, 0.88f);
+        var g = p.Fray.Guardian!;
+        var hand = new SoundingHand(true, Hearing.Practised(), 1);
+        var air = new Air(2);
+        Span<Vector2> samples = stackalloc Vector2[Air.Block];
+        HashSet<Cut> heard = [];
+        int quiet = 0;
+        bool back = false;
+        float peak = 0;
+        int blocks = 0;
+        for (int i = 1; i <= 30 * 30; i++)
+        {
+            p.Let(() => hand.Decide(p.Fray));
+            air.Listen(g, g.Tip.X);
+            for (; blocks < i * Air.Rate / (30 * Air.Block); blocks++)
+            {
+                double clock = air.Octaves;
+                air.Write(samples, 0, 0, 0);
+                Assert.True(air.Octaves > clock);
+                float power = 0;
+                foreach (var v in samples)
+                {
+                    power += v.LengthSquared();
+                    peak = Math.Max(peak, v.Length());
+                }
+                if (g.Tell > 0.6f && power / Air.Block > 0.001f) heard.Add(g.Cut);
+                if (g.There) continue;
+                if (power == 0) quiet++;
+                else if (quiet > 400) back = true;
+            }
+            if (back) break;
+        }
+        Assert.Equal(3, heard.Count);
+        Assert.InRange(peak, 0.10f, 1.0f);
+        Assert.InRange(quiet, 490, 500);
+        Assert.True(back);
     }
 }

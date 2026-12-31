@@ -345,6 +345,10 @@ switch ($command) {
         Build-Kit
         & $KitExe practice @rest; exit $LASTEXITCODE
     }
+    'sounding' {
+        Build-Kit
+        & $KitExe sounding @rest; exit $LASTEXITCODE
+    }
     'slope' {
         Build-Kit
         & $KitExe slope $Captures @rest; exit $LASTEXITCODE
@@ -416,6 +420,7 @@ switch ($command) {
   .\sg match      compare two staged records at the same time  101 102
   .\sg hands      keys and controller do the same
   .\sg slope      compare different habits with the same hands
+  .\sg sounding   test the three strokes and what a bot learned on each attempt
   .\sg react      how soon a press is answered       --react=20 --rates=60,30
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180
   .\sg lands      make many grounds and draw maps     NAME --seeds=24 --from=1 --form=all

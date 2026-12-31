@@ -24,6 +24,7 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 | `.\sg react` | Presses real keys at random moments and times them to the finished picture | 45 s |
 | `.\sg hands` | Plays one script with keys alone and with a controller alone. Accepts `--quality=low` too. The default is high. Fails unless every act was done and all 41 pictures are the same to the last bit. Three foes stand about for it. **Add new acts to `$EveryAct` in `sg.ps1`, which `sg export` uses as well, and to the list of what must have been done** | 1 min |
 | `.\sg slope` | Makes three histories with real orders, compares ten habits on each, reopens the results and tries 35 builds in 2,100 fights. Use `--short` to skip the fights. Both write `captures\practice-1.bin`, `-2.bin` and `-5.bin` for staged play. | about 2 min |
+| `.\sg sounding` | Four attempts at each weight, five careless trials each, three equal-history comparisons, on six real bowls. Use `--short --seed=2` for one bowl with two careless trials per side and no history, `--tell` to see the last attempt and comparisons as they happen. | several minutes |
 | `.\sg bench` | Times the simulation. `--cells=192,256` for some sizes only | 15 s |
 | `.\sg practice` | 900 one-minute yards in succession. Tries the high bell and a quit in flight at every capacity. Compares the same fights with the experience of 0, 1, 5 and 15 hours. Also checks a repeated exchange in one place | several minutes |
 | `.\sg lab NAME` | Runs one land many ways at once, without the engine, and draws maps seen from above in `captures\NAME.png` | 1 s for every 30 s of a land's time |
@@ -666,6 +667,14 @@ It should teach one idea about weight, have one thing about it that is wrong, an
 | `Tinker.cs`, `Handiwork.cs` | Changing a land: the toy land with one list of things to do, a land that was made with what each of its machines is for. `sg tinker` |
 | `Fighter.cs` | Fighting, and with a `Scout` going from one place to the next until nobody is left, or leaving the land (`Leaves`). `sg spar`, and `--bot` in the engine |
 | `Diver.cs` | `Leave` heads for an open rim on foot. `Decide` steers for the selected land, goes round stones and can draw. They go through `Wish` just as the hands do |
+
+## The Sounder
+
+Use `.\sg capture over --land=sounding --bot=heavy --weight=0.88 --frames=178,250,420,760,1180`. Try `--bot=light --weight=0.22` over a minute and `--bot=hasty` for blind timing. A new Kind in the same Fray, with an anchored foot. The two holes and the stream belong to a special Bowl outside the shuffle. Judge still checks travel, relief and water. This encounter takes the place of the machines. The core handoff, aiming cones, transfers, practice receipts, dents, slips, mercy and the last blow are shared with the other fights.
+
+The weights in FightTuning mark the changes. Below eight the cup lifts. At 36 the foot gives. Down to two again frees it, or break it full. An overhead hit takes the spill back, and the sweep cuts the land. The actual point does the striking. A shadow below it, a thread that drops, the tightening of the ribs, dust and the climbing rasp give warning. Look through the ribs as through hanging pots. The shape is one skin. The air goes on under two seconds of silence when the foot parts.
+
+Use `sg sounding` for the full test. A careful hand remembers the number of ticks from the first movement until contact or impact for each stroke it has seen. Only between attempts can it copy those intervals. Each attempt begins from a fresh copy of the same land. Compare wins, hits and losses at 72 seconds. Require at least nine of twelve last attempts won, improvement in all three measures, no careless win and at least 80 percent won mostly at each intended weight across the three histories. The latter hands know the intervals already. Count the body's actual weight only while engaged. Check the cause, half-second warning, contact and conservation. Report departures separately. The ordinary five sparring encounters keep their old membership for comparisons.
 
 ## Hands, hints and the pause
 

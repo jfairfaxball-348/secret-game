@@ -12,6 +12,7 @@ uniform sampler2D joints : filter_nearest, repeat_disable; // a row for each bon
 uniform float shoulders = 1.45;  // how high those are
 uniform ivec2 arms = ivec2(4, 9); // the bones from the first to the last of these fill last
 uniform float sways = 1.0;       // how much the slope of the level counts in those, for some reach far out
+uniform bool sounding = false;
 uniform float inked = 0.0;       // how much darker it gets towards its edges than others do: whoever is played has to be found at a glance
 instance uniform int first = 0;      // the row of its first bone
 instance uniform float fired = 0.0;  // how much of the last silver has run out of the clay
@@ -107,6 +108,7 @@ vec4 clay_at(vec3 at, vec3 facing) {
 }
 
 void fragment() {
+    if (sounding && PROJECTION_MATRIX[3][3] < 0.5 && hides_hands(world, FRAGCOORD.xy, CAMERA_POSITION_WORLD)) discard;
     if (cloth + turned > 0.5 && dot(NORMAL, VIEW) < 0.0) NORMAL = -NORMAL;
 	vec3 normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), view = normalize(CAMERA_POSITION_WORLD - world);
 	float facing = max(dot(normal, view), 0.0), blur = fwidth(rest.y) + 0.002;
@@ -148,6 +150,12 @@ void fragment() {
 	// An edge of light from the haze behind, so that it stands out before dark rock.
 	vec3 rim = (sky_mist * 0.9 + sky_veil * 0.35) * pow(1.0 - facing, 3.0) * mix(0.35, 1.0, full);
 	EMISSION = glow_tint * (vein * (0.55 + 0.75 * near_level) + near_level * 0.05) + rim;
+    if (sounding) {
+        // A meniscus laps the scored outside of the cup, even seen from the back.
+        float lip = 1.0 - smoothstep(0.025, 0.075 + blur, abs(under));
+        EMISSION += glow_tint * (lip * (0.6 + 0.4 * fine.a) + 0.29 * stirs * arm);
+        ALBEDO *= 0.79 + 0.21 * smoothstep(0.86, 1.0, cos(30.0 * rest.y));
+    }
 	// It runs into every crack there is, also where it does not stand, and they open.
 	EMISSION += glow_tint * stirs * (1.0 - smoothstep(0.05, 0.42 + min(blur * 26.0, 0.3), plates.r)) * (1.1 + 0.5 * sin(moment * 38.0 + rest.y * 14.0));
 	// Its own limbs keep some of the sky from it, most from below. Thin clay passes on what light there is, so that it is the palest thing in any shade.

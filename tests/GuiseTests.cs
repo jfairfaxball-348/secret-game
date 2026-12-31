@@ -102,6 +102,7 @@ public class GuiseTests
     [InlineData(Kind.Ewer)]
     [InlineData(Kind.Toller)]
     [InlineData(Kind.Moult)]
+    [InlineData(Kind.Sounder)]
     public void Their_shapes_are_whole(Kind kind)
     {
         Mould mould = Mould.Of(kind);

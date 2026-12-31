@@ -1,4 +1,5 @@
 using System.Numerics;
+using SecretGame.Core.Play;
 using SecretGame.Core.Util;
 
 namespace SecretGame.Core.Sound;
@@ -25,6 +26,54 @@ public sealed class Air(ulong seed)
 
     /// <summary>Start of a gust from striking something. 1 for the hardest landing.</summary>
     public void Blow(float force) => _pulse = Math.Max(_pulse, Math.Clamp(force, 0f, 1f));
+
+    private Sounder? _last;
+    private Measure _phase;
+    private Mood _mood;
+    private float _rub, _tight, _pitch, _ring, _pan, _hush = 1;
+    private int _quiet;
+    private double _turn, _rim;
+
+    /// <summary>Read once per picture. The two edges of the vessel rasp at
+    /// different rates. The falling tone keeps its place through the silence.</summary>
+    public void Listen(Sounder? g, float across)
+    {
+        if (g == null) { _last = null; _tight = 0; return; }
+        if (_last != g)
+        {
+            // Reopening the place does not strike it a second time.
+            (_last, _phase, _mood) = (g, g.Phase, g.Mood);
+        }
+        if (_phase != g.Phase)
+        {
+            _quiet = g.Phase == Measure.Still ? 2 * Rate : Rate / 3;
+            _ring = g.Phase == Measure.Still ? 0 : 0.75f;
+            _phase = g.Phase;
+        }
+        if (_mood != g.Mood && g.Mood is Mood.Rises or Mood.Rests or Mood.Open)
+        {
+            Blow(g.Mood == Mood.Rises ? 0.45f : 0.93f);
+            _ring = 1;
+        }
+        _mood = g.Mood;
+        _tight = g.Mood == Mood.Rises ? g.Up : g.Tell;
+        _pitch = g.Cut switch { Cut.Score => 211, Cut.Stitch => 132, _ => 74 };
+        _pitch *= 1.23f - 0.38f * g.Weight;
+        _pan = Math.Clamp(across / 9, -1, 1);
+    }
+
+    private Vector2 Resonance(Vector2 noise)
+    {
+        _rub += (_tight - _rub) * 0.0026f;
+        _ring *= 0.99975f;
+        double step = Math.Tau * _pitch / Rate;
+        _turn += step * (0.64 + 0.76 * _rub);
+        _rim += step * (2.217 + 0.83 * _rub + 0.022 * noise.X);
+        float rub = (float)Math.Sin(_turn) * 0.047f + (float)Math.Sin(_rim) * 0.017f;
+        float click = _ring * (float)(Math.Sin(_turn) * 0.10 + Math.Sin(_rim) * 0.045);
+        return new Vector2(1 - 0.37f * _pan, 1 + 0.37f * _pan) * (click + _rub * rub)
+            + noise * (0.12f * _rub + 0.10f * _ring);
+    }
 
     private void Choir()
     {
@@ -80,7 +129,10 @@ public sealed class Air(ulong seed)
             Vector2 high = (_edge - _broad) * (0.041f * _speed + 0.078f * _draw + 0.09f * _chest);
             Vector2 stereo = new(1f - 0.38f * _side, 1f + 0.38f * _side);
             Vector2 mix = (body + hiss + high) * stereo + new Vector2(note * (0.0042f + 0.008f * _speed));
-            frames[k] = _loud * mix / (Vector2.One + Vector2.Abs(mix));
+            if (_tight > 0 || _rub > 0.00001f || _ring > 0.00001f) mix += Resonance(_broad - _floor);
+            if (_quiet > 0) { _quiet--; _hush = MathF.Max(0, _hush - 0.002f); }
+            else _hush = MathF.Min(1, _hush + 0.00016f);
+            frames[k] = (_hush * _loud) * mix / (Vector2.One + Vector2.Abs(mix));
         }
     }
 }

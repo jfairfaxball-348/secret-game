@@ -131,7 +131,7 @@ public sealed record FightTuning
     public FoeTuning Moult { get; init; } = new(12f, 0f, 0f, 0.42f, 1.75f, new(5.2f, 1.6f, 0.8f), new(6f, 3f, 2f), new(0.70f, 0.75f, 0.9f), 0.26f, new(0.8f, 1.0f, 1.2f), 3.2f, new(4.5f, 5.5f, 6.5f), new(2f, 4f, 5f), 0f, 5f);
 
     /// <summary>The Sounder has one buried foot. The hollow part of it can still be lifted.</summary>
-    public FoeTuning Sounder { get; init; } = new(54f, 0.89f, 0f, 2.15f, 5.4f, new(0, 0, 0), new(4, 4, 4), new(1, 1, 1), 0.28f, new(0.72f, 0.72f, 0.72f), 16f, new(22, 26, 31), new(5, 6, 7), 2.1f, 52f, Heavy: true);
+    public FoeTuning Sounder { get; init; } = new(68f, 0.89f, 0f, 2.15f, 5.4f, new(0, 0, 0), new(4, 4, 4), new(1, 1, 1), 0.28f, new(0.72f, 0.72f, 0.72f), 16f, new(22, 28, 36), new(7, 8, 10), 2.1f, 52f, Heavy: true);
     // The three strokes. Wind up, time to cross the mark and time to draw back.
     public (float Tell, float Fly, float Pause) Stroke(Cut cut) => cut switch
     {

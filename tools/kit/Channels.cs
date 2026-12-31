@@ -82,6 +82,12 @@ internal static class Channels
         return new Build(habit.Name, s.Awake, training);
     }
 
+    internal static byte[][] Comparisons()
+    {
+        var history = Trained(1).Who.Training();
+        return [history, Shape(history, Habits[^2]).Training, Shape(history, Habits[^1]).Training];
+    }
+
     public static int Run(string[] args)
     {
         if (args is not [_] && args is not [_, "--short"]) return 2;
