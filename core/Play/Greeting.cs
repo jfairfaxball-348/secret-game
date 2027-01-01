@@ -20,9 +20,9 @@ public readonly record struct Sight(int House, Vector3 At, float Wide, float Wor
 public sealed class Greeting
 {
     /// <summary>For how long it looks, and how long it takes to come back, if nobody does anything and if somebody does, in seconds.</summary>
-    public const float Looks = 4.6f, Comes = 1.6f, Hurries = 0.5f;
+    public const float Looks = 3.5f, Comes = 1.2f, Hurries = 0.5f;
     /// <summary>When the time in between begins to go by faster, and when it has caught up.</summary>
-    private const float Begins = 0.7f, Ends = 4.3f;
+    private const float Begins = 0.5f, Ends = 3.2f;
     /// <summary>Whatever is worth less than this is not shown.</summary>
     public const float Least = 0.12f;
     private const float Dt = Body.StepSeconds, Degree = MathF.PI / 180f;

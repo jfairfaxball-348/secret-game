@@ -195,6 +195,48 @@ public class StrandTests
         Assert.Single(lands[2].Shard.Land.Sinkers.All);
     }
 
+    /// <summary>It may have to stop on its way down because somebody is about to land. A pot that is falling has to arrive first, and what has been poured over the rim arrives later.</summary>
+    [Theory]
+    [InlineData(false, 3)]
+    [InlineData(true, 2)]
+    public void Whoever_stops_halfway_down_and_goes_on_later_finds_the_same(bool pot, int parts)
+    {
+        (Strand Strand, Dictionary<ulong, Saved> Lands, int Parts) Down(bool stops)
+        {
+            var (strand, lands) = Three();
+            lands[1] = Again(lands[1]);
+            Land top = lands[1].Shard.Land;
+            top.Pour(15.2f, 0f, 1f, top.Grid.UnitsOf(30));
+            if (pot) top.Sinkers.Add(0f, 14f, 1.1f, 1.6f, 9f, 0.7f).At = new Vector3(0f, top.GroundAt(0f, 14f) + 2f, 19.5f);
+            strand.Left(1);
+            Tide.Burst[] wave = [];
+            int many = 0;
+            while (strand.FirstDue is >= 0 and var from)
+            {
+                List<(ulong Seed, Saved Place)> fresh = [], kept = [];
+                Strand? there = null;
+                Tide.Run(strand, from, _ => 0, m => Again(lands[m.Seed]), (m, place) => fresh.Add((m.Seed, Again(place))), () => stops && there != null,
+                    (now, rest) => (there, wave, kept) = (now, rest, [.. fresh]), wave);
+                foreach (var (seed, place) in kept) lands[seed] = place;
+                strand.Renew(there!, [.. kept.Select(k => k.Seed)]);
+                many++;
+            }
+            return (strand, lands, many);
+        }
+        var (all, whole, once) = Down(false);
+        var (again, bits, often) = Down(true);
+        Assert.Equal((1, parts), (once, often));
+        for (ulong n = 1; n <= 3; n++) Assert.Equal(whole[n].Shard.Land.Fingerprint(), bits[n].Shard.Land.Fingerprint());
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.Equal(all.All[i].Steady, again.All[i].Steady);
+            Assert.Equal(all.All[i].Counted, again.All[i].Counted);
+        }
+        // And what was poured did get there.
+        Assert.NotEqual(Three().Lands[2].Shard.Land.Fingerprint(), whole[2].Shard.Land.Fingerprint());
+        if (pot) Assert.Single(bits[2].Shard.Land.Sinkers.All);
+    }
+
     [Fact]
     public void Sixth_books_open_without_a_strand_and_keep_their_people()
     {

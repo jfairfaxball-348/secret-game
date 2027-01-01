@@ -17,11 +17,16 @@ namespace SecretGame.Game.Play;
 /// the next three. Their actual heights, shores and fluid can be seen in the dive. By the time the thread
 /// of the bob catches, the land below is ready. Changing over takes several pictures, all still high up.
 /// Comes after whoever is played in the tree.
+///
+/// The same thread goes down the strand once somebody has left a land. Nobody waits for that longer than it takes to get to the land they may come to next, if that hangs there. All others go on while the
+/// thread has nothing better to do, in the air or after the next landing.
 /// </summary>
 public sealed partial class Crossing : Node
 {
     private enum Phase { Stays, Falls, Goes, Comes }
     private const int Rehearsal = 3;
+    /// <summary>So far from the end of a fall whatever can wait has to, in metres. Otherwise the fall would take longer for it. And so long at most when a book is opened in the middle of one, in seconds.</summary>
+    private const float Late = Dive.Catch + 360f + 160f, Opens = 2.5f;
     private Voyage _voyage;
     private ulong _seed;
     private Form _form;
@@ -35,6 +40,8 @@ public sealed partial class Crossing : Node
     private Journey? _opening;
     /// <summary>What has become of the land underfoot, if the book was closed for a while.</summary>
     private Homecoming? _home;
+    /// <summary>From when to when that was worked out, in seconds since the start.</summary>
+    private (double From, double To) _came;
     private readonly Vector3 _sun;
     private readonly Helper _maker;
     private sealed record Made(Shard Shard, Staged Staged, double Took, Place? Saved, Find Find);
@@ -50,8 +57,22 @@ public sealed partial class Crossing : Node
     /// <summary>And what hour it is then.</summary>
     private double _hour;
     private Task _kept = Task.CompletedTask;
-    /// <summary>It is not making the next lands for the first time, but goes down the strand, now that one has left.</summary>
-    private bool _turns;
+    /// <summary>What the maker is at: the next lands, when somebody has come to one. What the one on the left needs that hangs on the strand, now that they have left. Or whatever else there has to go on.</summary>
+    private enum Work { Lands, Next, Rest }
+    private Work _work;
+    /// <summary>Whoever is at the strand is to come to an end.</summary>
+    private volatile bool _hurry;
+    /// <summary>The first land on the strand that may go on now. Somebody is on one above it, or about to be.</summary>
+    private int _after;
+    /// <summary>The lands that it got through with, and those that it could not open. They have nothing more to do with this.</summary>
+    private Visit[] _renewed = [];
+    private readonly HashSet<ulong> _gone = [];
+    /// <summary>What was still falling from one land to another when it had to stop.</summary>
+    private Tide.Burst[] _wave = [];
+    /// <summary>Whether the three lands below are there to be seen, and whether nothing is left to do on the strand for now.</summary>
+    private bool _offered, _rests;
+    /// <summary>The strand as it was before somebody here laid hands on it. What they change counts from when they leave.</summary>
+    private int _untouched;
 
     public List<string> Told { get; } = [];
     public List<string> Dives { get; } = [];
@@ -75,8 +96,11 @@ public sealed partial class Crossing : Node
     private readonly int _on;
     private Place? _begin;
 
-    public static readonly string[] Doings = ["nothing else goes on", "the next lands are being made", "one land gives way to another", "in the air"];
-    public int Doing => _phase == Phase.Goes ? 2 : _maker.Busy && !_maker.Ready ? 1 : Player?.Air?.Flight != null ? 3 : 0;
+    public static readonly string[] Doings = ["nothing else goes on", "the next lands are being made", "one land gives way to another", "in the air", "the strand goes on", "the strand goes on, in the air"];
+    public int Doing => _phase == Phase.Goes ? 2 : (_maker.Busy && !_maker.Ready, _work, Player?.Air?.Flight != null) switch
+    {
+        (true, Work.Lands, _) => 1, (true, _, false) => 4, (true, _, true) => 5, (_, _, true) => 3, _ => 0
+    };
     public bool Hands => _phase == Phase.Goes || _stages;
 
     public Crossing(ulong seed, Vector3 sun, string? book, bool pulse, bool trial, string? given = null, int on = -1, TimeSpan ahead = default)
@@ -105,14 +129,16 @@ public sealed partial class Crossing : Node
     {
         bool alone = Which >= 0, three = alone && Player != null;
         int departure = Which;
-        if (_turns)
+        if (_work != Work.Lands)
         {
-            Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
+            Thread.CurrentThread.Priority = _work == Work.Next ? ThreadPriority.BelowNormal : ThreadPriority.Lowest;
             _kept.Wait();
-            Visit? had = _offers.Earlier(0);
-            if (!Turn()) return;
-            _offers = Destinations.Choose(_voyage, _past, _from, departure, _opened, _first, _strand.Way);
-            if (_offers.Earlier(0) != had || _made[0] == null) One(0, departure, alone, three);
+            if (_work == Work.Rest) Turn(-1);
+            else
+            {
+                Next();
+                if (!_quitting) One(0, departure, alone, three);
+            }
             return;
         }
         Thread.CurrentThread.Priority = alone ? ThreadPriority.Lowest : ThreadPriority.AboveNormal;
@@ -129,8 +155,8 @@ public sealed partial class Crossing : Node
                 departure = j.Departures;
                 _past = _book.Past;
                 _strand = j.Strand?.Copy() ?? new();
-                if (!Turn()) return;
                 _offers = Destinations.Choose(_voyage, _past, j.From, departure, _opened, _first, _strand.Way);
+                Next();
             }
         }
         if (!alone && _opening == null && _given != null)
@@ -150,9 +176,11 @@ public sealed partial class Crossing : Node
     /// </summary>
     private Journey Come(Journey j)
     {
+        double from = Time.GetTicksUsec() / 1e6;
         try
         {
             _home = Homecoming.Of(j, _book!.Closed, _sun.In(), () => _quitting);
+            _came = (from, Time.GetTicksUsec() / 1e6);
             return _home?.Journey ?? j;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -175,7 +203,7 @@ public sealed partial class Crossing : Node
         bool returns = saved != null && (three || _begin != null);
         if (returns) _strand.Feed(shard.Land, shard.Seed);
         // Whoever falls to it now gets there after the fall, even if it is made before that.
-        double hours = returns && three ? _hour + (_turns || _opening != null ? 0 : Away.Fall) - _offers.Earlier(k)!.Hour : 0;
+        double hours = returns && three ? _hour + (_work == Work.Next || _opening != null ? 0 : Away.Fall) - _offers.Earlier(k)!.Hour : 0;
         if (hours > Away.Brief && Tide.Age(saved!, hours, () => _quitting) is { } aged) saved = aged;
         if (_quitting) return;
         _stages = true;
@@ -188,44 +216,117 @@ public sealed partial class Crossing : Node
         _made[k] = new Made(shard, staged, (Time.GetTicksUsec() - began) / 1000.0, saved, find);
     }
 
-    /// <summary>Everything on the strand that something above it has changed for goes on for a while. On the maker's thread. Returns whether it got through.</summary>
-    private bool Turn()
+    private double Hours(Mooring m) => !_gone.Contains(m.Seed) && Array.Find(_past, p => p.Seed == m.Seed) is { } visit ? _hour - visit.Hour : 0;
+
+    /// <summary>If the land on the left hangs on the strand, it goes on before somebody sees it, and so does everything above that they have changed something for.</summary>
+    private void Next()
     {
+        if (_offers.Left is not { } left || _strand.Find(left.Seed) is not (>= 0 and var which)) return;
+        Turn(which);
+        _offers = _offers with { Left = Array.Find(_past, p => p.Seed == left.Seed) };
+    }
+
+    /// <summary>
+    /// Goes down the strand for as long as there is time, on the maker's thread. Everything that it does not get to stays as it was and has to go on later. Nothing is lost by that: what is on its way from
+    /// one land to the next comes down then, and while that is something of somebody's own the thread does not stop.
+    /// </summary>
+    /// <param name="next">No farther than to this land, or -1.</param>
+    private void Turn(int next)
+    {
+        _renewed = [];
+        if (_book == null) return;
+        int from = next < 0 ? Tide.First(_strand, Hours, _after) : _strand.FirstDue is >= 0 and var due && due < next ? due : next, many = 0;
+        if (from < 0) return;
+        ulong began = Time.GetTicksUsec(), until = _opening == null || Exact ? ulong.MaxValue : began + (ulong)(Opens * 1e6);
+        bool enough = false;
         Visit[] past = [.. _past];
+        List<Visit> renewed = [];
         int Of(ulong seed) => Array.FindIndex(past, p => p.Seed == seed);
-        double Hours(Mooring m) => Of(m.Seed) is var i && i >= 0 ? _hour - past[i].Hour : 0;
-        int from = Tide.First(_strand, Hours);
-        if (from < 0 || _book == null) return true;
-        ulong began = Time.GetTicksUsec();
-        if (Tide.Run(_strand, from, Hours, m => Of(m.Seed) is var i && i >= 0 ? _book.Earlier(past[i]) : null,
+        Tide.Run(_strand, from, Hours, m => Opened(m.Seed, Of(m.Seed) is >= 0 and var i ? past[i] : null),
             (m, place) =>
             {
                 Visit visit = past[Of(m.Seed)] = _book.Renew(past[Of(m.Seed)], place, _hour);
+                renewed.Add(visit);
                 Vistas.Put(visit, place);
-            }, () => _quitting) is not { } now) return false;
-        Turns.Add(FormattableString.Invariant($"{now.All.Count - from} of {now.All.Count} in {(Time.GetTicksUsec() - began) / 1000.0:F0} ms"));
-        (_strand, _past) = (now, past);
-        return true;
+                many++;
+            },
+            () => _quitting || _hurry || enough || Time.GetTicksUsec() > until,
+            (strand, wave) =>
+            {
+                (_strand, _past, _renewed, _wave) = (strand, [.. past], [.. renewed], wave);
+                enough = next >= 0 && !strand.All[next].Due;
+            }, _wave);
+        Turns.Add(FormattableString.Invariant($"{_work} from {from}: {_renewed.Length} of {many} in {(Time.GetTicksUsec() - began) / 1000.0:F0} ms"));
+    }
+
+    /// <summary>One that cannot be read any more stays out of it. Nobody else's journey ends because of that.</summary>
+    private Place? Opened(ulong seed, Visit? visit)
+    {
+        try
+        {
+            if (visit != null) return _book!.Earlier(visit);
+        }
+        catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException)
+        {
+            GD.PushError($"a land is not to be had: {e.Message}");
+        }
+        _gone.Add(seed);
+        return null;
     }
 
     /// <summary>What the maker found on its way down counts from now on.</summary>
     private void Turned()
     {
-        _turns = false;
-        _book?.Renewed(_past);
-        Player!.Fray.Strand.Renew(_strand);
-        _strand = Player.Fray.Strand.Copy();
+        Strand strand = Player!.Fray.Strand;
+        bool touched = strand.Changes != _untouched;
+        if (_renewed.Length + _gone.Count > 0)
+        {
+            _book?.Renewed(_renewed);
+            strand.Renew(_strand, [.. _renewed.Select(v => v.Seed), .. _gone]);
+        }
+        _renewed = [];
+        if (!touched) _untouched = strand.Changes;
     }
 
-    /// <summary>The maker begins with the next lands, with everything that is known now.</summary>
-    private void Begin(bool turns)
+    /// <summary>The maker begins with something, with everything that is known now.</summary>
+    private void Begin(Work work)
     {
-        _turns = turns;
+        (_work, _hurry, _rests) = (work, false, false);
         (_past, _hour) = (_book?.Past ?? [], _book?.Hour ?? 0);
         _strand = Player?.Fray.Strand.Copy() ?? new();
         _kept = _book?.Kept ?? Task.CompletedTask;
-        if (!turns) _offers = Destinations.Choose(_voyage, _past, _from, Which, _opened, _first, _strand.Way);
+        if (work == Work.Lands) _offers = Destinations.Choose(_voyage, _past, _from, Which, _opened, _first, _strand.Way);
+        if (work == Work.Next) _offers = _offers with { Left = Leads };
         _maker.Start();
+    }
+
+    /// <summary>Where one comes to on the left from here, if they have been there before.</summary>
+    private Visit? Leads => Destinations.Choose(_voyage, _book?.Past ?? [], _from, Which, _opened, _first, Player?.Fray.Strand.Way ?? 0).Left;
+
+    /// <summary>Takes back what the maker has done, if it is ready. Otherwise only the stage waits for it.</summary>
+    private bool Finished()
+    {
+        if (!_maker.Busy) return true;
+        if (!_maker.Ready && !Exact) return false;
+        _maker.Finish();
+        if (_work != Work.Lands) Turned();
+        return true;
+    }
+
+    /// <summary>Whenever the maker has nothing better to do, whatever still has to go on does, from the top of the strand down. What comes down on somebody does not change under their hands, so if they are on
+    /// one of these lands, or about to be, only those below it do.</summary>
+    private void Rest()
+    {
+        bool stays = _phase == Phase.Stays;
+        // On the stage everything has to go on at the same moment every time.
+        if (_book == null || _rests || stays && Exact || !Finished()) return;
+        Strand strand = Player!.Fray.Strand;
+        if (stays && strand.Changes != _untouched) return;
+        int Below(ulong? seed) => seed is { } s ? strand.Find(s) + 1 : 0;
+        _after = Math.Max(Below(stays ? _from : _offers.Left?.Seed), Below(_offers.Middle?.Seed));
+        (_past, _hour) = (_book.Past, _book.Hour);
+        if (Tide.First(strand, Hours, _after) >= 0) Begin(Work.Rest);
+        else _rests = true;
     }
 
     public override void _Process(double delta)
@@ -264,6 +365,7 @@ public sealed partial class Crossing : Node
         facts["writes"] = _book.Writes;
         facts["closed"] = _book.Closed;
         facts["hour"] = _book.Hour;
+        if (_home != null) facts["came"] = FormattableString.Invariant($"{_came.From:F2} to {_came.To:F2} s");
         if (_home?.Greeting != null) facts["returned"] = Player!.Returned;
         if (_home?.Lapse != null) facts["lapsed"] = View.Lapse != null ? $"{_home.Lapse.Done} of {Lapse.All}" : View.Lapsed == _home.Ends ? "as expected" : "somewhere else";
         if (_home != null) facts["changed"] = string.Join(" ", _home.Sights.Select(s => FormattableString.Invariant($"{s.House}:{s.Worth:F2}"))) + (_home.Greeting is { } g ? $", shows {g.Sight.House}" : ", shows nothing");
@@ -277,7 +379,12 @@ public sealed partial class Crossing : Node
         switch (_phase)
         {
             case Phase.Stays:
-                if (Which < 0 ? _pictures++ < Rehearsal : Player != null ? !Player.Away : Stays <= 0f || _here < Stays) return;
+                if (Which >= 0 && Player is { Away: false })
+                {
+                    Rest();
+                    return;
+                }
+                if (Which < 0 ? _pictures++ < Rehearsal : Player == null && (Stays <= 0f || _here < Stays)) return;
                 if (Which >= 0 && Player != null)
                 {
                     View.Sleeps = true;
@@ -286,9 +393,10 @@ public sealed partial class Crossing : Node
                     Player.Fray.Depart();
                     if (_current!.Sounding && Player.Fray.Guardian?.Phase == Measure.Still) _opened = true;
                     _book?.Leave(_current, Player, Which, _below);
+                    _gone.Remove(_from);
                     Player.Fray.Strand.Left(_from);
                     Player.Leave(Voyage.Air(_from), Drop > 0 ? Drop : _voyage.Distance(Which), side);
-                    _phase = Phase.Falls;
+                    (_phase, _offered) = (Phase.Falls, false);
                     return;
                 }
                 if (!_maker.Ready && !Exact) return;
@@ -296,7 +404,7 @@ public sealed partial class Crossing : Node
                 if (_opening != null) Player!.Fray.Take(_opening.Strand?.Copy() ?? new());
                 else if (_strand.All.Count > 0)
                 {
-                    _book!.Renewed(_past);
+                    _book!.Given(_past);
                     Player!.Fray.Take(_strand.Copy());
                 }
                 if (_opening is { Air: not null } open)
@@ -310,6 +418,7 @@ public sealed partial class Crossing : Node
                     Player!.Resume(open);
                     _book!.Check(open, Player, View);
                     Player.Welcome(_book.Closed);
+                    _untouched = Player.Fray.Strand.Changes;
                     Turned();
                     Offer(Player.Air!);
                     Player.Air!.Redraw(Player.Eye.ShakeShare);
@@ -325,18 +434,20 @@ public sealed partial class Crossing : Node
                 break;
             case Phase.Falls:
                 Descent air = Player!.Air!;
-                if (_maker.Busy)
+                if (!_offered)
                 {
-                    if (!_maker.Ready && !Exact) return;
-                    _maker.Finish();
-                    if (_turns) Turned();
-                    else if (_book != null && Player.Fray.Strand.Changes != _strand.Changes)
+                    bool next = _maker.Busy && _work == Work.Next;
+                    if (!Exact && (_maker.Busy && _work == Work.Rest || air.Flight!.Left < Late)) _hurry = true;
+                    if (!Finished()) return;
+                    // One that hangs on the strand goes on first. So does one that the thread leads to only now.
+                    if (!next && _book != null && (_made[0] == null || Leads is var left && (left?.Id != _offers.Left?.Id || left != null && Player.Fray.Strand.Find(left.Seed) >= 0)))
                     {
-                        Begin(true);
+                        Begin(Work.Next);
                         return;
                     }
                     Offer(air);
                 }
+                else if (!air.Flight!.Caught) Rest();
                 if (air.Flight!.Caught) Enter(air.Flight.Near);
                 break;
             case Phase.Goes:
@@ -373,6 +484,7 @@ public sealed partial class Crossing : Node
     {
         for (int i = 0; i < 3; i++)
             air.Offer(i, _made[i]!.Shard, Palette.At(_offers.Below(i, _opened)));
+        (_offered, _rests) = (true, false);
     }
 
     private void ChangeLight()
@@ -385,6 +497,8 @@ public sealed partial class Crossing : Node
     {
         _entering = Player?.Air?.Flight != null ? _offers.Below(pick, _opened) : _below;
         (_phase, _pick, _left) = (Phase.Goes, pick, Time.GetTicksUsec());
+        // The maker has to be there for the next lands on landing.
+        if (!Exact) _hurry = true;
         Made made = _made[pick]!;
         View.Enter(made.Staged, () =>
         {
@@ -423,6 +537,12 @@ public sealed partial class Crossing : Node
         }
         (_phase, _here, _from, _form) = (Phase.Stays, 0, shard.Seed, shard.Form);
         _below = _entering;
-        Begin(false);
+        if (_maker.Busy)
+        {
+            _maker.Finish();
+            Turned();
+        }
+        _untouched = Player?.Fray.Strand.Changes ?? 0;
+        Begin(Work.Lands);
     }
 }

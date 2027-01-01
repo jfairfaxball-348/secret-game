@@ -97,10 +97,18 @@ internal sealed class TravelBook(string path, bool pulse, TimeSpan ahead = defau
         return visit;
     }
 
-    /// <summary>From now on these are the lands that one has been to.</summary>
-    public void Renewed(Visit[] past)
+    /// <summary>On the stage: one has been to these lands before the book begins.</summary>
+    public void Given(Visit[] past)
     {
         _past = past;
+        _immediate = true;
+    }
+
+    /// <summary>That is what has become of some of the lands that one has been to. They stay in the same order, for what is offered next goes by that.</summary>
+    public void Renewed(Visit[] some)
+    {
+        if (some.Length == 0) return;
+        _past = [.. _past.Select(p => Array.Find(some, s => s.Seed == p.Seed) ?? p)];
         _immediate = true;
     }
 

@@ -25,29 +25,43 @@ public static class Tide
     private const int Bits = 48, Apart = Silts.Most;
     /// <summary>A land that nobody has looked after for so many hours is due, even if nothing above it has changed.</summary>
     public const double Waits = 18;
-
     /// <summary>The first land that has to go on, or -1.</summary>
     /// <param name="hours">For how long nobody has looked after one.</param>
-    public static int First(Strand strand, Func<Mooring, double> hours) => strand.All.FindIndex(m => m.Due || hours(m) >= Waits);
+    /// <param name="from">Those above this one have to wait.</param>
+    public static int First(Strand strand, Func<Mooring, double> hours, int from = 0) => strand.All.FindIndex(Math.Clamp(from, 0, strand.All.Count), m => m.Due || hours(m) >= Waits);
 
     private readonly record struct Pot(Vector2 At, Sinker What);
+
+    /// <summary>What came all at once over the rim of a land, and has not come down yet.</summary>
+    public readonly record struct Burst(ulong From, Spill What);
 
     /// <param name="from">The first land that is to go on.</param>
     /// <param name="hours">For how long nobody has been on one, or looked after it here.</param>
     /// <param name="open">Reads one as it was left. One that is not to be had stays as it is.</param>
     /// <param name="done">Gets each as it is now, as soon as it is ready.</param>
     /// <param name="breathe">Called often. Returns whether to give up.</param>
+    /// <param name="whole">Gets a copy of the strand as it is by then after each land, and what is still on its way down. Whoever gives up has that, and can go on from there another time. Not while one of
+    /// somebody's pots is falling: those are not written down anywhere then.</param>
+    /// <param name="wave">What was still on its way when somebody gave up the last time.</param>
     /// <returns>The strand as it is afterwards, or null if it was given up.</returns>
-    public static Strand? Run(Strand before, int from, Func<Mooring, double> hours, Func<Mooring, Place?> open, Action<Mooring, Place> done, Func<bool>? breathe = null)
+    public static Strand? Run(Strand before, int from, Func<Mooring, double> hours, Func<Mooring, Place?> open, Action<Mooring, Place> done, Func<bool>? breathe = null, Action<Strand, Burst[]>? whole = null,
+        Burst[]? wave = null)
     {
         Strand strand = before.Copy();
         var once = new List<Spill>[strand.All.Count];
         var pots = new List<Pot>[strand.All.Count];
-        for (int i = 0; i < once.Length; i++) (once[i], pots[i]) = ([], []);
+        for (int i = 0; i < once.Length; i++) (once[i], pots[i]) = ([.. (wave ?? []).Where(b => b.From == strand.All[i].Seed).Select(b => b.What)], []);
+        // What is not reached this time has to go on another time, for what comes down on it may not be what it was.
+        for (int i = Math.Max(from, 0); i < strand.All.Count; i++) strand.Measured(i, strand.All[i] with { Due = true });
         for (int i = Math.Max(from, 0); i < strand.All.Count; i++)
         {
             Mooring m = strand.All[i];
-            if (open(m) is not { } place) continue;
+            if (breathe?.Invoke() == true) return null;
+            if (open(m) is not { } place)
+            {
+                strand.Measured(i, m with { Due = false });
+                continue;
+            }
             Shard shard = place.Shard;
             Land land = shard.Land;
             strand.Feed(land, m.Seed);
@@ -82,7 +96,10 @@ public static class Tide
             Mooring now = (m with { Steady = steady, Due = false }).Count(land);
             strand.Measured(i, now);
             done(now, town.Leave());
+            if (whole != null && pots.Skip(i + 1).All(p => p.Count == 0))
+                whole(strand.Copy(), [.. once.Take(i + 1).SelectMany((over, j) => over.Where(s => strand.Below(j, new(s.X, s.Y)).Which > i).Select(s => new Burst(strand.All[j].Seed, s)))]);
         }
+        whole?.Invoke(strand.Copy(), []);
         return strand;
     }
 

@@ -48,14 +48,17 @@ public sealed partial class FlowGrid
         {
             long above = 0, below = 0, room = 0, pits = 0;
             int low = 0;
+            float cell = Settings.CellSize;
             for (int y = top, k = 0; y <= bottom; y++)
                 for (int x = left; x <= right; x++, k++)
                 {
                     has[k] = may[k] = 0;
                     if (Void(x, y)) continue;
                     int i = At(x, y);
-                    float cell = Settings.CellSize, inside = Brink?.Inside[y * Width + x] ?? cell * Math.Min(Math.Min(x, Width - 1 - x), Math.Min(y, Height - 1 - y));
-                    Ask wish = wants(new Spot((x - 0.5f * (Width - 1)) * cell, (y - 0.5f * (Height - 1)) * cell, Ground[i], Depth[i], Speed[i], inside));
+                    float ground = Ground[i], inside = Brink?.Inside[y * Width + x] ?? cell * Math.Min(Math.Min(x, Width - 1 - x), Math.Min(y, Height - 1 - y));
+                    Ask wish = wants(new Spot((x - 0.5f * (Width - 1)) * cell, (y - 0.5f * (Height - 1)) * cell, ground, Depth[i], Speed[i], inside));
+                    // Most places stay as they are.
+                    if (wish.Height == ground && wish.Low == ground && wish.High == ground && ground >= 0.5f) continue;
                     // Never down to nothing: under the ground there is no more ground.
                     int Units(float height) => (int)((MathF.Max(height, 0.5f) - Ground[i]) * PerUnit);
                     int to = Units(wish.Height);

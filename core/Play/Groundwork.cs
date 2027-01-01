@@ -425,6 +425,7 @@ public sealed class Groundwork
         var (_, laid, had, heaped, spread, near) = now;
         var reach = new Vector2(Reach);
         float yard = Kind == Shape.Hollow ? Stoop(land, laid) : 0f;
+        if (Kind is Shape.Race or Shape.Hollow) Bound();
         return land.Lay(At - reach, At + reach, spot =>
         {
             // Nobody cuts an edge, except for a stream that goes over it.
@@ -575,15 +576,36 @@ public sealed class Groundwork
         return aside < Along.X + 1.2f ? s.As : new(s.Ground, s.Ground, MathF.Min(slope, bed + Along.Y + 1f - 0.5f * (aside - Along.X - 1.2f)));
     }
 
+    /// <summary>The corners of a square around every few pieces of the way, with its banks. Most places are outside of nearly all of them, and need not be measured against what is inside.</summary>
+    private Vector4[] _round = [];
+    private const int Few = 6;
+
+    private void Bound()
+    {
+        int many = (Way.Length + Few - 2) / Few;
+        if (_round.Length < many) _round = new Vector4[many];
+        for (int k = 0; k < many; k++)
+        {
+            Vector2 low = new(float.MaxValue), high = new(float.MinValue);
+            for (int i = k * Few; i <= (k + 1) * Few && i < Way.Length; i++) (low, high) = (Vector2.Min(low, new(Way[i].X, Way[i].Z)), Vector2.Max(high, new(Way[i].X, Way[i].Z)));
+            _round[k] = new Vector4(low - new Vector2(Banks + 0.01f), high.X + Banks + 0.01f, high.Y + Banks + 0.01f);
+        }
+    }
+
     /// <summary>How far a place is from the way, if it is not farther than the banks are wide, how high the bed is there, and how far along.</summary>
     private (float Aside, float Bed, float Along) Beside(Vector2 p)
     {
         float near = Banks * Banks, bed = 999f, along = -1f;
-        for (int i = 0; i + 1 < Way.Length; i++)
+        for (int k = 0; k * Few < Way.Length - 1; k++)
         {
-            Vector2 a = new(Way[i].X, Way[i].Z), b = new(Way[i + 1].X, Way[i + 1].Z), ab = b - a;
-            float t = Math.Clamp(Vector2.Dot(p - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f), far = Vector2.DistanceSquared(p, a + ab * t);
-            if (far < near) (near, bed, along) = (far, Way[i].Y + (Way[i + 1].Y - Way[i].Y) * t, i + t);
+            Vector4 round = _round[k];
+            if (p.X < round.X || p.Y < round.Y || p.X > round.Z || p.Y > round.W) continue;
+            for (int i = k * Few; i < (k + 1) * Few && i + 1 < Way.Length; i++)
+            {
+                Vector2 a = new(Way[i].X, Way[i].Z), b = new(Way[i + 1].X, Way[i + 1].Z), ab = b - a;
+                float t = Math.Clamp(Vector2.Dot(p - a, ab) / MathF.Max(ab.LengthSquared(), 1e-6f), 0f, 1f), far = Vector2.DistanceSquared(p, a + ab * t);
+                if (far < near) (near, bed, along) = (far, Way[i].Y + (Way[i + 1].Y - Way[i].Y) * t, i + t);
+            }
         }
         return (MathF.Sqrt(near), bed, along);
     }

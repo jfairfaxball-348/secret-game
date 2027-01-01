@@ -170,13 +170,16 @@ public sealed class Strand
     }
 
     /// <summary>The slow thread has been through with them. Whoever was changed meanwhile keeps the change, and waits for the next time.</summary>
-    public void Renew(Strand seen)
+    /// <param name="only">Those that it got through with. All others are as they were, but may have to go on for what has become of these. Null for all.</param>
+    public void Renew(Strand seen, ICollection<ulong>? only = null)
     {
         bool same = seen.Changes == Changes;
         foreach (Mooring m in seen.All)
         {
             int i = Find(m.Seed);
-            if (i >= 0) All[i] = m with { Slide = All[i].Slide, Knot = All[i].Knot, Due = !same && All[i].Due };
+            if (i < 0) continue;
+            if (only?.Contains(m.Seed) == false) All[i] = All[i] with { Due = All[i].Due || m.Due };
+            else All[i] = m with { Slide = All[i].Slide, Knot = All[i].Knot, Due = same ? m.Due : All[i].Due };
         }
         Changes++;
     }
