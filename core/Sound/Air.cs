@@ -27,6 +27,9 @@ public sealed class Air(ulong seed)
     /// <summary>Start of a gust from striking something. 1 for the hardest landing.</summary>
     public void Blow(float force) => _pulse = Math.Max(_pulse, Math.Clamp(force, 0f, 1f));
 
+    /// <summary>Those who are one, if there are any on this land.</summary>
+    public Many Many { get; } = new(seed);
+
     private Sounder? _last;
     private Measure _phase;
     private Mood _mood;
@@ -96,6 +99,8 @@ public sealed class Air(ulong seed)
     {
         if (frames.Length != Block) throw new ArgumentException("One block at a time.");
         Choir();
+        bool many = !Many.Silent;
+        if (many) Many.Begin();
         float fast = Math.Clamp(fall / 60f, 0f, 1f);
         float wind = Math.Clamp(across * 0.1f, -1f, 1f);
         float pull = Math.Clamp(draw, 0f, 1f);
@@ -130,6 +135,7 @@ public sealed class Air(ulong seed)
             Vector2 stereo = new(1f - 0.38f * _side, 1f + 0.38f * _side);
             Vector2 mix = (body + hiss + high) * stereo + new Vector2(note * (0.0042f + 0.008f * _speed));
             if (_tight > 0 || _rub > 0.00001f || _ring > 0.00001f) mix += Resonance(_broad - _floor);
+            if (many) mix += Many.Next(_broad - _floor);
             if (_quiet > 0) { _quiet--; _hush = MathF.Max(0, _hush - 0.002f); }
             else _hush = MathF.Min(1, _hush + 0.00016f);
             frames[k] = (_hush * _loud) * mix / (Vector2.One + Vector2.Abs(mix));

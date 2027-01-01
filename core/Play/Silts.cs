@@ -8,6 +8,9 @@ namespace SecretGame.Core.Play;
 public enum Life { Wells, Mills, Reeds, Watch }
 public enum Gesture { None, Pour, Draw, Leap, Stamp }
 
+/// <summary>A bank where somebody lives, as it is seen from far away: the tower and how many courses it has, and the pool beside it.</summary>
+public readonly record struct Hearth(Vector2 Home, Vector2 Pool, int Built, bool Sings);
+
 /// <summary>What the land remembers. Only the main thread works here. Use the same two
 /// pictures as the traveller, including on a quit during a step on the other thread.</summary>
 public sealed class Silts
@@ -23,6 +26,7 @@ public sealed class Silts
     private float _cost = float.MaxValue;
 
     public IReadOnlyList<House> Banks => _banks;
+    public Hearth[] Hearths() => [.. _banks.Select(b => new Hearth(b.Home, b.Pool, b.Built, b.Sings))];
     /// <summary>What has become of those who were flooded.</summary>
     public Choir Choir { get; private set; } = new();
     public int Count { get; private set; }

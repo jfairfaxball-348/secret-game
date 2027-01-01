@@ -38,19 +38,19 @@ public sealed class Keeper(Wayfarer w, Manner how, ulong seed = 1, bool picks = 
     private Land Land => w.Shard.Land;
     private Vector2 At => new(Play.Who.Body.At.X, Play.Who.Body.At.Z);
 
-    /// <summary>So many lands, one after the other, and one more to come down on.</summary>
+    /// <summary>So many lands, one after the other, and one more to come down on. Whoever is washed over an edge has left, as in play, and ties the next one instead.</summary>
     public void Run(int lands)
     {
-        for (int n = 0; n < lands; n++)
+        for (int n = 0, tries = 0; n < lands && tries < lands + 4; tries++)
         {
             Tend();
-            Hang();
+            if (Hang()) n++;
             _were[w.Shard.Seed] = Play.Fray.Silts.Banks.Count;
-            w.Go(picks && n < lands - 1 ? Pick() : n % 3);
+            w.Go(picks && n < lands ? Pick() : tries % 3);
         }
     }
 
-    /// <summary>Of the three below: the one with the most fluid standing on it, the one that lets go of the most, or the driest.</summary>
+    /// <summary>Of the three below: the one with the most fluid standing on it, the one where the most runs for what stands there, or the one with the most room to live high up.</summary>
     private int Pick()
     {
         int best = 1;
@@ -58,14 +58,57 @@ public sealed class Keeper(Wayfarer w, Manner how, ulong seed = 1, bool picks = 
         for (int side = 0; side < 3; side++)
         {
             if (w.Ahead(side)?.Land is not { } land) continue;
-            int wet = 0, all = 0;
+            int wet = 0, all = 0, flat = 0, up = 0;
+            float middle = Level(land);
             for (float z = -52f; z <= 52f; z += 1.6f)
                 for (float x = -52f; x <= 52f; x += 1.6f)
-                    if (land.Has(x, z)) { all++; if (land.DepthAt(x, z) > 0.2f) wet++; }
-            float share = (float)wet / Math.Max(all, 1), worth = how switch { Manner.Ponds => share, Manner.Flood => land.Springs.Sum(s => (float)s.UnitsPerStep), _ => -share };
+                {
+                    if (!land.Has(x, z)) continue;
+                    all++;
+                    if (land.DepthAt(x, z) > 0.2f) wet++;
+                    float dx = (land.GroundAt(x + 0.8f, z) - land.GroundAt(x - 0.8f, z)) / 1.6f, dz = (land.GroundAt(x, z + 0.8f) - land.GroundAt(x, z - 0.8f)) / 1.6f;
+                    if (land.DepthAt(x, z) > 0.02f || dx * dx + dz * dz > 0.05f) continue;
+                    flat++;
+                    if (land.GroundAt(x, z) > middle) up++;
+                }
+            float stands = (float)wet / Math.Max(all, 1);
+            float worth = how switch { Manner.Ponds => stands, Manner.Flood => land.Springs.Sum(s => (float)s.UnitsPerStep) / (0.1f + stands), _ => (float)up / Math.Max(flat, 1) / (0.1f + stands) };
             if (worth > most) (most, best) = (worth, side);
         }
         return best;
+    }
+
+    /// <summary>
+    /// Goes back to a land that it has tied, by the loose thread, makes that cut through its rim, and leaves it again. Or only stands there for so many seconds, for comparison.
+    /// Returns for how long it was there, or less than nothing if it did not get there.
+    /// </summary>
+    public float Breach(ulong land, Trench? cut, float idle = 0f)
+    {
+        if (!w.Rig(new Rigger().Lead(land))) return -1f;
+        w.Go(0);
+        if (w.Shard.Seed != land) return -1f;
+        float came = Play.Seconds;
+        var bot = new Tinker(Play, seed) { Scout = new Scout(Land) };
+        if (cut is { } way && Fill(bot)) Cut(bot, way);
+        bot.Wait(cut == null ? idle : 12f);
+        float stayed = Play.Seconds - came;
+        Diary.AddRange(bot.Diary);
+        w.Go(1);
+        return stayed;
+    }
+
+    /// <summary>From the rim inwards, so that it only begins to run when there is a way for it, and then once more, for whatever has slid back in.</summary>
+    private void Cut(Tinker bot, Trench cut)
+    {
+        for (int round = 0; round < 2; round++)
+            for (float d = 0.9f; d < cut.Long; d += 1.4f)
+            {
+                Vector2 p = cut.At(d);
+                if (Land.GroundAt(p.X, p.Y) < cut.Bottom + 0.25f || Land.DepthAt(p.X, p.Y) > 0.5f || !bot.Go(p, 0.8f, 12f)) continue;
+                for (int n = 0; n < 5 && Land.GroundAt(p.X, p.Y) > cut.Bottom && Land.Has(At.X, At.Y); n++) bot.Slam(2);
+                // Washed over with what it has let out. It has left then, as anybody would have.
+                if (!Land.Has(At.X, At.Y)) return;
+            }
     }
 
     // ---- on a land ----------------------------------------------------------------------------------------------
@@ -108,13 +151,13 @@ public sealed class Keeper(Wayfarer w, Manner how, ulong seed = 1, bool picks = 
     private const float Stays = 36f;
 
     /// <summary>The largest bodies of fluid that can be got to on foot, each by its deepest place.</summary>
-    private List<Vector2> Lakes()
+    private static List<Vector2> Lakes(Land land)
     {
         const float step = 2f;
         const int side = 52;
         var deep = new float[side * side];
         Vector2 Of(int i) => new((i % side - side / 2) * step, (i / side - side / 2) * step);
-        for (int i = 0; i < deep.Length; i++) if (Of(i) is var p && Land.Has(p.X, p.Y)) deep[i] = Land.DepthAt(p.X, p.Y);
+        for (int i = 0; i < deep.Length; i++) if (Of(i) is var p && land.Has(p.X, p.Y)) deep[i] = land.DepthAt(p.X, p.Y);
         List<(float Much, Vector2 At)> all = [];
         var open = new Stack<int>();
         for (int i = 0; i < deep.Length; i++)
@@ -142,7 +185,7 @@ public sealed class Keeper(Wayfarer w, Manner how, ulong seed = 1, bool picks = 
     /// <summary>Lets so many of the largest lakes out.</summary>
     private void Open(Tinker bot, int many)
     {
-        foreach (Vector2 pool in Lakes().Take(many)) Open(bot, pool);
+        foreach (Vector2 pool in Lakes(Land).Take(many)) Open(bot, pool);
     }
 
     /// <summary>Looks for the lowest way from there to a rim, and stamps it open wherever the ground is in the way.</summary>
@@ -219,41 +262,48 @@ public sealed class Keeper(Wayfarer w, Manner how, ulong seed = 1, bool picks = 
 
     // ---- on the strand ------------------------------------------------------------------------------------------
 
-    private void Hang()
+    private bool Hang()
     {
+        if (!Land.Has(At.X, At.Y))
+        {
+            Diary.Add("       fell, and left this one not tied");
+            return false;
+        }
         ulong here = w.Shard.Seed;
         Strand strand = w.Strand;
-        float slide = Aside(strand, here);
         float own = Play.Fray.Spills.Sum(s => (float)s.Units);
         int row = strand.All.Count;
-        // Whoever wants fluid to stay has the land that holds it best at the bottom. Whoever wants it to run has it at the top.
+        // Whoever wants fluid to stay has the land that holds it best at the bottom. Whoever wants it to run has the one there from which the most does.
         if (how != Manner.Heights) row = strand.All.Count(m => m.Steady.Sum(s => (float)s.Units) is var much && (how == Manner.Ponds ? much > own : much < own));
+        float slide = Aside(strand, here, row);
         bool well = w.Rig(new Rigger().Tie(here).Slide(here, slide).Move(here, row));
-        Diary.Add($"       tied {(well ? "" : "not ")}in row {row}, {slide:F0} m aside, {Play.Exchange.Content:F1} m3 left");
+        Diary.Add($"       {(well ? "tied" : "not tied")} in row {row}, {slide:F0} m aside, {Play.Exchange.Content:F1} m3 left");
+        return strand.Find(here) >= 0;
     }
 
-    /// <summary>How far aside it hangs best, by where the fluid would come down that is seen falling past.</summary>
-    private float Aside(Strand strand, ulong here)
+    /// <summary>How far aside it hangs best in that row, by where the fluid would come down that is seen falling past. Only the one who wants it to run does not care whom it hits.</summary>
+    private float Aside(Strand strand, ulong here, int row)
     {
-        if (strand.All.Count == 0) return 0f;
+        if (row == 0) return 0f;
         Mooring me = Mooring.Of(Land, here, 0);
         float middle = Level(Land), best = 0f, most = float.MinValue;
         for (float slide = -Strand.Far; slide <= Strand.Far; slide += 6f)
         {
             Strand all = strand.Copy();
-            all.Tie(me with { Slide = slide }, all.All.Count - 1);
-            float much = 0f, low = 0f, soon = 0f;
-            foreach (Fall f in all.On(all.All.Count - 1))
+            all.Tie(me with { Slide = slide }, row - 1);
+            float much = 0f, low = 0f, soon = 0f, hits = 0f;
+            foreach (Fall f in all.On(row))
             {
                 much += f.Units;
+                if (Play.Fray.Silts.Banks.Any(b => MathF.Min(Vector2.Distance(b.Home, new(f.X, f.Y)), Vector2.Distance(b.Pool, new(f.X, f.Y))) < f.Radius + 7f)) hits += f.Units;
                 low += f.Units * (Math.Clamp((middle - Land.GroundAt(f.X, f.Y)) / 6f, 0f, 1f) + (Land.DepthAt(f.X, f.Y) > 0.2f ? 0.5f : 0f));
                 soon += f.Units * Math.Clamp(1f - Land.Inside(f.X, f.Y) / 25f, 0f, 1f);
             }
             float worth = how switch
             {
-                Manner.Ponds => low,
+                Manner.Ponds => low - hits,
                 Manner.Flood => 0.5f * much + soon,
-                _ => much > 2f * Outfall.Least ? -much : -1e12f,
+                _ => much > 2f * Outfall.Least ? -much - hits : -1e12f,
             } - MathF.Abs(slide);
             if (worth > most) (most, best) = (worth, slide);
         }
@@ -281,6 +331,7 @@ public sealed class Keeper(Wayfarer w, Manner how, ulong seed = 1, bool picks = 
             Mooring m = w.Strand.All[i];
             Place place = w.Earlier(w.Past.First(p => p.Seed == m.Seed));
             Land land = place.Shard.Land;
+            var (ground, under, lived, up) = (all, wet, houses, high);
             for (float z = -52f; z <= 52f; z += 0.8f)
                 for (float x = -52f; x <= 52f; x += 0.8f)
                     if (land.Has(x, z)) { all++; if (land.DepthAt(x, z) > 0.05f) wet++; }
@@ -298,6 +349,8 @@ public sealed class Keeper(Wayfarer w, Manner how, ulong seed = 1, bool picks = 
                 if (land.GroundAt(b.Home.X, b.Home.Y) > middle) high++;
             }
             were += _were.GetValueOrDefault(m.Seed);
+            Diary.Add($"  row {i} {place.Shard.Form,-8} {100f * (wet - under) / Math.Max(all - ground, 1),4:F0}% wet, {high - up} of {houses - lived} high, {fray.Silts.Banks.Count(b => b.Sings)} sing, " +
+                $"gets {w.Strand.On(i).Sum(f => f.Units) / 429497f / 10f:F1}, lets go of {m.Steady.Sum(s => s.Units) / 429497f / 10f:F1} m3/s");
         }
         float over = w.Strand.All.Count == 0 ? 0f : w.Strand.All[^1].Steady.Sum(s => s.Units) / 429497f / (Fall.Turn / 30f);
         return new Tally(w.Strand.All.Count, (float)wet / Math.Max(all, 1), over, (float)high / Math.Max(houses, 1), fed, feet, homes, sing, were);

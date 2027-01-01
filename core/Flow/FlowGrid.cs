@@ -307,9 +307,15 @@ public sealed partial class FlowGrid
     /// <summary>How much solid matter can be stirred up in fluid by force, as a share of its depth. More than it can hold for long.</summary>
     private const float Stirs = 0.6f;
 
+    /// <summary>So near an edge rock has nothing behind it, in metres, and right at the edge it breaks that many times as easily.</summary>
+    private const float Brittle = 5f, Snaps = 4f;
+
+    /// <summary>How much more easily the rock in a cell breaks for being near an edge.</summary>
+    public float Gives(int x, int y) => Brink == null ? 1f : 1f + (Snaps - 1f) * Math.Clamp(1f - Brink.Inside[y * Width + x] / Brittle, 0f, 1f);
+
     /// <summary>
     /// Beats a bowl into the ground and heaps what was in it up all round, as loose matter, or as silt where there is fluid. What lies loose gives way at once, and rock the
-    /// less the harder it is. Nothing is lost, and the outermost cells are left alone, or a hole would open in the side of the land. Returns how many units were moved.
+    /// less the harder it is. What would be heaped up beyond an edge breaks off, and is counted with the silt that goes over there. Returns how many units were moved.
     /// </summary>
     /// <param name="metres">How deep the middle gets in ground of hardness 1.</param>
     /// <param name="breaks">Whether it breaks rock, or only moves what lies loose.</param>
@@ -317,23 +323,32 @@ public sealed partial class FlowGrid
     {
         Patch around = PatchOf(centreX, centreY, radius * DentThrows);
         (int x0, int x1, int y0, int y1) = (Math.Max(1, around.X0), Math.Min(Width - 2, around.X1), Math.Max(1, around.Y0), Math.Min(Height - 2, around.Y1));
-        double total = 0;
+        double total = 0, past = 0;
         for (int y = y0; y <= y1; y++)
-            for (int x = x0; x <= x1; x++) if (!Outermost(x, y)) total += around.Heap(x, y, radius);
+            for (int x = x0; x <= x1; x++)
+                if (Outermost(x, y)) past += around.Heap(x, y, radius);
+                else total += around.Heap(x, y, radius);
         if (total <= 0 || metres <= 0f) return 0;
         long dug = 0;
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
             {
                 float want = metres * around.Bowl(x, y, radius);
-                if (want <= 0f || Outermost(x, y)) continue;
+                if (want <= 0f || Void(x, y)) continue;
                 int i = At(x, y);
                 float lying = Loose[i], first = MathF.Min(lying, want);
-                long loose = (long)(first * PerUnit), rock = breaks ? (long)(MathF.Min((want - first) / Hardness[i], Ground[i] - lying) * PerUnit) : 0;
+                long loose = (long)(first * PerUnit), rock = breaks ? (long)(MathF.Min((want - first) * Gives(x, y) / Hardness[i], Ground[i] - lying) * PerUnit) : 0;
                 Loose[i] -= loose * Unit;
                 Ground[i] -= (loose + rock) * Unit;
                 dug += loose + rock;
             }
+        long moved = dug;
+        if (breaks && past > 0)
+        {
+            long off = (long)(dug * (past / (total + past)));
+            RimSiltUnits[NearestStretch(centreX, centreY)] += off;
+            dug -= off;
+        }
         // As in Pour: the parts always add up to the whole.
         double soFar = 0;
         long given = 0;
@@ -357,7 +372,17 @@ public sealed partial class FlowGrid
                 }
                 Hardness[i] = Layers.At(i, Ground[i] - Loose[i]);
             }
-        return dug;
+        return moved;
+    }
+
+    private int NearestStretch(float x, float y)
+    {
+        var at = new System.Numerics.Vector2((x - 0.5f * (Width - 1)) * Settings.CellSize, (y - 0.5f * (Height - 1)) * Settings.CellSize);
+        int nearest = 0;
+        float least = float.MaxValue;
+        for (int k = 0; k < Verges.Length; k++)
+            if (System.Numerics.Vector2.DistanceSquared(Verges[k].At, at) is var d && d < least) (least, nearest) = (d, k / StretchCells);
+        return nearest;
     }
 
     /// <summary>Solid matter that comes down with fluid, in whole units. What the fluid there cannot carry lies down at once. Returns what was added:

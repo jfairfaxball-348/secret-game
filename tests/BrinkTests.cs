@@ -57,6 +57,30 @@ public class BrinkTests
     }
 
     [Fact]
+    public void A_blow_breaks_the_edge_off_and_what_breaks_falls()
+    {
+        const int size = 96;
+        float half = 0.5f * size * Cell;
+        Land land = new(new FlowGrid(size, size, new FlowSettings(), new Brink(size, size, Cell, (x, z) => 0.8f * half - MathF.Sqrt(x * x + z * z))));
+        FlowGrid g = land.Grid;
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++) g.Layers.Tough[g.At(x, y)] = 3f;
+        g.SetGround((x, y) => 12f);
+        long solid = g.GroundUnits();
+        land.Dent(0f, 0f, 1.9f, 1f);
+        Assert.Equal(solid, g.GroundUnits());
+        Assert.Equal(0, g.SpilledSiltUnits);
+        float inland = 12f - land.GroundAt(0f, 0f), edge = 0.8f * half - 0.5f;
+        land.Dent(edge, 0f, 1.9f, 1f);
+        Assert.True(12f - land.GroundAt(edge, 0f) > 2f * inland, $"{inland} m inland, {12f - land.GroundAt(edge, 0f)} m at the edge");
+        Assert.True(g.SpilledSiltUnits > 0);
+        Assert.Equal(solid, g.GroundUnits() + g.SpilledSiltUnits);
+        // It is counted where it fell, for that is where it comes down further below.
+        int at = Array.FindIndex(g.RimSiltUnits, u => u > 0);
+        Assert.True(Vector2.Distance(Outfall.Middle(g, at), new(edge, 0f)) < 3f, $"{Outfall.Middle(g, at)}");
+    }
+
+    [Fact]
     public void What_sleeps_would_not_have_moved_there_either()
     {
         ulong[] marks = new ulong[2];

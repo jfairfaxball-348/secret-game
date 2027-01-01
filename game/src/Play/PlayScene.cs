@@ -399,6 +399,8 @@ public sealed partial class PlayScene : Node3D
             facts["first_pour"] = novice.FirstPour;
             facts["first_draw"] = novice.FirstDraw;
         }
+        var many = Player.Fray.Silts.Choir;
+        facts["many"] = $"{many.Houses} banks, {many.Nods} right, {many.Shakes} wrong, {many.Won} won, {many.Lost} lost, {(who.Sings ? "one of them" : "not one of them")}";
         facts["first"] = first.Tick;
         facts["bank"] = first.Time;
         facts["rain"] = first.Left;

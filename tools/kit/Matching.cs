@@ -1,3 +1,4 @@
+using SecretGame.Core.Lands;
 using SecretGame.Core.Play;
 using SecretGame.Core.Saving;
 
@@ -36,7 +37,7 @@ internal static class Matching
             a.Past.Select(p => p.Below).SequenceEqual(b.Past.Select(p => p.Below)));
         Bytes("measures and first fall", a.Origin, b.Origin);
         Bytes("flight", a.Air, b.Air);
-        Bytes("strand", a.Strand?.Save(), b.Strand?.Save());
+        Bytes("strand", Bare(a.Strand), Bare(b.Strand));
         if (a.Here is { } first && b.Here is { } second)
         {
             Bytes("everybody and all pending orders", first.People, second.People);
@@ -48,6 +49,13 @@ internal static class Matching
             var play = new Playing(first.Shard.Land, 0, 0);
             first.Restore(play.Fray, true);
             Console.WriteLine($"At {play.Who.Body.At}, velocity {play.Who.Body.Speed}, carried {play.Exchange.Carried}, others {play.Fray.Carried}, in flight {play.Land.Flights.Units}, unaccounted {play.Land.Unaccounted}.");
+        }
+        // After the land where the loose thread leads comes the count of all changes, for whoever draws it. One more or less says nothing.
+        static byte[]? Bare(Strand? strand)
+        {
+            byte[]? all = strand?.Save();
+            if (all != null) Array.Clear(all, 8, 4);
+            return all;
         }
         Check("visits", a.Past.Length == b.Past.Length);
         for (int i = 0; i < Math.Min(a.Past.Length, b.Past.Length); i++)

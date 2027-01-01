@@ -6,7 +6,8 @@ render_mode unshaded, cull_disabled, skip_vertex_transform, shadows_disabled, bl
 
 // Everything that runs from one land to another, and the threads on which they hang: bent ribbons that face the eye (see StrandView.cs).
 // Their matrix is not a matrix but plain numbers. First column: from where. Second: to where. Third: which way it leaves, along x and z, and how
-// wide it is. Last: a number of its own, what it is, and how bright. INSTANCE_CUSTOM: how clear it is at both ends, how much it sags or swings, and whether something lives in it.
+// wide it is. Last: a number of its own, what it is, and how bright. INSTANCE_CUSTOM: how clear it is at both ends, how much it sags or swings, and whether something lives in it (1) or it is
+// a light (-1).
 const float THREAD = 0.0, FLUID = 1.0, BEAD = 2.0, MIST = 3.0;
 
 varying float along;
@@ -82,7 +83,7 @@ void fragment() {
 		colour = silver_emission(flakes, folds, normal, flake, -towards, sky_at(reflect(towards, normal)), 0.9, 0.0) + sun_tint * sun_here * silver_lit(normal, flake, -towards, sun_towards, vec4(flakes, 0.85));
 		colour *= what.z;
 		// What lives in it goes down as a row of dark grains with a bright rim.
-		float grain = fract(metres * 0.11 - moment * 1.3 + what.x * 5.0), round_ = length(vec2(off * 0.8, (grain - 0.5) * 3.2));
+		float grain = fract(metres * 0.062 - moment * 0.78 + what.x * 5.0), round_ = length(vec2(off * 0.8, (grain - 0.5) * 5.0));
 		colour = mix(colour, glow_tint * 2.6, lives * smoothstep(0.62, 0.48, round_));
 		colour = mix(colour, vec3(0.006, 0.014, 0.018), lives * smoothstep(0.42, 0.30, round_));
 	} else if (kind == BEAD) {
@@ -92,6 +93,10 @@ void fragment() {
 		vec3 right = normalize(cross(towards, vec3(0.0, 1.0, 0.0))), up = cross(right, towards);
 		vec3 n = normalize(right * flat_.x + up * flat_.y - towards * sqrt(1.0 - r));
 		colour = sky_at(reflect(towards, n)) * 1.3 + glow_tint * (0.16 + 0.30 * max(n.y, 0.0)) * what.z + sun_tint * pow(max(dot(reflect(towards, n), sun_towards), 0.0), 60.0) * 0.8;
+		// Above the pool of those who are one there is no light, but something that looks.
+		if (lives > 0.5) colour = mix(glow_tint * 2.6, vec3(0.006, 0.014, 0.018), smoothstep(0.52, 0.38, r));
+		// A light on a tower, and the one above whoever looks at all this, are the other way round.
+		if (lives < -0.5) colour = mix(vec3(0.006, 0.014, 0.018), glow_tint * 2.9, smoothstep(0.62, 0.48, r));
 		solid *= smoothstep(1.0, 0.90, r);
 	} else if (kind == MIST) {
 		float r = length(vec2(off, UV.y * 2.0 - 1.0));

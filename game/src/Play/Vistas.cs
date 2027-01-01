@@ -28,9 +28,9 @@ public sealed class Vistas : IDisposable
     }
 
     /// <summary>On any thread, by whoever has that land open anyway.</summary>
-    public void Put(Visit visit, Land land)
+    public void Put(Visit visit, Place place)
     {
-        var made = new Vista(land, visit.Seed, visit.Below, Heavens.Towards.In());
+        var made = new Vista(place.Shard.Land, visit.Seed, visit.Below, Heavens.Towards.In(), place.Hearths());
         lock (_all) _all[visit.Seed] = (visit.Id, made);
     }
 
@@ -62,7 +62,7 @@ public sealed class Vistas : IDisposable
         _next = null;
         try
         {
-            Put(visit, open(visit).Shard.Land);
+            Put(visit, open(visit));
         }
         catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException)
         {

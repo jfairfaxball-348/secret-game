@@ -20,6 +20,15 @@ public sealed record Place(Shard Shard, byte[] People)
         new(shard.With(LandFile.Copy(shard.Land, reuse)), Fields.Write(s => fray.Keep(s, traveller)));
 
     public void Restore(Fray fray, bool traveller) => Fields.Read(People, s => fray.Keep(s, traveller));
+
+    /// <summary>Who lives there, for somebody who only looks at it from afar. Nothing there is changed by it, but nobody else may be at work on it.</summary>
+    public Hearth[] Hearths()
+    {
+        SeenLand seen = SeenLand.Of(Shard.Land);
+        var fray = new Fray(Shard.Land, seen, new Somebody(seen, new Exchange(Shard.Land)), seed: Shard.Seed);
+        Restore(fray, false);
+        return fray.Silts.Hearths();
+    }
 }
 
 /// <summary>While the next step is in flight its result is in the land file but the hands

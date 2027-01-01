@@ -362,6 +362,7 @@ switch ($command) {
     'strand' {
         # .\sg strand [--seed=1] [--lands=8] [--save=NAME]
         # NAME goes to captures\NAME.strand. A staged run opens that with --strand=NAME --record=N.
+        # .\sg strand --rim [--seed=1] [--tell] [--save=NAME]   a bot cuts through the rim of one land, another only stands there, and all lands are compared
         # .\sg strand --ways [--same] [--seed=1] [--voyages=3] [--tell] [--save=NAME]
         #   Three bots that want different things, on the same voyages. Each picks its lands by what it sees of them, unless they all have to go the --same way.
         Build-Kit

@@ -26,6 +26,8 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 | `.\sg slope` | Makes three histories with real orders, compares ten habits on each, reopens the results and tries 35 builds in 2,100 fights. Use `--short` to skip the fights. Both write `captures\practice-1.bin`, `-2.bin` and `-5.bin` for staged play. | about 2 min |
 | `.\sg sounding` | Four attempts at each weight, five careless trials each, three equal-history comparisons, on six real bowls. Use `--short --seed=2` for one bowl with two careless trials per side and no history, `--tell` to see the last attempt and comparisons as they happen. | several minutes |
 | `.\sg banks` | A single dry hollow with four histories per seed, each compared through three quits. Then a crowded bank and a real break. Use `--short` for the twelve histories only or `--tell` for the first seed second by second. | about 20 s |
+| `.\sg strand` | A bot ties one land below the other and says what came of it. `--ways` compares three bots that want different things (3 voyages, 1.5 min), `--rim` opens the rim of one land and compares all of them with what they were. See "The strand, and the many" | 30 s |
+| `.\sg choir` | Twelve real lands on which the many begin, each let be, held back and joined from the same moment, and read back twice. Fails unless all three ways lead somewhere else | 1 min |
 | `.\sg bench` | Times the simulation. `--cells=192,256` for some sizes only | 15 s |
 | `.\sg practice` | 900 one-minute yards in succession. Tries the high bell and a quit in flight at every capacity. Compares the same fights with the experience of 0, 1, 5 and 15 hours. Also checks a repeated exchange in one place | several minutes |
 | `.\sg lab NAME` | Runs one land many ways at once, without the engine, and draws maps seen from above in `captures\NAME.png` | 1 s for every 30 s of a land's time |
@@ -89,6 +91,7 @@ More options, for `capture` and `run`:
 | `--bot=average`, `careless` or `skilled` | A bot plays in place of the player, with everything drawn. It goes past the hands. How long it thinks is left out of the length of a frame, and told by itself |
 | `--stay=5` | So many seconds on each land, and then on to the next. With a bot it goes to the edge and jumps. With `--nobody` the land simply changes, which is how to get many into one contact sheet |
 | `--route=102` | Through the air only, let a bot steer for the middle, left and right in turn, taking on weight. Give any sequence of 0, 1 and 2. With `--bot` it does this by default. Without either the hands are yours. For the first departure almost at once try `--at=53,0,2,90` |
+| `--bot=ties`, `--bot=sings` | Ties, pushes and swaps the lands it comes to, with `--stay=`, and gives the many the right answers |
 | `--bot=diver` | Looks for an open edge on foot, jumps off, steers through the air and repeats. Waits `--stay=0.45` seconds after touching ground on each land. Takes little time to think. For a timed chain use `sg run --exported --seconds=300 --bot=diver --drop=1200 --weight=1`. Check `facts.landings`, `timing.slowest_including_bot_ms` and `timing.over_50_including_bot` in `captures/run/report.json` |
 | `--sounding` | Begin a staged voyage on its special Bowl. Works with `--record=N`, never with the opening. Unlike `--land=sounding` the journey can continue. |
 | `--bot=pass` | Walk off each ordinary land, fight in the Bowl, then leave it. Use `--route=1` for a straight journey and `--drop=1200` to shorten each dive. |
@@ -99,6 +102,7 @@ More options, for `capture` and `run`:
 | `--near=x,z,turn,distance,rise/...` | The distance the game is played at: looks at that place on the ground from that direction (degrees), with the figure standing there. Several places take turns of half a second. `--nobody` leaves the figure out |
 | `--do="pour:x,z,radius,m³/s@from-to; draw:x,z,reach,m³/s@from-to; press:x,z,radius,metres@from-to"` | Timed actions, in seconds of the land's own clock |
 | `--load=NAME` | Starts from a stored land: a path, or a name in `captures` without `.land` |
+| `--strand=NAME`, `--on=3` | Begins with the lands that a bot has tied (`sg strand --save=NAME`), standing on the fourth of them. Needs `--record=N` |
 | `--land=voyage` (the usual one) | One land after another, as in play. `--seed=4` is another voyage. Without any option at all the number comes from the clock |
 | `--land=stair` or any other `Form`, `--land=made`, `--seed=4` | One land only, of this form or of whichever the number makes. What a voyage came to is in `report.json` under `lands`, with form and number, so each of them can be looked at alone |
 | `--land=toys`, `hollow`, `hill`, `dam` or `ragged`, `--cells=192`, `--set="Name=value;Name=value"` | The lands for trying things out, another grid, or settings from `FlowSettings`. `ragged` is the smallest one with an edge that runs anywhere |
@@ -273,7 +277,7 @@ All in `core/Flow`. Everything outside `core` should talk to `Land`, which count
 | `Draw(x, y, reach, units)` | Takes up to that much from the inner third of its reach, and calls in the rest from all of it, uphill if need be. It calls less the more has gathered, so a lake sinks smoothly while a film on a slope comes running. Call it once a step for as long as it goes on. Returns what was taken |
 | `Press(x, y, radius, metres)` | For the next step only, the fluid feels the ground raised (it is pushed away) or lowered (it runs in). Gives and takes nothing. Meant for slams, heavy steps and wind |
 | `Flights.Throw(from, speed, radius, units)` | Fluid leaves a place in the air, falls at 22 m/s² (`Pull`), and comes down on the land or in a sinker that is in the way. This is how somebody pours. `Pour` puts it straight on the ground |
-| `Dent(x, y, radius, metres)` | Beats a bowl into the ground, that deep in soft earth and less in rock, and heaps what was in it up all round, out to 1.8 times the radius. What falls into fluid is stirred up in it as silt. Returns the units that were moved |
+| `Dent(x, y, radius, metres)` | Beats a bowl into the ground, that deep in soft earth and less in rock, and heaps what was in it up all round, out to 1.8 times the radius. What falls into fluid is stirred up in it as silt. Within 5 m of an edge rock breaks more easily, right at it four times (`Gives`). What would be heaped up beyond the edge is counted in `RimSiltUnits` and falls on whatever hangs below. Returns the units that were moved |
 | `Strike(x, y, radius, speed, units)` | So much fluid has come down there so fast. It wears the ground like any other fall. `Flights` calls it, so a pour digs itself a pool in anything but rock |
 | `Stand(x, y, radius, top)` | For the next step only, something stands in the fluid there, which has to go round it or over it. `Sinkers` calls it |
 | `GroundAt`, `DepthAt`, `Has` | Answers, for whoever is on the land's own thread. Everybody else asks `SeenLand` |
@@ -528,10 +532,50 @@ On the last blow `Fray` hands the land a `Remnant` in the actual pose. It dents 
 - `report.json` has the lands that a run went through, how long each took to make, at which try it was good, and how long going over to it took.
 - Pictures (`Exact`) wait for the new lands to be made before stepping, so the same frame gives the same picture. Use `sg run` to measure time. `timing.frame_ms` subtracts the thinking time of the bot on foot. The two fields ending in `including_bot_ms` and `including_bot` measure the full interval between render callbacks. The last PNG is encoded after the last measured frame.
 
+## The strand, and the many
+
+Lands that are kept hang on one strand, top to bottom, at most 12. Each can be pushed 42 m to either side. What goes over the rim of one comes down on the next below that it meets, drawn in towards the strand on the way.
+
+| File | Holds |
+|---|---|
+| `core/Lands/Strand.cs` | `Mooring`, one tied land, which never changes once made: number, weight of the knot, slide, outline of 32 x 32 bits, what it lets go of. `Strand` has the list, tie, loosen, swap, push and lead, and `On(which)`: what comes down there, from everything above |
+| `core/Flow/Fall.cs`, `Outfall.cs` | A fall on a land (`Land.Falls`): place, radius, units and silt in 300 steps, spread exactly and thrown as real lumps through `Flights`, never faster than 13 m/s. And what each of the 128 stretches of a rim let go of in the last 300 steps |
+| `core/Lands/Tide.cs` | The slow pass. From the first land that is due downwards: open the visit, give it what falls on it, run land and banks for 1200 steps, measure the last 300, write a new visit. Pots that went over a rim come down one further on |
+| `core/Play/Tackle.cs`, `Fray.Strand.cs` | The hands in the view: choose, push, tie and let go (held for 0.8 s), swap, lead. The land underfoot stands in the list as a guest until it is tied |
+| `core/Play/Choir.cs` | The many: how far they can be heard (81 x 81 places, one row a tick, goes along with the fluid), the beat of 156 ticks that all of them share, what they ask for, what the answers were, and the hands of whoever is one of them |
+| `core/Look/Vista.cs`, `game/src/World/Isle.cs`, `Play/Vistas.cs` | A land seen from afar: every other cell with the sun already on it, and a `Hearth` for everybody who lives there. Painted on a thread of the lowest priority |
+| `game/src/Play/StrandView.cs`, `strand.gdshader` | The view. The land underfoot is the real one, held still. Everything else is one MultiMesh of bent ribbons and discs (`Put`). `lives`: 1 is an eye, dark with a bright rim, -1 a light, bright with a dark rim |
+| `game/src/World/Cataracts.cs`, `cataract.gdshader` | The falls from above as they look on a land. Room for 16: 8 that run and 8 that are ending |
+| `game/src/Play/SiltView.Choir.cs` | The many as they look on a land |
+| `core/Bots/Wayfarer.cs`, `Rigger.cs`, `Keeper.cs` | A voyage without the engine, the hands of a bot in the view, and the three that want different things. `Cantor` gives the right answers, `Chorister` lets be, holds them back or joins |
+
+- **Only the land underfoot runs.** All others are as the slow pass left them. It begins after each departure and after each change that somebody in the air could see, and the three lands to fall to are not shown before it is done. 0.5 to 0.9 s for each land, on a thread of the lowest priority.
+- **Who may change the strand:** the main thread, between steps (`Fray.Strand`, `HandOver`). The slow pass works on a copy, and `Strand.Renew` takes what it found, except for lands that were changed meanwhile.
+- **A visit is written before a journey that names it.** `Journal.Sweep` removes files only if none of the four slots, the present list or a pending store names them, and removes nothing if a slot cannot be read.
+- `Strand.Changes` counts every change, for whoever has worked something out from it. It has no part in play, and two quits that are otherwise the same may differ in it. `sg match` leaves it out.
+- Formats: land 8, journey and visit 7, cast -7. Their predecessors are among the fixtures in `tests/data`.
+- **The height of the eye counts here:** threads thinner than a pixel and a half are drawn that wide, so a thicker one only shows from about 0.3 m on. What is to be told apart at 300 m has to differ in light or shape.
+
+### Trying it
+
+```
+.\sg strand --seed=1 --save=first                   a bot ties six lands, writes captures\first.strand, says what each gets and lets go of
+.\sg strand --built --ways --seed=1 --voyages=3  three bots that want different things, compared. --same sends all of them over the same lands. --tell, --save=NAME
+.\sg strand --built --rim --seed=1 --row=0       a bot opens the rim of one land. All are compared with what they were before
+.\sg choir --built --seed=1                      twelve real lands on which the many begin. Let be, held back and joined, each written and read twice
+.\sg capture view --built --strand=first --record=1700 --seed=77 --hints --at=0,0,0.01,0 "--act=depths@4-4.1;move:0,1@7-7.1" --frames=390,530 --columns=2
+```
+
+- `--strand=NAME` begins a staged voyage with what a bot has tied. It needs `--record=N`, and together with `--view` or `--near` also `--at`. `--on=3` stands on the fourth land of it. `--nobody` is refused.
+- Such a start builds the scene while it reads all those lands: 370 to 405 MB instead of 190 to 196, so memory is cleared 2 to 5 times while building (`cleared_too_early`). Ordinary starts, and every return to a numbered book, never do that. `sg export` starts without it.
+- `--land=trough` is a small land with one bank that begins to sing within seconds. `--bot=sings` gives the right answers, `--bot=ties` ties, pushes and now and then swaps every land that it comes to, and goes on.
+- To compare a quit with a run that went on, every act of the script has to be over before the cut. A key that is still down at the quit is not down after it.
+
 ## Air and sound
 
 - `FallField` uses three multimeshes and the cloud shader. Stones are the very ones in `Dive.Stones`. The rims, distant falls, passing dust, droplets at the hand, chips from a blow and the great weight are drawn in the traveller's frame of reference. `Descent` and all three `Outcrop` nodes are already present for the first pictures at `Nowhere`.
 - `core/Sound/Air.cs` writes stereo in blocks of 96 samples at 24 kHz. `Breath` keeps one generator playing across all lands. Speed changes the loudness and rate of descent of six overlapping tones an octave apart. Wind shifts the noise to one side. Drawing and impacts change its colour. Pause stops the stream with the scene.
+- `core/Sound/Many.cs` is the voice of the many, mixed in by `Air` while there are any: six throats behind one mouth of two tones (`Tone`). It swells on their beat, and what they do with their hands bends the note by a fixed interval. `Breath.Hear` says how near they are and on which side. Where nobody sings every sample is as it was. **Nobody has ever listened to it**, only the samples were measured (`ManyTests`).
 - `sg test AirTests` exercises the actual samples. `sg run` uses the dummy audio driver. Inspect `facts.audio_frames` and `audio_skips`. The 0.13 s buffer leaves room for the driver's large mix periods. Forced collections can overwhelm it. Fixed-step captures omit the stream because their clock jumps over most pictures and stops to write the others.
 - At shutdown, stop the land worker before `Rubbish.Wait` or it may wait forever for `Rubbish.Quiet`. `Main.Finish` stops the sound and allows the mixer a quarter second to let go before quitting. Querying a disposed playback by id can create another binding as the last one is being freed. The fourth launch in `sg export` caught this.
 
@@ -807,3 +851,7 @@ The engine's C# layer passes on where a thing is, and then forgets the thing. It
 - The engine with `_console` in its name only starts the real one. Its child has the window, so keys sent to its own process never arrive.
 - A pattern looked up along x and along z shows on one side of a round thing as the mirror of the next, and a mirrored pattern looks like a face. `clay_at` rolls it round instead, a whole number of times, and takes the slope from before the roll (`textureGrad`), or a seam shows.
 - A change to a shader that "cannot be seen" is quickly proven: the same captures before and after, and the greatest difference of any pixel as a number.
+- A `varying` that is the same at all corners is not exactly the same in between. Compare with `round()` or a threshold.
+- A MultiMesh whose matrices hold plain numbers and not a place needs `skip_vertex_transform`, and then the shader has to end with `VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;`.
+- A bot that is washed over an edge goes on thinking, far below and on no land at all. Ask whether it still stands on something before counting what it did.
+- What compares bots is fixed before the first comparison, and judged on numbers that none of them has seen. In Session 16 the three sets used for tuning came out 1 short of what was asked, and the first twelve that nobody had seen 9 short.

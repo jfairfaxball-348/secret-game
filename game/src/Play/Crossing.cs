@@ -172,7 +172,7 @@ public sealed partial class Crossing : Node
             (m, place) =>
             {
                 Visit visit = past[Of(m.Seed)] = _book.Renew(past[Of(m.Seed)], place);
-                Vistas.Put(visit, place.Shard.Land);
+                Vistas.Put(visit, place);
             }, () => _quitting) is not { } now) return false;
         Turns.Add(FormattableString.Invariant($"{now.All.Count - from} of {now.All.Count} in {(Time.GetTicksUsec() - began) / 1000.0:F0} ms"));
         (_strand, _past) = (now, past);

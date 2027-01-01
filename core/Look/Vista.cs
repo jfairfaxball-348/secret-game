@@ -1,6 +1,7 @@
 using System.Numerics;
 using SecretGame.Core.Flow;
 using SecretGame.Core.Lands;
+using SecretGame.Core.Play;
 
 namespace SecretGame.Core.Look;
 
@@ -23,11 +24,13 @@ public sealed class Vista
     public readonly Vector4[] Stone;
     /// <summary>How wide it is, and how high it lies on the whole, in metres.</summary>
     public readonly float Wide, Middle;
+    /// <summary>Who lived there when it was last looked at.</summary>
+    public readonly Hearth[] Hearths;
 
     /// <param name="sun">Towards the light.</param>
-    public Vista(Land land, ulong seed, bool below, Vector3 sun)
+    public Vista(Land land, ulong seed, bool below, Vector3 sun, Hearth[]? hearths = null)
     {
-        (Seed, Below, Wide) = (seed, below, land.Wide);
+        (Seed, Below, Wide, Hearths) = (seed, below, land.Wide, hearths ?? []);
         FlowGrid g = land.Grid;
         if (g.Width != 2 * Size || g.Height != 2 * Size || g.Brink == null) throw new ArgumentException("Only whole lands are seen from far away.");
         double sum = 0;
