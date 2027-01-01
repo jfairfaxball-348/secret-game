@@ -327,9 +327,9 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 **Done when**
 
-- [ ] A change to an upper rim visibly alters a lower land.
-- [ ] Bots following three strategies end up with three different and viable cascades.
-- [ ] The Chorus can be encouraged, contained or joined, with no message saying which is right.
+- [x] A change to an upper rim visibly alters a lower land. On 2 of 6 voyages one cut changed 3.5 and 7.0% of a lower land against a copy of the same voyage without it, and on a third 1.1%. With the final code it is 3.4, 7.0 and 0.2%. On the other three nothing a few blows can reach sends the fluid anywhere else.
+- [ ] Bots following three strategies end up with three different and viable cascades. **Not met, and moved to Session 17** (decision 152): on voyages nobody had seen all 36 strands were viable, but only 32 of 36 pairs apart where I had asked for 33.
+- [x] The Chorus can be encouraged, contained or joined, with no message saying which is right. On 16 lands nobody had seen: spread on 16, held back on 13, joined on 15. With a bot that comes back after a fall, as in play, 15 and 16, and with the final code 16 and 15.
 
 ### Session 17: While you were gone
 
@@ -339,12 +339,14 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The gentle return after a long absence.
 - *From Session 15.* Take growth from the copy of the local cast, including partly carried loads. A bank that changes its way keeps its work. The animated raising and wheel angle are for the eye only. Give the opening shot time to show an almost finished change as it finishes.
 - *From Session 02:* the full simulation covers 100 seconds of one land in about one second. It can fill in a few minutes, but not days.
+- *From Session 16, which left one of its three items open.* The tied lands already change once after each departure, from top to bottom (`Tide`, 1200 steps each, real banks). That is the place for growth. Let each of the four ways of life change the ground it lives on while nobody is there, for instance wells deepen, mills cut, reeds silt up and lookouts raise, so that a high and dry strand becomes something the other two are not. Keeping fluid and letting it run are two clearly different ways to have a strand now. Living high is not, because nothing is better up there (decision 152). Change the lands for this, not the bots.
 
 **Done when**
 
 - [ ] Simulated gaps of 5 minutes, 1 day, 3 days, 3 weeks and 1 year all return to something good, with nothing lost.
 - [ ] Moving the clock backwards or far forwards does no harm.
 - [ ] Control returns within ten seconds.
+- [ ] *Moved here from Session 16.* Bots following three strategies end up with three different and viable cascades. Judge once on voyages 43 to 54, which nobody has seen: `sg strand --built --ways --seed=N --voyages=1` for each, at least 33 of 36 pairs apart and all 36 strands viable. Session 16 had 32 and 36 at last, and its log has the measures.
 
 ### Session 18: Quarter
 
@@ -365,6 +367,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Pacing: measure time between new events and close the dead stretches.
 - Balance growth, difficulty and the length of a trip.
 - Prototype joining twelve saved lands into one country, to retire the biggest risk early.
+- *From Session 16,* which nobody has played either: the many may begin too rarely (a bot that wanted them could not on 16 of 48 lands) and then go too fast (on 9 of the other 32 one spill had taken eight to ten banks after 100 s). Asking three times may read as a quiz. If so, take the count away first. The second view is found by an entry that blinks and by a hint nobody has seen come up yet. And nothing shows beforehand where a cut in a rim pays off.
 - *From Session 07:* a land ends anywhere now, as distances to its edge (`Brink`). Two that meet are the larger of the two distances at each place, so joining them needs no other rule. What does not exist yet is a picture of more than one grid.
 
 **Done when**
@@ -408,6 +411,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - *From Session 04:* nothing sounds yet. `Traces` is the one place that hears of every step, landing, slam, skid and splash, with how hard it was, and it already asks for shaking and rumbling there. The volume becomes another word in the pause (`Choosing.Words`).
 - *From Session 05:* `Sinkers.News` and `Flights.News` say what came down where and how hard, and `Exchange.Came` how much is being drawn.
 - *From Session 06:* `Fray.News` says everything that happens in a fight, with how hard it was. The brief wants every blow that is coming to be heard as well: `Foe.Mood` becomes `Gathers` when one begins, and `Foe.Tell` says how far it is.
+- *From Session 16:* the many have a voice (`core/Sound/Many.cs`, mixed in by `Air`), and nobody has ever listened to it. Its samples were measured (`ManyTests`), nothing more. What falls from above and the whole second view are silent. The voice breaks off at once when somebody silences them (`Breath.Hear`), which may need a sound of its own.
 
 **Done when**
 
@@ -446,7 +450,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 - The longest dive, with every kept land falling alongside.
 - The hand, seen whole. The tone, resolved. The impact that is not a breaking.
-- Join the lands into one country, carrying over the Silts, bodies, scars and structures.
+- Join the lands into one country, carrying over the Silts, bodies, scars and structures. *From Session 16:* at most 12 lands hang on the strand, in an order and with a place beside it that the player chose (`Strand`). All others that were visited are in `Journey.Past`.
 
 **Done when**
 
@@ -503,6 +507,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Settings: bindings, volume, camera shake, text size, contrast, hold or toggle. *From Session 04:* bindings, shake, rumble and quality are there, in the pause. No mouse is needed for any of it.
 - *From Session 04:* starting takes 2.7 to 3.3 s, of which the engine takes 1.7 to 2.6, the sky 0.6, the land 0.35 and the figure 0.3. The first start ever takes 8.8 to 9.0 s, so little is left of the 10. Only on the player's own screen can these be judged: whether two waiting pictures are enough (`rendering/rendering_device/vsync/swapchain_image_count`, a press then shows one refresh sooner), and real controllers, which were only ever tested as events of the engine.
 - *From Session 05:* a first start takes 8.2 to 8.9 s, a later one 2.6 to 4.7. `TECH.md`, "Starting and ending", says what each part takes and what helps. Not looked into: one frame of 19 to 20 ms half a second after the start, and the 1 KB of rubbish a frame that random play makes on top of the usual 0.4. Leave `Main._ExitTree` as it is, or closing the program in the first seconds of a first start hangs it. One start in 90 crashed, through a hole in the engine's C# layer that is closed now ("Handing things to the engine"). Start the exported program a few hundred times here again: `sg starts --count=300`.
+- *From Session 16,* exported, alone, 1080p at middle quality, which is where play begins: a wet land with falls from above and eleven banks of the many has a median of 13.2 ms, 18.9 at 99%, and 115 of 2,980 pictures over 16.7. Graphics take 11.6 of it. An ordinary land has 9.7 to 10.8 and 15.1 to 15.5, the second view 8.0 and 12.4. The command: `sg run --exported --record=N --strand=NAME --on=3 --seed=77 --at=0,0,0.01,0 --quality=middle --bot=average --seconds=40`, with a strand written by `sg strand --built --rim --seed=1 --save=NAME`. The first start ever takes 9.5 s, so each new material now counts.
 - Remove debugging paths and dead code.
 
 **Done when**

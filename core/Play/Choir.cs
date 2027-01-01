@@ -10,7 +10,8 @@ namespace SecretGame.Core.Play;
 /// others. Where no fluid leads on, it digs. What the bank was before stays underneath, and comes back when its pool has been dry for a while, or when somebody who comes down hard beside
 /// it has kept it from hearing the others for as long (<see cref="House.Hushed"/>). A heavy landing also takes the voice out of the fluid all around.
 ///
-/// All others copy whoever is played. This one makes a gesture and waits for the answer. Who gives three answers is one of them, until the last of their weight has gone.
+/// All others copy whoever is played. This one makes a gesture and waits for the answer. First it is what was done to them, then it goes on from there. Who gives three answers is one of them,
+/// until the last of their weight has gone.
 /// </summary>
 public sealed class Choir
 {
@@ -120,7 +121,7 @@ public sealed class Choir
                     if (!b.Hushed) who.Exchange.Press(b.Pool, 1.9f, -0.4f, 4);
                 }
         if (who.Sings) Follow(who, banks, fresh);
-        else Ask(land, who, feet, banks);
+        else Ask(who, feet, banks);
     }
 
     // ---- how far it can be heard --------------------------------------------------------------------------------
@@ -217,17 +218,19 @@ public sealed class Choir
 
     // ---- what it does with its hands ----------------------------------------------------------------------------
 
-    /// <summary>Whether somebody stands in front of one of them. Whoever is light jumps high, and leaping is one of the answers, so that does not take them away.</summary>
-    private bool Before(Somebody who, Vector2 feet, IReadOnlyList<House> banks)
+    /// <summary>The bank of theirs that somebody stands in front of. Whoever is light jumps high, and leaping is one of the answers, so that does not take them away.</summary>
+    private static House? Before(Somebody who, Vector2 feet, IReadOnlyList<House> banks)
     {
+        House? best = null;
+        float least = Near * Near;
         foreach (House b in banks)
-            if (b.Sings && !b.Hushed && Vector2.DistanceSquared(Vector2.Lerp(b.Home, b.Pool, 0.5f), feet) < Near * Near && who.Body.At.Y - b.Ground is > -5f and < 12f) return true;
-        return false;
+            if (b.Sings && !b.Hushed && Vector2.DistanceSquared(Vector2.Lerp(b.Home, b.Pool, 0.5f), feet) is var d && d < least && who.Body.At.Y - b.Ground is > -5f and < 12f) (least, best) = (d, b);
+        return best;
     }
 
-    private void Ask(SeenLand land, Somebody who, Vector2 feet, IReadOnlyList<House> banks)
+    private void Ask(Somebody who, Vector2 feet, IReadOnlyList<House> banks)
     {
-        if (!Before(who, feet, banks))
+        if (Before(who, feet, banks) is not { } bank)
         {
             if (Does != Gesture.None && Since > Shows || ++_pause > 700) (Does, Answers) = (Gesture.None, 0);
             else if (Does != Gesture.None) Since++;
@@ -237,10 +240,12 @@ public sealed class Choir
         {
             if (_pause > 90) _pause = 90;
             if (--_pause > 0) return;
-            // Never what they cannot do, and never the same twice.
-            Gesture before = Next;
+            // It begins with what was done to these here last, before they were one, and comes back to it until it is done again. Most of them were drowned, so it pours.
+            // After that never the same twice, and never what somebody cannot do now. It does not begin with a blow, for whoever only comes down hard wants them to be silent.
+            bool Can(Gesture g) => g != Gesture.None && !(g == Gesture.Pour && who.Exchange.Weight < 0.08f) && !(g == Gesture.Draw && who.Exchange.Weight > 0.96f) && !(g == Gesture.Stamp && Answers == 0);
+            Gesture before = Answers > 0 ? Next : Gesture.None, first = Answers == 0 && Can(bank.Lesson) ? bank.Lesson : Gesture.None;
             do _turn = (_turn * 1021 + 4093) & 0xffff;
-            while (Next == before || Next == Gesture.Pour && who.Exchange.Weight < 0.08f || Next == Gesture.Draw && who.Exchange.Weight > 0.96f);
+            while (Next == before || !Can(Next) || first != Gesture.None && Next != first);
             (Does, Since) = (Next, 0);
         }
         // It waits, and after a while it shows the same again.

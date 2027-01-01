@@ -18,3 +18,9 @@ Everything not listed here was made for this project. Outside assets must be CC0
 | `game/shaders/wake.gdshader`, `figure.gdshader`, `fluid.gdshader`, `likeness.gdshaderinc` | Original changes to the existing trail, edges in reflected light and the silhouette under the surface. | Project | Original | 14 |
 | `game/src/Play/SiltView.cs`, `game/shaders/silt.gdshader`, `shade.gdshaderinc` | Original turned clay, little bodies, headdresses, spindles, bowls and sights. Procedural geometry, materials and movement with existing swatches and light. | Project | Original | 15 |
 | `core/Bots/BankHand.cs` | Original dry court and twelve test pools generated in code for the private stage. | Project | Original | 15 |
+| `game/src/World/Cataracts.cs`, `cataract.gdshader`, `RimFalls.cs` | Original falling fluid as tubes and sheets made in code, with a pattern and light of its own, and a coarser sheet for what is far away | Project | Original | 16 |
+| `core/Look/Vista.cs`, `game/src/World/Isle.cs`, `game/src/Play/Vistas.cs`, `isle.gdshader`, `isle_side.gdshader` | Original pictures of whole lands from afar, computed from the saved grids, with the existing swatches and light | Project | Original | 16 |
+| `game/src/Play/StrandView.cs`, `strand.gdshader` | Original threads, falls, knots, lights and signs with small drawings, made in code from the existing strokes and glyphs | Project | Original | 16 |
+| `game/src/Play/SiltView.Choir.cs`, `silt.gdshader` | Original bodies without a difference, threads, knots, hoops and pins from the existing instanced geometry, and their movement | Project | Original | 16 |
+| `core/Sound/Many.cs` | Original live synthesis of six throats behind one mouth of two tones, no samples | Project | Original | 16 |
+| `core/Bots/BankHand.cs` | Original trough with one or two banks generated in code for the private stage | Project | Original | 16 |

@@ -79,11 +79,9 @@ public class ChoirTests(ITestOutputHelper output)
         Assert.Equal(0, p.Land.Unaccounted);
     }
 
-    /// <summary>If it happens to be what they are asking for, the first one is an answer, and only the next frightens them.</summary>
     private void Blow(Playing p)
     {
         new Tinker(p).Slam();
-        if (!West(p).Hushed) new Tinker(p).Slam();
         output.WriteLine(Say(p));
         Assert.True(West(p).Hushed);
     }
@@ -130,20 +128,32 @@ public class ChoirTests(ITestOutputHelper output)
         Playing p = Settled(2.2f);
         new Tinker(p).Pour(new(-5f, 0f), 6f, 0.4f);
         Until(p, () => West(p).Sings, 25f);
-        int right = 0, other = 0;
-        for (int i = 0; i < 40 && (right == 0 || other == 0); i++)
+        Choir choir = p.Fray.Silts.Choir;
+        void Next()
         {
-            for (int k = 0; k < 20 && (p.Fray.Silts.Choir.Does == Gesture.None || p.Fray.Silts.Choir.Since < 60); k++) p.For(0.5f);
-            bool asked = p.Fray.Silts.Choir.Does == Gesture.Stamp;
-            int nods = p.Fray.Silts.Choir.Nods;
-            new Tinker(p).Slam();
-            output.WriteLine($"{(asked ? "asked" : "not asked")}: {Say(p)}");
-            Assert.Equal(nods + (asked ? 1 : 0), p.Fray.Silts.Choir.Nods);
-            Assert.Equal(!asked, West(p).Hushed);
-            if (asked) right++; else other++;
+            for (int k = 0; k < 20 && (choir.Does == Gesture.None || choir.Since < 60); k++) p.For(0.5f);
+        }
+        // They were drowned, so this is what they ask for first, and again until it is done.
+        for (int i = 0; i < 2; i++)
+        {
+            Next();
+            Assert.Equal((Gesture.Pour, 0), (choir.Does, choir.Answers));
+            Blow(p);
+            Assert.Equal(0, choir.Nods);
             p.For(13f);
         }
-        Assert.True(right > 0 && other > 0);
+        // Somebody who answers until it is a blow that they want. What would make them one of these has to be wrong.
+        Cantor good = new(), bad = new(wrong: true);
+        for (int i = 0; i < 200 * 30 && choir.Does != Gesture.Stamp; i++) p.Let(() => (choir.Answers < Choir.Asks - 1 ? good : bad).Decide(p.Fray));
+        Next();
+        Assert.Equal(Gesture.Stamp, choir.Does);
+        Assert.False(p.Who.Sings);
+        int nods = choir.Nods, answers = choir.Answers;
+        Assert.True(answers > 0);
+        new Tinker(p).Slam();
+        output.WriteLine(Say(p));
+        Assert.Equal(nods + 1, choir.Nods);
+        Assert.False(West(p).Hushed);
     }
 
     [Theory, InlineData(false), InlineData(true)]

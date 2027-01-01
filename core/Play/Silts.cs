@@ -267,8 +267,10 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
         Turn = MathF.Atan2(way.X, way.Y);
     }
 
+    /// <summary>Somebody has done something near by. Whoever is one of the many no longer learns anything, so they still know what was done last before that.</summary>
     internal void Saw(Gesture what)
     {
+        if (Sings) return;
         if (_copy <= 0 || (_echo > 300 || Lesson != what) && _copy > 128) _copy = 110 + index;
         Lesson = what;
     }
