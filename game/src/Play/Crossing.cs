@@ -27,6 +27,8 @@ public sealed partial class Crossing : Node
     private const int Rehearsal = 3;
     /// <summary>So far from the end of a fall whatever can wait has to, in metres. Otherwise the fall would take longer for it. And so long at most when a book is opened in the middle of one, in seconds.</summary>
     private const float Late = Dive.Catch + 360f + 160f, Opens = 2.5f;
+    /// <summary>Whoever opens the book and does nothing can play on so many seconds after they have started the program.</summary>
+    private const double Soon = 9.2;
     private Voyage _voyage;
     private ulong _seed;
     private Form _form;
@@ -40,7 +42,7 @@ public sealed partial class Crossing : Node
     private Journey? _opening;
     /// <summary>What has become of the land underfoot, if the book was closed for a while.</summary>
     private Homecoming? _home;
-    /// <summary>From when to when that was worked out, in seconds since the start.</summary>
+    /// <summary>From when to when that was worked out, in seconds since somebody has started the program.</summary>
     private (double From, double To) _came;
     private readonly Vector3 _sun;
     private readonly Helper _maker;
@@ -176,11 +178,11 @@ public sealed partial class Crossing : Node
     /// </summary>
     private Journey Come(Journey j)
     {
-        double from = Time.GetTicksUsec() / 1e6;
+        double from = Harness.Report.SinceLaunch() / 1000.0;
         try
         {
             _home = Homecoming.Of(j, _book!.Closed, _sun.In(), () => _quitting);
-            _came = (from, Time.GetTicksUsec() / 1e6);
+            _came = (from, Harness.Report.SinceLaunch() / 1000.0);
             return _home?.Journey ?? j;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -520,7 +522,12 @@ public sealed partial class Crossing : Node
             (Which, _side) = (open.Departures, open.Side);
             if (open.Feet is { } feet) View.RestoreTime(feet);
             Player!.Resume(open);
-            if (_home != null) Player.Return(_home);
+            if (_home != null)
+            {
+                // On the stage it takes as long every time.
+                if (!Exact) _home.Greeting?.Within((float)(Soon - Harness.Report.SinceLaunch() / 1000.0));
+                Player.Return(_home);
+            }
             else _book!.Check(open, Player, View);
             Player.Welcome(_book!.Closed);
             if (_opened) Player.Fray.Silts.Wake();

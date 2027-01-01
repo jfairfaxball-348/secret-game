@@ -380,6 +380,20 @@ public class AwayTests
         greeting = Homecoming.Of(Close(p), hours, Sun)!.Greeting!;
         for (steps = 0; !greeting.Over; steps++) greeting.Step(steps > 30 ? new Wish(new Vector2(0f, 1f)) : default, default);
         Assert.InRange(steps, 31, 100);
+        // If everything has taken long until now, they see it for a shorter time, but never so short that nobody knows what it was. And all of it has gone by before they look away.
+        foreach (var (within, takes) in (ReadOnlySpan<(float, float)>)[(60f, Greeting.Looks + Greeting.Comes), (4f, 4f), (-3f, Greeting.Glances + Greeting.Comes)])
+        {
+            greeting = Homecoming.Of(Close(p), hours, Sun)!.Greeting!;
+            greeting.Within(within);
+            float seen = 0f;
+            for (steps = 0; !greeting.Over; steps++)
+            {
+                greeting.Step(default, default);
+                if (greeting.Back == 0f) seen = greeting.Gone;
+            }
+            Assert.Equal(takes, steps / 120f, 0.03f);
+            Assert.Equal(1f, seen);
+        }
         // And it goes on from there as from any other place.
         q.For(3f);
         Playing copy = Resume(new Homecoming(Close(q), [], null));

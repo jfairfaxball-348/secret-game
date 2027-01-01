@@ -78,7 +78,7 @@ public sealed partial class Player : Node3D
     /// <summary>From where one hears. What they are shown they hear from close by as well.</summary>
     public Num3 Ears => Greeting is { } g ? Num3.Lerp(g.Sight.At, Body.At, g.Back) : Body.At;
     private readonly List<Num2> _pools = [];
-    /// <summary>When they had seen that, and it was their turn again, in seconds since the engine began.</summary>
+    /// <summary>When they had seen that, and it was their turn again, in seconds since they have started the program.</summary>
     public double Returned { get; private set; }
     /// <summary>Who decides what to do, if not the hands on the keys: a bot, asked before every step.</summary>
     public Func<Fray, Wish>? Led { get; set; }
@@ -209,7 +209,7 @@ public sealed partial class Player : Node3D
         Draw((float)(_clock / Body.StepSeconds));
     }
 
-    private void Seen() => (Greeting, Returned) = (null, Time.GetTicksUsec() / 1e6);
+    private void Seen() => (Greeting, Returned) = (null, Harness.Report.SinceLaunch() / 1000.0);
 
     /// <summary>And it has been long enough to forget how all this goes.</summary>
     public void Welcome(double hours)

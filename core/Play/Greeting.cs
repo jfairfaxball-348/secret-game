@@ -19,10 +19,10 @@ public readonly record struct Sight(int House, Vector3 At, float Wide, float Wor
 /// </summary>
 public sealed class Greeting
 {
-    /// <summary>For how long it looks, and how long it takes to come back, if nobody does anything and if somebody does, in seconds.</summary>
-    public const float Looks = 3.5f, Comes = 1.2f, Hurries = 0.5f;
-    /// <summary>When the time in between begins to go by faster, and when it has caught up.</summary>
-    private const float Begins = 0.5f, Ends = 3.2f;
+    /// <summary>For how long it looks, at most and at least, and how long it takes to come back, if nobody does anything and if somebody does, in seconds.</summary>
+    public const float Looks = 3.5f, Glances = 2.2f, Comes = 1.2f, Hurries = 0.5f;
+    /// <summary>When the time in between begins to go by faster, and how long before it turns away that has caught up.</summary>
+    private const float Begins = 0.5f, Rests = 0.3f;
     /// <summary>Whatever is worth less than this is not shown.</summary>
     public const float Least = 0.12f;
     private const float Dt = Body.StepSeconds, Degree = MathF.PI / 180f;
@@ -31,18 +31,22 @@ public sealed class Greeting
 
     public Sight Sight { get; }
     private readonly float _yaw, _pitch, _far;
-    private float _time, _share;
+    private float _time, _share, _looks = Looks;
     private bool _hurries;
 
     public bool Over => _share >= 1f;
     /// <summary>How much of the time in between should have gone by now, 0 to 1. It goes slowly at first and at the end, and all of it is over at once for somebody in a hurry.</summary>
-    public float Gone => _hurries ? 1f : Math.Clamp((_time - Begins) / (Ends - Begins), 0f, 1f) is var t ? t * t * (3f - 2f * t) : 0f;
+    public float Gone => _hurries ? 1f : Through is var t ? t * t * (3f - 2f * t) : 0f;
     /// <summary>How fast the time in between goes by just now, 0 to 1. It can be heard.</summary>
-    public float Rush => _hurries ? 1f - Back : Math.Clamp((_time - Begins) / (Ends - Begins), 0f, 1f) is var t ? 4f * t * (1f - t) : 0f;
+    public float Rush => _hurries ? 1f - Back : Through is var t ? 4f * t * (1f - t) : 0f;
+    private float Through => Math.Clamp((_time - Begins) / (_looks - Rests - Begins), 0f, 1f);
     /// <summary>How much of the way back is behind it, 0 to 1.</summary>
     public float Back => Math.Clamp(_share, 0f, 1f);
 
     private Greeting(Sight sight, float yaw, float pitch, float far) => (Sight, _yaw, _pitch, _far) = (sight, yaw, pitch, far);
+
+    /// <summary>Everything took long until now, and whoever waits wants to be there in so many seconds. So it does not look for as long, but never shorter than it takes to see what it is.</summary>
+    public void Within(float seconds) => _looks = Math.Clamp(seconds - Comes, Glances, Looks);
 
     /// <summary>Of everything that has changed, the best that there is a clear view of from somewhere, or null.</summary>
     /// <param name="before">The land as it was, and as it is now.</param>
@@ -118,14 +122,14 @@ public sealed class Greeting
     {
         _hurries |= wish.Move.LengthSquared() > 0.04f || wish.Pressed != Deeds.None || wish.Pour > 0.2f || wish.Draw > 0.2f || nudge.LengthSquared() > 0.25f;
         _time += Dt;
-        if (_hurries || _time >= Looks) _share += Dt / (_hurries ? Hurries : Comes);
+        if (_hurries || _time >= _looks) _share += Dt / (_hurries ? Hurries : Comes);
     }
 
     /// <summary>Where it looks from now, and what at, and how wide, if it would look on like that otherwise.</summary>
     /// <param name="ahead">What share of the next step is over.</param>
     public (Vector3 Eye, Vector3 Target, float Fov) Look(SeenLand land, Vector3 eye, Vector3 target, float fov, float ahead)
     {
-        float when = MathF.Min((_time + ahead * Dt) / Looks, 1f) - 0.5f, s = Math.Clamp(_share, 0f, 1f);
+        float when = MathF.Min((_time + ahead * Dt) / _looks, 1f) - 0.5f, s = Math.Clamp(_share, 0f, 1f);
         s = s * s * s * (s * (6f * s - 15f) + 10f);
         // In a low arc, and never through a hill.
         Vector3 from = Eye(when), at = Vector3.Lerp(from, eye, s);
