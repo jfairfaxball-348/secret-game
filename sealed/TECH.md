@@ -111,7 +111,7 @@ More options, for `capture` and `run`:
 | `--land=toys`, `hollow`, `hill`, `dam` or `ragged`, `--cells=192`, `--set="Name=value;Name=value"` | The lands for trying things out, another grid, or settings from `FlowSettings`. `ragged` is the smallest one with an edge that runs anywhere |
 | `--quality=high`, `middle` or `low` | How much is drawn (`Quality.cs`) |
 | `--near-from=4.5` | When several places take turns, the first stays until half a second after this |
-| `--unseen` | Makes every shader of ours new to the graphics driver, as on a machine that starts the program for the first time. The first picture then comes after 7 to 9 s |
+| `--unseen` | Makes every shader of ours new to the graphics driver, as on a machine that starts the program for the first time. The first picture then comes after 7 to 9 s, and after 9.3 to 10.4 s in the exported program if its settings are new as well |
 | `--unseen=WORD` | Does so only for the shaders with that word in their name, to find out what one of them costs a first start: see "the first picture" in the list of what loading took. It is 0.2 s if all are known. Do not begin the word with a slash, or Git Bash makes a path of it |
 | `--collect` | Clears rubbish away all the time while it is played, so that whatever is let go of too early fails at once. It proves something only in the exported program, and makes every picture slow. See "Handing things to the engine" |
 | `--fov=42` | How wide the camera sees, in degrees |
@@ -556,7 +556,7 @@ Lands that are kept hang on one strand, top to bottom, at most 12. Each can be p
 
 - **Only the land underfoot runs.** All others are as the slow pass left them. It takes 1.5 to 2.5 s for each land, on a thread of the lowest priority, so it goes in pieces (`Crossing.Work`, `facts.turns`). `Next`: after a departure, and only if the land on the left hangs on the strand, from the first land that hands have changed something for down to that one. What is not reached 806 m before the end of the fall waits, and the land on the left then grows by itself. So no fall is held up. `Rest`: whenever there is nothing better to do, in the air after that and on the ground once the next three lands are made, all others. Somebody on a tied land is let be: only those below it go on, and only until a hand changes the strand.
 - **What was on its way when a piece ended** is handed to the next one (`Tide.Burst`, `_wave`): what went over a rim all at once and was not meant for the very next land. It is only in memory. Nobody stops while one of somebody's pots is falling.
-- A tied land whose file cannot be read stays as it is, and the others go on without it.
+- A land whose file cannot be read stays as it is, and the others go on without it (`Crossing.Opened`, `_gone`). It is not offered any more, and a new land takes its place in the fall. To try it: cut the long-named files of a copied book short and run it without `--strict`.
 - **Who may change the strand:** the main thread, between steps (`Fray.Strand`, `HandOver`). The slow pass works on a copy, and `Strand.Renew` takes what it found, except for lands that were changed meanwhile.
 - **A visit is written before a journey that names it.** `Journal.Sweep` removes files only if none of the four slots, the present list or a pending store names them, and removes nothing if a slot cannot be read.
 - `Strand.Changes` counts every change, for whoever has worked something out from it. It has no part in play, and two quits that are otherwise the same may differ in it. `sg match` leaves it out.
@@ -591,7 +591,7 @@ Nothing on a land stands still while nobody is there. Somebody who closes the bo
 | `game/src/Play/TravelBook.cs` | The only place that looks at a clock (`Closed`, `Hour`). `--ahead=72` opens a staged book as if three days had gone by, `--ahead=-1` an hour before it was closed |
 | `core/Lands/Homecoming.cs` | Opens the land that somebody stands on, hours later. Null within ten minutes, in the first fall, during a fight with the guardian and while falling off an edge: then it is an exact resume. Otherwise what was in the air comes down, foes go home, people have their time, and it says what has changed and how much of that can be seen |
 | `core/Lands/Lapse.cs` | The same hours once more for the eye: the land as it was left, run through the same 900 steps under `LandView.Hasty` a picture. It ends up the same to the last bit, and `facts.lapsed` says so |
-| `core/Play/Greeting.cs` | The one shot before one has control again: it looks at the best change for 3.5 s while the hours go by there, and comes back in 1.2 s. Any press ends it in 0.5 s |
+| `core/Play/Greeting.cs` | The one shot before one has control again: it looks at the best change for 3.5 s while the hours go by there, and comes back in 1.2 s. Any press ends it in 0.5 s. If loading took long it looks for 2.2 s at least, so that it is over 9.2 s after the program was started (`Within`, `Crossing.Soon`). In captures it always takes as long |
 | `core/Lands/Tide.cs`, `Town` | 900 steps of a land by itself (`Age`), 1200 in the slow pass. In the first 576 the ground is laid in 48 bits, one household after the other, so that the fluid can follow. An eighth is left over for whoever comes back to see |
 | `core/Play/Soil.cs` | What a land is like: firm up to 2.5 m³/s that come down on it, soaked from 3.5 on. Soaked, it either stands (13 % of it under still fluid) or runs through (from 6 m³/s) |
 | `core/Play/Groundwork.cs` | What a household makes of its ground, by where it lives: a well with steps, a race, beds, a hill, and on a soaked land a field under a film or a hollow with a cut. Planned once, laid bit by bit, and only ever from the ground that is there |
@@ -620,7 +620,7 @@ Nothing on a land stands still while nobody is there. Somebody who closes the bo
 - **Before the first guardian is stilled nobody lives anywhere,** so a return is quiet, without a shot.
 - Every run with `--ahead` writes the book again unless it ends during the shot. Keep a copy of the numbered folder in `.local/stage-home/Roaming/secret-game` and put it back before the next try. **`sg export` empties that whole folder.**
 - `--near` and `--side` film the same land while the shot goes on. With `--near-from=6.6` the places come after it.
-- From the start to control without a press: 9.3 to 9.7 s in the exported program (5 books, middle quality), of which 3.7 to 4.3 are until the first picture, and 0.7 to 1.0 until the land has grown. With a press 5.1 s.
+- From the start to control without a press: 9.2 s in the exported program at middle quality, of which 3.6 to 4.3 are until the first picture. What has become of the land is known after 4.3 to 5 s (`facts.came`), and the shot takes the rest. After a press 0.4 s go by, 5.9 and 6.4 s from the start when pressed 1.3 s after the first picture. All of these count from when Windows made the process (`Report.SinceLaunch`).
 
 ## Air and sound
 

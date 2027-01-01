@@ -24,3 +24,6 @@ Everything not listed here was made for this project. Outside assets must be CC0
 | `game/src/Play/SiltView.Choir.cs`, `silt.gdshader` | Original bodies without a difference, threads, knots, hoops and pins from the existing instanced geometry, and their movement | Project | Original | 16 |
 | `core/Sound/Many.cs` | Original live synthesis of six throats behind one mouth of two tones, no samples | Project | Original | 16 |
 | `core/Bots/BankHand.cs` | Original trough with one or two banks generated in code for the private stage | Project | Original | 16 |
+| `core/Play/Groundwork.cs`, `core/Flow/FlowGrid.Laying.cs` | Original shapes of ground, worked out in code and laid from the ground that is there | Project | Original | 17 |
+| `game/src/Play/SiltView.cs` | Original tufts of three leaves, placed and bent in code from the existing instanced geometry and materials | Project | Original | 17 |
+| `core/Play/Greeting.cs`, `game/src/Play/Breath.cs` | Original path of the camera, and rushing air from the existing synthesiser. No samples | Project | Original | 17 |

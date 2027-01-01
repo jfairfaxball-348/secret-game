@@ -66,7 +66,7 @@ public sealed partial class Crossing : Node
     private volatile bool _hurry;
     /// <summary>The first land on the strand that may go on now. Somebody is on one above it, or about to be.</summary>
     private int _after;
-    /// <summary>The lands that it got through with, and those that it could not open. They have nothing more to do with this.</summary>
+    /// <summary>The lands that it got through with, and those that cannot be opened any more. They stay as they are, and nobody comes to them.</summary>
     private Visit[] _renewed = [];
     private readonly HashSet<ulong> _gone = [];
     /// <summary>What was still falling from one land to another when it had to stop.</summary>
@@ -157,7 +157,7 @@ public sealed partial class Crossing : Node
                 departure = j.Departures;
                 _past = _book.Past;
                 _strand = j.Strand?.Copy() ?? new();
-                _offers = Destinations.Choose(_voyage, _past, j.From, departure, _opened, _first, _strand.Way);
+                _offers = Destinations.Choose(_voyage, There(_past), j.From, departure, _opened, _first, _strand.Way);
                 Next();
             }
         }
@@ -195,7 +195,9 @@ public sealed partial class Crossing : Node
     private void One(int k, int departure, bool alone, bool three)
     {
         ulong began = Time.GetTicksUsec();
-        Place? saved = three && _offers.Earlier(k) is { } visit ? _book!.Earlier(visit) : three ? null : _opening?.Here ?? _begin;
+        Place? saved = three && _offers.Earlier(k) is { } visit ? Opened(visit.Seed, visit) : three ? null : _opening?.Here ?? _begin;
+        // There is a new one in its place then, as if they had never been there.
+        if (three && saved == null) _offers = k == 0 ? _offers with { Left = null } : k == 1 ? _offers with { Middle = null } : _offers;
         bool sounding = three ? k == 1 && _offers.Sounding : !alone && _trial;
         var (seed, form) = three ? _voyage.Below(departure, k) : _voyage[departure + 1];
         Shard shard = saved?.Shard ?? (sounding ? Sounding.Make(_voyage.SoundingSeed)
@@ -297,13 +299,15 @@ public sealed partial class Crossing : Node
         (_past, _hour) = (_book?.Past ?? [], _book?.Hour ?? 0);
         _strand = Player?.Fray.Strand.Copy() ?? new();
         _kept = _book?.Kept ?? Task.CompletedTask;
-        if (work == Work.Lands) _offers = Destinations.Choose(_voyage, _past, _from, Which, _opened, _first, _strand.Way);
+        if (work == Work.Lands) _offers = Destinations.Choose(_voyage, There(_past), _from, Which, _opened, _first, _strand.Way);
         if (work == Work.Next) _offers = _offers with { Left = Leads };
         _maker.Start();
     }
 
     /// <summary>Where one comes to on the left from here, if they have been there before.</summary>
-    private Visit? Leads => Destinations.Choose(_voyage, _book?.Past ?? [], _from, Which, _opened, _first, Player?.Fray.Strand.Way ?? 0).Left;
+    private Visit? Leads => Destinations.Choose(_voyage, There(_book?.Past ?? []), _from, Which, _opened, _first, Player?.Fray.Strand.Way ?? 0).Left;
+
+    private Visit[] There(Visit[] past) => _gone.Count == 0 ? past : Array.FindAll(past, p => !_gone.Contains(p.Seed));
 
     /// <summary>Takes back what the maker has done, if it is ready. Otherwise only the stage waits for it.</summary>
     private bool Finished()
@@ -395,7 +399,6 @@ public sealed partial class Crossing : Node
                     Player.Fray.Depart();
                     if (_current!.Sounding && Player.Fray.Guardian?.Phase == Measure.Still) _opened = true;
                     _book?.Leave(_current, Player, Which, _below);
-                    _gone.Remove(_from);
                     Player.Fray.Strand.Left(_from);
                     Player.Leave(Voyage.Air(_from), Drop > 0 ? Drop : _voyage.Distance(Which), side);
                     (_phase, _offered) = (Phase.Falls, false);

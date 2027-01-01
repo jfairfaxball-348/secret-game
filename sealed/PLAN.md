@@ -12,6 +12,7 @@ Thirty sessions, each an unattended run of an hour or more. Read `BRIEF.md` firs
 - **Spend a fifth of the session on polish** of what already exists.
 - **Keep the budgets** for frame time, memory, words and load time in `BRIEF.md`.
 - **Nothing new to the graphics driver in play.** Whatever a session adds is made while loading and drawn in the first picture (`LandView.Rehearse`). `sg run` names what came too late.
+- **The very first start ever is at its limit:** 9.3 to 10.4 s of 10 since Session 16. Whoever adds a material that the engine lights takes one away, or makes room some other way. `sg export` prints it as "first ever launch".
 - **Hold on to what the engine is given,** and build and take apart only between `Rubbish.Wait` and `Rubbish.Clear`. A new act goes into `$EveryAct` in `sg.ps1`, so that `sg export` plays it under the conditions in which a mistake of this kind shows. `TECH.md`, "Handing things to the engine".
 - **Watch the sameness.** Before finishing, ask what a player would compare it to. If the answer comes quickly, change something.
 - **Keep files current.** `TECH.md` (from Session 01) says how to build and run everything.
@@ -328,7 +329,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 **Done when**
 
 - [x] A change to an upper rim visibly alters a lower land. On 2 of 6 voyages one cut changed 3.5 and 7.0% of a lower land against a copy of the same voyage without it, and on a third 1.1%. With the final code it is 3.4, 7.0 and 0.2%. On the other three nothing a few blows can reach sends the fluid anywhere else.
-- [ ] Bots following three strategies end up with three different and viable cascades. **Not met, and moved to Session 17** (decision 152): on voyages nobody had seen all 36 strands were viable, but only 32 of 36 pairs apart where I had asked for 33.
+- [x] Bots following three strategies end up with three different and viable cascades. **Not met here, moved to Session 17** (decision 152), **and met there**: on voyages nobody had seen all 36 strands were viable, but only 32 of 36 pairs apart where I had asked for 33.
 - [x] The Chorus can be encouraged, contained or joined, with no message saying which is right. On 16 lands nobody had seen: spread on 16, held back on 13, joined on 15. With a bot that comes back after a fall, as in play, 15 and 16, and with the final code 16 and 15.
 
 ### Session 17: While you were gone
@@ -343,16 +344,17 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 **Done when**
 
-- [ ] Simulated gaps of 5 minutes, 1 day, 3 days, 3 weeks and 1 year all return to something good, with nothing lost.
-- [ ] Moving the clock backwards or far forwards does no harm.
-- [ ] Control returns within ten seconds.
-- [ ] *Moved here from Session 16.* Bots following three strategies end up with three different and viable cascades. Judge once on voyages 43 to 54, which nobody has seen: `sg strand --built --ways --seed=N --voyages=1` for each, at least 33 of 36 pairs apart and all 36 strands viable. Session 16 had 32 and 36 at last, and its log has the measures.
+- [x] Simulated gaps of 5 minutes, 1 day, 3 days, 3 weeks and 1 year all return to something good, with nothing lost.
+- [x] Moving the clock backwards or far forwards does no harm.
+- [x] Control returns within ten seconds. 9.2 s after the program was started if nobody does anything, and 0.4 s after any press.
+- [x] *Moved here from Session 16.* Bots following three strategies end up with three different and viable cascades. Judge once on voyages 43 to 54, which nobody has seen: `sg strand --built --ways --seed=N --voyages=1` for each, at least 33 of 36 pairs apart and all 36 strands viable. Session 16 had 32 and 36 at last, and its log has the measures. **Judged once: 34 of 36, and all 36.**
 
 ### Session 18: Quarter
 
 - The second depth: palette, land forms, its changed physical rule, four new Unmoored behaviours.
 - Its guardian.
 - The turn: returning to an old land and finding it inhabited.
+- *From Session 17.* The turn has most of what it needs: `Tide.Age` lets a land go on by any number of hours with its people, `Homecoming` finds what has changed and `Greeting` shows the best of it, without a word. Who has moved in is worth most there (`Sight.Worth`). What people make of their ground goes by how much comes down on a land in m³/s (`Soil`: firm to 2.5, soaked from 3.5, rushing from 6) and by slopes that hold under Half's weight. Where fluid behaves by another rule, look at these figures again with `sg strand --grow`.
 - *From Sessions 07 and 14.* The thread already takes the sky through to rust and ink, with three shades for the ground. `Crossing` and `Destinations` remember which lands are below. Keep their old light on returns. `Forms`, `Lairs` and `Voyage` still use Half's tables everywhere. Preserve their numbers and the three lands offered in a saved flight. The maker starts work before a fight ends, so prepare for either outcome or start a second batch on victory.
 
 **Done when**
@@ -368,6 +370,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Balance growth, difficulty and the length of a trip.
 - Prototype joining twelve saved lands into one country, to retire the biggest risk early.
 - *From Session 16,* which nobody has played either: the many may begin too rarely (a bot that wanted them could not on 16 of 48 lands) and then go too fast (on 9 of the other 32 one spill had taken eight to ten banks after 100 s). Asking three times may read as a quiz. If so, take the count away first. The second view is found by an entry that blinks and by a hint nobody has seen come up yet. And nothing shows beforehand where a cut in a rim pays off.
+- *From Session 17,* which nobody has played: does the shot on coming back make one want to go there, or does one press it away? On lands that have been aged many times there is little left to show in it. Are the mounds and fields read as something that people have made, or as hills and puddles? Larger figures look better and make the lands more alike (decision 157). The first return of all comes after the first guardian at the earliest, and until then nothing shows that the game goes on without the player.
 - *From Session 07:* a land ends anywhere now, as distances to its edge (`Brink`). Two that meet are the larger of the two distances at each place, so joining them needs no other rule. What does not exist yet is a picture of more than one grid.
 
 **Done when**
@@ -411,6 +414,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - *From Session 04:* nothing sounds yet. `Traces` is the one place that hears of every step, landing, slam, skid and splash, with how hard it was, and it already asks for shaking and rumbling there. The volume becomes another word in the pause (`Choosing.Words`).
 - *From Session 05:* `Sinkers.News` and `Flights.News` say what came down where and how hard, and `Exchange.Came` how much is being drawn.
 - *From Session 06:* `Fray.News` says everything that happens in a fight, with how hard it was. The brief wants every blow that is coming to be heard as well: `Foe.Mood` becomes `Gathers` when one begins, and `Foe.Tell` says how far it is.
+- *From Session 17:* while the days go by in the shot on coming back, air rushes (`Greeting.Rush`) and one hears from where one looks (`Player.Ears`). Only measured. What grows on the beds makes no sound when somebody walks through it, and neither does any of their work.
 - *From Session 16:* the many have a voice (`core/Sound/Many.cs`, mixed in by `Air`), and nobody has ever listened to it. Its samples were measured (`ManyTests`), nothing more. What falls from above and the whole second view are silent. The voice breaks off at once when somebody silences them (`Breath.Hear`), which may need a sound of its own.
 
 **Done when**
@@ -450,7 +454,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 - The longest dive, with every kept land falling alongside.
 - The hand, seen whole. The tone, resolved. The impact that is not a breaking.
-- Join the lands into one country, carrying over the Silts, bodies, scars and structures. *From Session 16:* at most 12 lands hang on the strand, in an order and with a place beside it that the player chose (`Strand`). All others that were visited are in `Journey.Past`.
+- Join the lands into one country, carrying over the Silts, bodies, scars and structures. *From Session 17:* lands that are not on the strand are as old as the last visit (`Visit.Hour`). Let all of them grow up to the same hour with `Tide.Age` before they are joined, 1 to 2 s each. What people have laid out goes by places relative to the middle of their land (`Groundwork.At`). *From Session 16:* at most 12 lands hang on the strand, in an order and with a place beside it that the player chose (`Strand`). All others that were visited are in `Journey.Past`.
 
 **Done when**
 
@@ -503,6 +507,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 - Long soak runs, save migration from every earlier version, controller disconnection, sleep and wake, window changes, low battery.
 - *From Session 11.* Measure the first bank as well as the air when selecting quality. Both 10 and 11 ran the same scene at about 28.6 ms on high here on a later day. The first air alone would have suggested high. The 1080p output on low had a 9.37 ms p99 across the descent and bank. See 11 for the comparison.
+- *From Session 17:* how long a book was closed comes from the clock of Windows, and from nowhere else (`TravelBook`). A laptop that sleeps with the game open counts as away for the other lands, not for the one underfoot. That was never tried with a real sleep. A damaged file of a land that was left costs that land and nothing else (tried with a book in which all of them were). The shot on coming back takes as much of the first 9.2 s as loading leaves of them, at least 3.4 s. So everything that makes loading slower makes it shorter. **The very first start ever takes 9.3 to 10.4 s to its first picture,** measured eight times, and the program of Session 16 was no better beside it (9.6 to 10.3, three times). That is at the limit of the budget. More than half of it is the graphics driver preparing materials, so nothing lit by the engine may be added without taking something else away, and showing a simple picture first would help most.
 - Performance on battery and mains. Quality chosen automatically. *From Session 03:* `Quality` has three levels. The graphics time of the first seconds is enough to choose by. The very first launch took 8 s to its first picture then, most of it spent preparing shaders, and every new material adds to that. The budget is 10 s. The engine can prepare part of it at export ("shader baker"). *From Session 06:* tried, and it saves next to nothing here (`TECH.md`, "Starting and ending"). A picture that needs few materials, shown while the others are prepared, would help more.
 - Settings: bindings, volume, camera shake, text size, contrast, hold or toggle. *From Session 04:* bindings, shake, rumble and quality are there, in the pause. No mouse is needed for any of it.
 - *From Session 04:* starting takes 2.7 to 3.3 s, of which the engine takes 1.7 to 2.6, the sky 0.6, the land 0.35 and the figure 0.3. The first start ever takes 8.8 to 9.0 s, so little is left of the 10. Only on the player's own screen can these be judged: whether two waiting pictures are enough (`rendering/rendering_device/vsync/swapchain_image_count`, a press then shows one refresh sooner), and real controllers, which were only ever tested as events of the engine.
