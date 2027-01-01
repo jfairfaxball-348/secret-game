@@ -75,6 +75,9 @@ public sealed partial class Player : Node3D
     public Func<Vector3, (Vector3 Eye, Vector3 Target, float Fov)>? Filmed { get; set; }
     /// <summary>What whoever comes back after a while sees first.</summary>
     public Greeting? Greeting { get; private set; }
+    /// <summary>From where one hears. What they are shown they hear from close by as well.</summary>
+    public Num3 Ears => Greeting is { } g ? Num3.Lerp(g.Sight.At, Body.At, g.Back) : Body.At;
+    private readonly List<Num2> _pools = [];
     /// <summary>When they had seen that, and it was their turn again, in seconds since the engine began.</summary>
     public double Returned { get; private set; }
     /// <summary>Who decides what to do, if not the hands on the keys: a bot, asked before every step.</summary>
@@ -162,8 +165,28 @@ public sealed partial class Player : Node3D
         _haze = 1f;
         _view.Lapse = home.Lapse;
         // The little ones are only to be asked between two steps. So they are not as smooth as everything else, but they are in a hurry.
-        _view.Lapses = lapse => _silts.Show(lapse.Silts, 1f, _camera.Position);
+        _view.Lapses = lapse =>
+        {
+            _silts.Show(lapse.Silts, 1f, _camera.Position);
+            Gather(lapse.Silts);
+        };
     }
+
+    private void Gather(Silts silts)
+    {
+        _pools.Clear();
+        foreach (House b in silts.Banks) if (b.Sings && !b.Hushed) _pools.Add(b.Pool);
+    }
+
+    /// <summary>Where those are who are one and can be heard, in whatever time is being looked at.</summary>
+    public List<Num2> Pools()
+    {
+        if (_view.Lapse == null) Gather(_fray.Silts);
+        return _pools;
+    }
+
+    /// <summary>Whether what they see now is over already, and goes by in a hurry.</summary>
+    public bool Recalls => _view.Lapse != null;
 
     /// <summary>The time that they were away for goes by on the land, and they stand there as they did when they left. Nobody may change anything as long as it does, themselves included.</summary>
     private void Watch(Core.Lands.Lapse lapse, double delta)

@@ -553,6 +553,45 @@ public sealed class Groundwork
         return new(floor, MathF.Min(floor, level - Dug), floor);
     }
 
+    /// <summary>At most so many things grow on what one household has laid.</summary>
+    public const int Grown = 84;
+    /// <summary>How high their beds lie, and how far out something grows on them.</summary>
+    public float Tilled => (Tills ? Pond.Y : Level) + Bed;
+    public float Sown => Kind == Shape.Beds ? Plot * Laid : Tills && Field && Spread > 0f ? 2f + (Widest - 2f) * Spread : 0f;
+
+    /// <summary>Whether anything grows there: on a bed, or on the dry ground beside it, and not in a ditch.</summary>
+    public bool Bears(float ground, float depth) => depth < Sodden && ground - Tilled is > -0.5f and < 1.8f;
+    /// <summary>Nothing grows in fluid as deep as that.</summary>
+    public const float Sodden = 0.24f;
+
+    /// <summary>
+    /// What grows on their beds, for the eye only: where it stands, and in Y how big it is by now, 0 to 1. It stands in two lines on each bed, and in one where they have beds all around them. What was
+    /// planted last is farthest out and smallest.
+    /// </summary>
+    /// <returns>How many there are.</returns>
+    public int Grows(Span<Vector3> places)
+    {
+        bool beds = Kind == Shape.Beds;
+        float most = Sown, apart = beds ? 1.15f : 1.9f;
+        if (most < 2.1f) return 0;
+        Vector2 middle = beds ? At : new(Pond.X, Pond.Z);
+        float u0 = Vector2.Dot(middle, Along), v0 = middle.X * Along.Y - middle.Y * Along.X;
+        int many = 0, each = beds ? 5 : 3;
+        for (int row = (int)MathF.Ceiling((v0 - most) / Row - 0.5f); row * Row < v0 + most + 0.5f * Row; row++)
+            for (int bed = (int)MathF.Floor((u0 - most) / Long); bed * Long < u0 + most + Long; bed++)
+                for (int k = 0; k < (beds ? 2 * each : each); k++)
+                {
+                    float u = (bed - (row % 2 != 0 ? 0.5f : 0f)) * Long + (k % each - 0.5f * (each - 1)) * apart, v = row * Row + (beds ? k < each ? -0.62f : 0.62f : 0f);
+                    var p = new Vector2(u * Along.X + v * Along.Y, u * Along.Y - v * Along.X);
+                    float end = most, far = beds ? Vector2.Distance(p, At) : 0f;
+                    if (!beds) end = MathF.Min(most, Room(p, out far));
+                    if (far > end - 0.3f || Kind == Shape.Basin && Vector2.Distance(p, At) < Well) continue;
+                    if (many == places.Length) return many;
+                    places[many++] = new(p.X, Math.Clamp(0.25f + (end - far) / 4f, 0f, 1f), p.Y);
+                }
+        return many;
+    }
+
     /// <summary>How far the land around may be changed in the direction of a place, and how far away from the middle of it that is.</summary>
     private float Room(Vector2 p, out float far)
     {

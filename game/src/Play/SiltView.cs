@@ -10,7 +10,7 @@ namespace SecretGame.Game.Play;
 /// objects per person, no new shapes or pipelines when the first one appears.</summary>
 public sealed partial class SiltView : MultiMeshInstance3D
 {
-    private const int Capacity = Silts.Most * (House.Many * 18 + 180) + Pins + 60;
+    private const int Capacity = Silts.Most * (House.Many * 18 + 180 + 3 * Groundwork.Grown) + Pins + 60;
     private readonly float[] _data = new float[Capacity * 16];
     private readonly SeenLand _land;
     private int _count, _warm = 4;
@@ -68,6 +68,7 @@ public sealed partial class SiltView : MultiMeshInstance3D
             _small = false;
             if (_risen[index].Up > 0.02f) Knot(b, _risen[index], all.Choir, eye);
             Build(b, share, ref _raising[index]);
+            if (!b.Sings && b.Works is { } works) Plants(works, all.Ticks + share, eye);
             index++;
         }
         if (!Visible) Visible = true;
@@ -192,6 +193,35 @@ public sealed partial class SiltView : MultiMeshInstance3D
         }
         if (a.Carrying)
             Pot(chest - (front * 0.088f + Up * 0.09f) * size, size * 0.045f, size * 0.13f, 1.35f, 0.95f);
+    }
+
+    /// <summary>What they grow on their beds, in tufts of three. A wave goes over all of it now and then, it leans away from whoever walks through, and it does not stand in deep fluid.</summary>
+    private void Plants(Groundwork works, float ticks, Vector3 eye)
+    {
+        Span<System.Numerics.Vector3> places = stackalloc System.Numerics.Vector3[Groundwork.Grown];
+        _small = true;
+        for (int i = works.Grows(places) - 1; i >= 0; i--)
+        {
+            float x = places[i].X, grown = places[i].Y, z = places[i].Z;
+            if (!_land.Has(x, z)) continue;
+            float ground = _land.GroundAt(x, z), deep = _land.DepthAt(x, z);
+            if (!works.Bears(ground, deep)) continue;
+            uint hash = (uint)(Mathf.FloorToInt(x * 37f) * 374761393 + Mathf.FloorToInt(z * 37f) * 668265263);
+            hash = (hash ^ (hash >> 13)) * 1274126177;
+            float own = (hash & 255) / 255f, tall = (0.55f + 0.45f * own) * (0.2f + 0.8f * grown) * (1f - deep / Groundwork.Sodden);
+            float wave = MathF.Sin(ticks * 0.011f + 0.21f * x + 0.13f * z), turn = Mathf.Tau * (hash >> 8 & 255) / 255f;
+            var foot = new Vector3(x + 0.2f * MathF.Sin(turn), ground - 0.05f, z + 0.2f * MathF.Cos(turn));
+            Vector3 lean = new Vector3(0.24f, 0f, 0.15f) * (wave * wave * wave) + Vector3.Right * (0.03f * MathF.Sin(ticks * 0.031f + 6f * own));
+            var off = new Vector3(foot.X - _feet.X, 0f, foot.Z - _feet.Z);
+            if (off.LengthSquared() is > 0.0001f and < 1.2f and var near && MathF.Abs(_feet.Y - ground) < 1f) lean += off / MathF.Sqrt(near) * (1.1f - MathF.Sqrt(near));
+            float r = Thin(foot, eye, 0.011f, 0.0006f), pale = 0.3f + 0.4f * own;
+            // One of them bears something, and the others are leaves. Far away that one stands for all of it.
+            Stem(foot, foot + (Up + lean).Normalized() * tall, r, 2.3f, pale);
+            if (foot.DistanceSquaredTo(eye) > 31 * 31) continue;
+            for (int k = -1; k <= 1; k += 2)
+                Stem(foot, foot + (Up + lean + Along(turn + k * 1.25f) * (0.34f + 0.12f * own)).Normalized() * (tall * (0.72f + 0.1f * k)), 1.3f * r, 0.2f, pale + 0.14f);
+        }
+        _small = false;
     }
 
     private void Hoop(Vector3 middle, Vector3 across, Vector3 tall, float r, float pale, float seam = 0)

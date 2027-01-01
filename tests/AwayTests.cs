@@ -358,17 +358,22 @@ public class AwayTests
         Assert.Contains(greeting.Sight, home.Sights);
         Vector3 head = q.Who.Body.At + new Vector3(0f, 1.3f, 0f), eye = head + new Vector3(0f, 6f, -14f);
         int steps = 0;
-        float last = float.MaxValue;
+        float last = float.MaxValue, rushes = 0f;
         for (Vector3 before = default; !greeting.Over; steps++)
         {
+            // As fast as it is to be heard is as fast as it goes by.
+            float gone = greeting.Gone, rush = greeting.Rush;
+            rushes = MathF.Max(rushes, rush);
             var (from, to, wide) = greeting.Look(q.Seen, eye, head, 50f, 0f);
             Assert.True(!q.Seen.Has(from.X, from.Z) || from.Y > q.Seen.GroundAt(from.X, from.Z) + 0.9f);
             Assert.InRange(wide, 20f, 50.1f);
             if (steps > 0) Assert.True(Vector3.Distance(from, before) < 0.6f, $"{steps}: {Vector3.Distance(from, before)} m in one step");
             (before, last) = (from, Vector3.Distance(from, eye) + Vector3.Distance(to, head));
             greeting.Step(default, default);
+            Assert.Equal(greeting.Gone - gone, rush * 1.5f / (2.7f * 120f), 2e-4f);
             Assert.True(steps < 1200);
         }
+        Assert.True(rushes > 0.99f && greeting.Rush == 0f && greeting.Gone == 1f);
         Assert.InRange(steps / 120f, 4f, 8f);
         Assert.True(last < 0.05f, $"{last} m from where it goes on");
         // Whoever cannot wait is there at once.
@@ -380,6 +385,25 @@ public class AwayTests
         Playing copy = Resume(new Homecoming(Close(q), [], null));
         Assert.Equal(q.Land.Fingerprint(), copy.Land.Fingerprint());
         Assert.Equal(0, q.Land.Unaccounted);
+    }
+
+    [Theory, InlineData(5), InlineData(24), InlineData(21 * 24)]
+    public void What_they_have_planted_stands_on_their_beds_and_there_is_more_of_it_later(double hours)
+    {
+        Playing p = Open(Tide.Age(Settled(HabitAtWater.Skim), hours)!);
+        House h = Assert.Single(p.Fray.Silts.Banks);
+        Groundwork works = h.Works!;
+        Assert.Equal(Shape.Beds, works.Kind);
+        var places = new Vector3[Groundwork.Grown];
+        int many = works.Grows(places), dry = 0;
+        Assert.InRange(many, hours < 24 ? 0 : hours < 72 ? 12 : 40, Groundwork.Grown);
+        for (int i = 0; i < many; i++)
+        {
+            Assert.InRange(places[i].Y, 0.25f, 1f);
+            Assert.True(Vector2.Distance(works.At, new(places[i].X, places[i].Z)) <= works.Sown);
+            if (works.Bears(p.Land.GroundAt(places[i].X, places[i].Z), p.Land.DepthAt(places[i].X, places[i].Z))) dry++;
+        }
+        Assert.True(2 * dry >= many, $"{dry} of {many}");
     }
 
     [Fact]

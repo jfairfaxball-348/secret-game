@@ -37,6 +37,8 @@ public sealed class Greeting
     public bool Over => _share >= 1f;
     /// <summary>How much of the time in between should have gone by now, 0 to 1. It goes slowly at first and at the end, and all of it is over at once for somebody in a hurry.</summary>
     public float Gone => _hurries ? 1f : Math.Clamp((_time - Begins) / (Ends - Begins), 0f, 1f) is var t ? t * t * (3f - 2f * t) : 0f;
+    /// <summary>How fast the time in between goes by just now, 0 to 1. It can be heard.</summary>
+    public float Rush => _hurries ? 1f - Back : Math.Clamp((_time - Begins) / (Ends - Begins), 0f, 1f) is var t ? 4f * t * (1f - t) : 0f;
     /// <summary>How much of the way back is behind it, 0 to 1.</summary>
     public float Back => Math.Clamp(_share, 0f, 1f);
 

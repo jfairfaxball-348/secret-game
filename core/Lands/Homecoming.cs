@@ -71,8 +71,8 @@ public sealed record Homecoming(Journey Journey, Sight[] Sights, Greeting? Greet
         if (!land.Has(feet.X, feet.Y)) feet = shard.Start;
         // Once they have been seen anywhere, they may come here as well.
         if (j.Opened) fray.Silts.Wake();
-        var before = fray.Silts.Banks.Select(b => new Was(b.Home, b.Sings, b.Built)).ToArray();
-        float[] ground = [.. land.Grid.Ground];
+        var before = fray.Silts.Banks.Select(b => new Was(b.Home, b.Life, b.Sings, b.Built, b.Works?.Sown ?? 0f)).ToArray();
+        float[] ground = [.. land.Grid.Ground], depth = [.. land.Grid.Depth];
         var place = new Place(shard, Fields.Write(s => fray.Keep(s, false)));
         Place left = place with { Shard = shard.With(LandFile.Copy(land)) };
         var guest = new Spare(feet, land.GroundAt(feet.X, feet.Y), Stands);
@@ -86,16 +86,24 @@ public sealed record Homecoming(Journey Journey, Sight[] Sights, Greeting? Greet
         foreach (Foe foe in fray.Foes) foe.Rest(feet, Apart);
         who.Begin(new Vector3(feet.X, seen.GroundAt(feet.X, feet.Y) + seen.DepthAt(feet.X, feet.Y) + 0.01f, feet.Y), default, facing);
         who.Alight();
-        Sight[] sights = [.. New(land, ground, before, fray.Silts).OrderByDescending(s => s.Worth)];
+        Sight[] sights = [.. New(land, ground, depth, before, fray.Silts).OrderByDescending(s => s.Worth)];
         Greeting? greeting = Greeting.Of(SeenLand.Of(left.Shard.Land), seen, sights, who.Body.At, facing, sun);
         var now = new Place(greeting == null ? shard : left.Shard, Fields.Write(s => fray.Keep(s, true)));
         return new(j with { Here = now, Feet = null, Strand = strand }, sights, greeting, greeting == null ? null : new Lapse(left, hours, guest), ends);
     }
 
-    private readonly record struct Was(Vector2 Home, bool Sings, int Built);
+    private readonly record struct Was(Vector2 Home, Life Life, bool Sings, int Built, float Sown);
 
-    /// <summary>What is new with each of them: whether they are, what has become of them, and how much of their ground is another.</summary>
-    private static IEnumerable<Sight> New(Land land, float[] ground, Was[] before, Silts silts)
+    /// <summary>How much of a change is seen from a little way off at one place, in metres. Ground with next to nothing on it looks bare. The surface goes up and down by itself, and hides what has been dug below it.</summary>
+    private static float Shows(float ground, float depth, float before, float had)
+    {
+        const float Bare = 0.06f;
+        float much = MathF.Abs(ground + depth - before - had);
+        return depth > Bare != had > Bare ? 0.4f + much : depth > Bare ? 0.5f * MathF.Max(0f, much - 0.35f) : MathF.Max(0f, much - 0.1f);
+    }
+
+    /// <summary>What is new with each of them: whether they are, what has become of them, and how much about their ground looks another.</summary>
+    private static IEnumerable<Sight> New(Land land, float[] ground, float[] depth, Was[] before, Silts silts)
     {
         FlowGrid g = land.Grid;
         float cell = g.Settings.CellSize;
@@ -103,7 +111,7 @@ public sealed record Homecoming(Journey Journey, Sight[] Sights, Greeting? Greet
         {
             House b = silts.Banks[i];
             int k = Array.FindIndex(before, w => w.Home == b.Home);
-            float worth = k < 0 ? 1f : (b.Sings != before[k].Sings ? 0.7f : 0f) + 0.06f * (b.Built - before[k].Built);
+            float worth = k < 0 ? 1f : (b.Sings != before[k].Sings ? 0.35f : 0f) + (b.Life != before[k].Life ? 0.35f : 0f) + 0.06f * (b.Built - before[k].Built);
             Vector2 middle = b.Home;
             float wide = 4f;
             if (b.Works is { } works)
@@ -116,7 +124,7 @@ public sealed record Homecoming(Journey Journey, Sight[] Sights, Greeting? Greet
                         Vector2 p = works.At + new Vector2(x, z);
                         if (!land.Has(p.X, p.Y)) continue;
                         int c = g.At((int)MathF.Round(land.CellX(p.X)), (int)MathF.Round(land.CellY(p.Y)));
-                        float much = MathF.Abs(g.Ground[c] - ground[c]);
+                        float much = Shows(g.Ground[c], g.Depth[c], ground[c], depth[c]);
                         moved += much;
                         about += much * p;
                     }
@@ -125,8 +133,10 @@ public sealed record Homecoming(Journey Journey, Sight[] Sights, Greeting? Greet
                     // Their home is always in the middle of it, more or less.
                     middle = Vector2.Lerp(b.Home, about / moved, 0.5f);
                     wide = MathF.Max(wide, MathF.Min(reach, 9f));
-                    worth += MathF.Min(moved * cell * cell / 90f, 1.2f);
+                    moved *= cell * cell;
+                    worth += 1.5f * moved / (moved + 60f);
                 }
+                if (!b.Sings) worth += 0.05f * MathF.Max(0f, works.Sown - (k < 0 ? 0f : before[k].Sown));
             }
             if (worth > 0f && land.Has(middle.X, middle.Y)) yield return new(i, new Vector3(middle.X, land.GroundAt(middle.X, middle.Y), middle.Y), wide, worth);
         }

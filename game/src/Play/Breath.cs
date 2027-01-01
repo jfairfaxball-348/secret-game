@@ -56,34 +56,39 @@ public sealed partial class Breath : AudioStreamPlayer
         int blows = dive?.Blows ?? 0;
         if (blows > _blows) _air.Blow(0.82f);
         _blows = blows;
+        // Days that go by in moments sound like a fall.
+        float rush = 34f * (_player.Greeting?.Rush ?? 0f);
         int due = _playback.GetFramesAvailable() / Air.Block;
         Skips = _playback.GetSkips();
         for (int i = 0; i < due; i++)
         {
-            _air.Write(MemoryMarshal.Cast<Vector2, System.Numerics.Vector2>(_frames.AsSpan()), fast, dive?.Wind.X ?? 0f, dive?.Draws ?? 0f);
+            _air.Write(MemoryMarshal.Cast<Vector2, System.Numerics.Vector2>(_frames.AsSpan()), Mathf.Max(fast, rush), dive?.Wind.X ?? 0f, dive?.Draws ?? 0f);
             if (_playback.PushBuffer(_frames.AsSpan())) Samples += Air.Block;
         }
     }
 
-    /// <summary>Those who are one are heard from their pools. Nobody hears them in the air, or while looking at something else.</summary>
+    /// <summary>Those who are one are heard from their pools. Nobody hears them in the air.</summary>
     private void Hear(bool can)
     {
         var silts = _player.Fray.Silts;
         var choir = silts.Choir;
         bool one = can && _player.Fray.Who.Sings;
         float near = one ? 0.6f : 0f, side = 0f, all = 0.001f;
-        if (can && choir.Houses > 0)
-            foreach (var b in silts.Banks)
+        if (can)
+        {
+            var at = _player.Ears;
+            foreach (var pool in _player.Pools())
             {
-                if (!b.Sings || b.Hushed) continue;
-                var at = _player.Body.At;
-                var off = b.Pool - new System.Numerics.Vector2(at.X, at.Z);
+                var off = pool - new System.Numerics.Vector2(at.X, at.Z);
                 float close = 1f / (1f + off.LengthSquared() / 150f);
                 near = Mathf.Max(near, close);
                 side += close * (off.X * _player.Eye.Right.X + off.Y * _player.Eye.Right.Y) / (off.Length() + 3f);
                 all += close;
             }
+        }
         float phase = choir.Does == Core.Play.Gesture.None ? 0f : choir.Since / (float)Core.Play.Choir.Shows;
-        _air.Many.Listen(near, side / all, silts.Ticks % Core.Play.Choir.Beat / (float)Core.Play.Choir.Beat, choir.Does, phase, choir.Answers, choir.Nods, choir.Shakes, one);
+        // However fast their time goes by, the beat stays what it is.
+        float ticks = _player.Recalls ? (float)(Time.GetTicksMsec() * 0.12 % Core.Play.Choir.Beat) : silts.Ticks % Core.Play.Choir.Beat;
+        _air.Many.Listen(near, side / all, ticks / Core.Play.Choir.Beat, choir.Does, phase, choir.Answers, choir.Nods, choir.Shakes, one);
     }
 }
