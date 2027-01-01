@@ -14,13 +14,13 @@ internal static class Interrupt
         string exe = args[0], home = args[1], output = args[2], mode = args[3];
         int count = int.Parse(args[4]);
         ulong seed = ulong.Parse(args[5]);
-        if (mode is not ("walk" or "travel" or "edge") || count <= 0 || Directory.Exists(home))
-            throw new ArgumentException("Use a new stage home and walk, travel or edge.");
+        if (mode is not ("walk" or "travel" or "ties" or "edge") || count <= 0 || Directory.Exists(home))
+            throw new ArgumentException("Use a new stage home and walk, travel, ties or edge.");
         Directory.CreateDirectory(output);
         var rng = new Rng(seed);
         var folder = Path.Combine(home, "Roaming", "secret-game", "1");
         double worst = 0, total = 0, saved = 0;
-        int air = 0, partial = 0;
+        int air = 0, partial = 0, tied = 0;
         using var proof = new StreamWriter(Path.Combine(output, "results.csv")) { AutoFlush = true };
         proof.WriteLine("trial,delay_ms,last_seen,recovered,lost,phase,departure,generations,temporary");
         for (int i = 0; i <= count; i++)
@@ -34,7 +34,7 @@ internal static class Interrupt
                 options.Add("--at=53,0,2,90");
                 if (i == 0) options.Add("--act=pour@4-4.8");
             }
-            else options.Add("--bot=" + (mode == "travel" ? "diver" : "average"));
+            else options.Add("--bot=" + mode switch { "travel" => "diver", "ties" => "ties", _ => "average" });
             double restored = -1, last = -1;
             int delay = mode == "edge" ? 0 : 1050 + rng.Next(2951);
             bool before = false, after = false;
@@ -61,6 +61,10 @@ internal static class Interrupt
             var journal = new Journal(folder);
             Journey j = journal.Open() ?? throw new InvalidDataException("No save.");
             saved = j.Seconds;
+            // That bot never lets go of anything. Whatever was tied in one start is still tied in the next.
+            int now = j.Strand?.All.Count ?? 0;
+            if (now < tied) throw new InvalidDataException($"{now} tied, and there were {tied}.");
+            tied = now;
             if (i == count)
             {
                 if (mode == "edge" && (j.Departures != 1 || j.Here == null)) throw new InvalidDataException("Did not land.");
@@ -90,7 +94,7 @@ internal static class Interrupt
             if (temp > 0) partial++;
             worst = Math.Max(loss, worst);
             total += loss;
-            Console.WriteLine($"{i + 1}/{count}, {stage}, lost {loss:F4} s, worst {worst:F4} s.");
+            Console.WriteLine($"{i + 1}/{count}, {stage}, lost {loss:F4} s, worst {worst:F4} s{(mode == "ties" ? $", {tied} tied" : "")}.");
         }
         Console.WriteLine($"{count} verified, {air} in flight, {partial} temporary, mean {total / count:F4} s, max {worst:F4} s. Last quit verified.");
         return 0;

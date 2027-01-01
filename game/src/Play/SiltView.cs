@@ -49,6 +49,8 @@ public sealed partial class SiltView : MultiMeshInstance3D
             _warm--;
             Pot(Vector3.Down * 35, 0.02f, 0.04f, 1, 0);
         }
+        if (IsInsideTree() && GetViewport().GetCamera3D() is { } camera)
+            _grain = 2f * MathF.Tan(0.5f * Mathf.DegToRad(camera.Fov)) / (GetWindow().Size.Y * GetViewport().Scaling3DScale);
         Attend(all, share);
         Listen(all.Choir, eye);
         if (sings) Joined(eye);

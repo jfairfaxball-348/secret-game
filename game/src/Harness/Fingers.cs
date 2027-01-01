@@ -30,6 +30,8 @@ public sealed partial class Fingers : Node
     private readonly List<Doing> _parts = [];
     private readonly Dictionary<Source, float> _now = [], _next = [];
     private double _time;
+    /// <summary>When it looked last at what is due. Whatever begins and ends between two pictures is still down in the second, as it is with a real key. With 90 ms a picture a short press was lost.</summary>
+    private double _looked = -1;
     private Rng _random;
     private double _inventAt = double.PositiveInfinity;
     private double _pausedFor;
@@ -76,7 +78,7 @@ public sealed partial class Fingers : Node
     {
         Act[] likes = [Act.Jump, Act.Jump, Act.Jump, Act.Jump, Act.Slip, Act.Slip, Act.Heavy, Act.Heavy, Act.Pour, Act.Pour, Act.Draw, Act.Draw, Act.EyeLeft, Act.EyeUp, Act.Strike, Act.Focus, Act.Gear, Act.Depths];
         // Carry presses across each refill. Even on a long run there is only a little to look through each frame.
-        _parts.RemoveAll(part => part.To <= _time);
+        _parts.RemoveAll(part => part.To <= _time && part.From <= _looked);
         while (_inventAt < _time + 10)
         {
             double t = _inventAt;
@@ -121,7 +123,7 @@ public sealed partial class Fingers : Node
         _next.Clear();
         foreach (Doing part in _parts)
         {
-            if (_time < part.From || _time >= part.To || (part.Exactly ?? _controls.Preferences.Bindings.Shown(part.Act, _by)) is not { } source) continue;
+            if (_time < part.From || _time >= part.To && part.From <= _looked || (part.Exactly ?? _controls.Preferences.Bindings.Shown(part.Act, _by)) is not { } source) continue;
             _next.TryGetValue(source, out float value);
             _next[source] = MathF.Max(value, source.Part == Part.Axis ? part.Value : 1f);
         }
@@ -132,6 +134,7 @@ public sealed partial class Fingers : Node
             if (before != after) Send(source, after);
             _now[source] = after;
         }
+        _looked = _time;
         _time += delta;
     }
 

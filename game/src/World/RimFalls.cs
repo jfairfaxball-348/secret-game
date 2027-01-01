@@ -17,6 +17,9 @@ public sealed partial class RimFalls : Node3D
 {
     /// <summary>Rows of corners down a sheet, and how many seconds of falling they cover.</summary>
     private const int Rows = 64;
+    /// <summary>From so many metres on a fifth of the corners does. What falls then runs two pixels beside where it should. All of it together cost 2.8 ms wherever one looked, because of its corners alone.</summary>
+    private const float Distant = 26f;
+    private const int FewRows = 20;
     private const float Seconds = 5.2f;
     /// <summary>Drops to a place on the rim.</summary>
     private const int Drops = 22;
@@ -25,7 +28,9 @@ public sealed partial class RimFalls : Node3D
     private readonly Image _rowImage;
     private readonly Texture2DArray _trail = new();
     private readonly ImageTexture _verges;
-    private readonly MeshInstance3D[] _sheets;
+    private readonly MeshInstance3D[] _sheets, _distant;
+    private readonly bool[] _far;
+    private readonly Aabb[] _edges;
     private readonly MultiMeshInstance3D[] _drops;
     private readonly ShaderMaterial[] _materials;
     private FlowGrid _grid;
@@ -48,11 +53,13 @@ public sealed partial class RimFalls : Node3D
         Tell("step_seconds", _grid.Settings.StepSeconds);
         Tell("gravity", _grid.Settings.Gravity);
         Tell("falling_seconds", Seconds);
-        _sheets = new MeshInstance3D[_overflow.Pieces];
+        (_sheets, _distant) = (new MeshInstance3D[_overflow.Pieces], new MeshInstance3D[_overflow.Pieces]);
+        (_far, _edges) = (new bool[_overflow.Pieces], new Aabb[_overflow.Pieces]);
         _drops = new MultiMeshInstance3D[_overflow.Pieces];
         for (int p = 0; p < _sheets.Length; p++)
         {
-            AddChild(_sheets[p] = new MeshInstance3D { Mesh = Sheet(p), MaterialOverride = sheet, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            AddChild(_sheets[p] = new MeshInstance3D { Mesh = Sheet(p, 3, Rows), MaterialOverride = sheet, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            AddChild(_distant[p] = new MeshInstance3D { Mesh = Sheet(p, 2, FewRows), MaterialOverride = sheet, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
             AddChild(_drops[p] = new MultiMeshInstance3D { Multimesh = Scatter(p), MaterialOverride = drop, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         }
         Bound();
@@ -75,9 +82,9 @@ public sealed partial class RimFalls : Node3D
     /// <summary>Has all of it drawn until the next <see cref="Send"/>, though nothing falls yet. See LandView.</summary>
     public void Rehearse()
     {
-        for (int p = 0; p < _sheets.Length; p++) _sheets[p].Visible = _drops[p].Visible = true;
+        for (int p = 0; p < _sheets.Length; p++) _sheets[p].Visible = _distant[p].Visible = _drops[p].Visible = true;
         // One of each even if the camera looks elsewhere.
-        _sheets[0].ExtraCullMargin = _drops[0].ExtraCullMargin = 1000f;
+        _sheets[0].ExtraCullMargin = _distant[0].ExtraCullMargin = _drops[0].ExtraCullMargin = 1000f;
         _rehearsing = true;
     }
 
@@ -89,8 +96,19 @@ public sealed partial class RimFalls : Node3D
     /// <returns>Whether all of it has been sent.</returns>
     public bool Send(int most = Overflow.Rows)
     {
-        for (int p = 0; p < _sheets.Length; p++) _sheets[p].Visible = _drops[p].Visible = _overflow.Falling(p);
-        if (_rehearsing) _sheets[0].ExtraCullMargin = _drops[0].ExtraCullMargin = 0f;
+        Vector3? eye = IsInsideTree() ? GetViewport().GetCamera3D()?.GlobalPosition : null;
+        for (int p = 0; p < _sheets.Length; p++)
+        {
+            bool falls = _drops[p].Visible = _overflow.Falling(p);
+            if (falls && eye is { } from)
+            {
+                Aabb edge = _edges[p];
+                float away = from.DistanceTo(from.Clamp(edge.Position, edge.End));
+                _far[p] = away > (_far[p] ? Distant - 3f : Distant);
+            }
+            (_sheets[p].Visible, _distant[p].Visible) = (falls && !_far[p], falls && _far[p]);
+        }
+        if (_rehearsing) _sheets[0].ExtraCullMargin = _distant[0].ExtraCullMargin = _drops[0].ExtraCullMargin = 0f;
         _rehearsing = false;
         if (!_overflow.Any) return true;
         // Rows that were missed while nothing fell, or nothing was drawn, are caught up with now.
@@ -141,32 +159,33 @@ public sealed partial class RimFalls : Node3D
         {
             Verge first = _grid.Verges[p * Overflow.PieceCells];
             var all = new Aabb(new Vector3(first.At.X, 0, first.At.Y), Vector3.Zero);
+            _edges[p] = new Aabb(new Vector3(first.At.X, 2, first.At.Y), new Vector3(0, 16, 0));
+            for (int k = p * Overflow.PieceCells; k < (p + 1) * Overflow.PieceCells; k++) _edges[p] = _edges[p].Expand(new Vector3(_grid.Verges[k].At.X, 10, _grid.Verges[k].At.Y));
             // The last sheet of a piece reaches to the next place, which may be the first on the line.
             for (int k = p * Overflow.PieceCells; k < (p + 1) * Overflow.PieceCells; k++)
                 foreach (Verge v in (ReadOnlySpan<Verge>)[_grid.Verges[k], _grid.Verges[_grid.Verges[k].Along(k, 1)]])
                     all = all.Expand(new Vector3(v.At.X, 0, v.At.Y)).Expand(new Vector3(v.At.X + 34f * v.Out.X, 0, v.At.Y + 34f * v.Out.Y));
             all = all.Grow(2f);
-            _sheets[p].CustomAabb = _drops[p].CustomAabb = new Aabb(new Vector3(all.Position.X, -120, all.Position.Z), new Vector3(all.Size.X, 180, all.Size.Z));
+            _sheets[p].CustomAabb = _distant[p].CustomAabb = _drops[p].CustomAabb = new Aabb(new Vector3(all.Position.X, -120, all.Position.Z), new Vector3(all.Size.X, 180, all.Size.Z));
         }
     }
 
     /// <summary>The outer and the inner side of what falls from one piece of rim. Its corners are no places, but plain numbers: see falls.gdshader.</summary>
-    private static ArrayMesh Sheet(int piece)
+    private static ArrayMesh Sheet(int piece, int across, int rows)
     {
-        const int across = 3;
-        var corners = new Vector3[Overflow.PieceCells * across * (Rows + 1) * 2];
+        var corners = new Vector3[Overflow.PieceCells * across * (rows + 1) * 2];
         var side = new Vector2[corners.Length];
-        var indices = new int[Overflow.PieceCells * (across - 1) * Rows * 12];
+        var indices = new int[Overflow.PieceCells * (across - 1) * rows * 12];
         int v = 0, t = 0;
         for (int inner = 0; inner < 2; inner++)
             for (int k = 0; k < Overflow.PieceCells; k++)
                 for (int c = 0; c < across; c++)
-                    for (int r = 0; r <= Rows; r++, v++)
+                    for (int r = 0; r <= rows; r++, v++)
                     {
-                        corners[v] = new Vector3(piece * Overflow.PieceCells + k, c / (across - 1f), r / (float)Rows);
+                        corners[v] = new Vector3(piece * Overflow.PieceCells + k, c / (across - 1f), r / (float)rows);
                         side[v] = new Vector2(inner, 0);
-                        if (c == across - 1 || r == Rows) continue;
-                        int a = v, b = v + 1, d = v + Rows + 1, e = d + 1;
+                        if (c == across - 1 || r == rows) continue;
+                        int a = v, b = v + 1, d = v + rows + 1, e = d + 1;
                         // Seen from outside for the outer side, from the land for the inner one.
                         foreach (int i in inner == 0 ? (ReadOnlySpan<int>)[a, b, d, d, b, e] : [a, d, b, b, d, e]) indices[t++] = i;
                     }

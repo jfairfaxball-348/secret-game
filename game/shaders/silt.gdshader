@@ -10,6 +10,7 @@ varying vec3 world;
 varying vec3 facing;
 varying vec3 clay;
 varying float along;
+varying flat vec3 axis;
 
 void vertex() {
 	float t = VERTEX.y + 0.5;
@@ -25,15 +26,19 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	clay = INSTANCE_CUSTOM.xzw;
 	along = t;
+	axis = normalize(y + vec3(0.0, 1e-9, 0.0));
 }
 
 void fragment() {
 	if (clay.z > 0.0 && PROJECTION_MATRIX[3][3] < 0.5 && hides_body(world, FRAGCOORD.xy, CAMERA_POSITION_WORLD, 0.48)) discard;
 	vec3 n = normalize(facing), view = normalize(CAMERA_POSITION_WORLD - world);
+	// What is hardly wider than a pixel shows its bright side in one and its dark side in the next, and comes out as a row of dots. It is given the side that one sees on the whole.
+	float thin = smoothstep(0.6, 1.3, length(fwidth(facing)));
+	n = normalize(mix(n, normalize(view - axis * dot(view, axis) + vec3(0.0, 1e-4, 0.0)), thin));
 	vec4 grit = texture(matter, world.xz * 0.67 + world.y * vec2(0.43, 0.23));
 	float lip = 1.0 - smoothstep(0.0, 0.065 + fwidth(along), abs(along - 0.76));
 	float light = max(0.0, dot(n, sun_towards)) * sunlit(world);
-	float rim = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.0);
+	float rim = mix(pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 3.0), 0.12, thin);
 	vec3 ivory = mix(vec3(0.59, 0.56, 0.48), bone, 0.38);
 	vec3 body = mix(vec3(0.016, 0.021, 0.027), ivory, clay.x);
 	body *= (0.78 + 0.33 * grit.g + 0.13 * grit.a) * mix(1.0, 0.62, lip * abs(clay.z));

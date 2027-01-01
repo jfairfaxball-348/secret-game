@@ -80,8 +80,11 @@ public sealed partial class SiltView
         }
     }
 
-    /// <summary>A thread is never thinner than what can be seen from there.</summary>
-    private static float Thin(Vector3 at, Vector3 eye, float least, float share) => MathF.Max(least, share * at.DistanceTo(eye));
+    /// <summary>A thread is never thinner than what can be seen from there. Below the best quality the picture has fewer pixels, and whatever is thinner than one of them comes out as a row of dots.</summary>
+    private float Thin(Vector3 at, Vector3 eye, float least, float share) => MathF.Max(least, MathF.Max(share, 0.6f * _grain) * at.DistanceTo(eye));
+
+    /// <summary>How large a pixel of the picture is, one metre away.</summary>
+    private float _grain;
 
     private void Thread(Vector3 from, Vector3 to, Vector3 eye, float sags, int parts, float seam)
     {

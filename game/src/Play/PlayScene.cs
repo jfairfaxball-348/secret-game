@@ -285,7 +285,6 @@ public sealed partial class PlayScene : Node3D
         {
             // Ties whatever it comes to, pushes it aside, now and then hangs it at the top, and goes on.
             ulong here = 0;
-            int n = 0;
             Rigger hands = new();
             Func<Fray, Wish> leave = _ => default;
             Player!.Led = fray =>
@@ -293,8 +292,9 @@ public sealed partial class PlayScene : Node3D
                 if (fray.Here != here)
                 {
                     here = fray.Here;
-                    hands = new Rigger().Tie(here).Slide(here, n++ % 3 * 12f - 12f);
-                    if (n % 3 == 0) hands.Move(here, 0);
+                    int n = fray.Strand.All.Count;
+                    hands = new Rigger().Tie(here).Slide(here, n % 3 * 12f - 12f);
+                    if (n % 3 == 2) hands.Move(here, 0);
                     leave = Diver.Leave(_options.Number("stay", 0.45f));
                 }
                 return hands.Done ? leave(fray) : hands.Decide(fray);
@@ -440,6 +440,16 @@ public sealed partial class PlayScene : Node3D
         // The one word it says by itself, and nobody who plays ever sees it. Whoever tries out the exported program waits for it before pressing anything.
         _told = true;
         Console.Error.WriteLine("ready");
+        string[] hidden = _options.Text("hide", "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+        if (hidden.Length > 0) Hide(GetTree().Root, hidden);
+    }
+
+    /// <summary>Without some parts of the picture, by the names of their classes, to see what they cost.</summary>
+    private static void Hide(Node node, string[] hidden, bool all = false)
+    {
+        all |= hidden.Contains(node.GetType().Name);
+        if (all && node is VisualInstance3D seen) seen.Layers = 0;
+        foreach (Node child in node.GetChildren(true)) Hide(child, hidden, all);
     }
 
     /// <summary>From somebody to whoever films them, with angles in degrees.</summary>

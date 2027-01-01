@@ -23,8 +23,8 @@ public sealed class RunOptions
         "at", "weight", "act", "by", "bot", "pad", "hints", "nobody", "foes", "find", "worn", "practice",
         // the camera
         "view", "fov", "near", "near-from", "side", "film", "turn",
-        // how much drawing: high, middle or low
-        "quality",
+        // how much drawing: high, middle or low, and what not to draw, by the names of classes
+        "quality", "hide",
         // as on a machine that has never started the program
         "unseen",
         // clears rubbish away all the time while it is played, or with a pause of so many milliseconds, so that whatever is let go of too early fails at once

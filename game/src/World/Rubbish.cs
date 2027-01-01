@@ -14,10 +14,10 @@ internal static class Rubbish
 {
     /// <summary>
     /// How much building may ask for in things of more than 85 KB, and altogether, before it is cleared all the same. In Session 07 it asked for 172 to 178 MB in all, one try at the first land with it, and for 130 to 160 of that in
-    /// large things. The report of every run says how much it was.
+    /// large things. In Session 16 it was 189 to 207, and in one of some thirty starts it was cleared once although it had asked for no more than the others. So there is a little more room now. The report of every run says how much it was.
     /// What was set aside and not needed is given back afterwards.
     /// </summary>
-    private const long Large = 208L << 20, All = 304L << 20;
+    private const long Large = 240L << 20, All = 352L << 20;
     private static readonly Lock Round = new();
     private static volatile bool _waits;
     private static int _before;

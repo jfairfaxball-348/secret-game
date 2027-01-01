@@ -201,7 +201,13 @@ switch ($command) {
         if ($forms.original -eq 0 -or $forms.first -ge 3900 -or $forms.bank -le 0) { Fail 'the first air did not come back under both hands' }
         $went = @($trip.lands).Count
         if ($went -lt 2 -or $trip.landings -ne 1 -or -not ($trip.dives -like '*side 2,*')) { Fail "nobody came down on the right land in time ($went)" }
-        Write-Host "Played with rubbish cleared all the time, and went over to $went lands, without an error."
+        # Then the view from which lands are tied, pushed and swapped, and the slow pass after it. On its own, because four programs at once are too many.
+        $hung = Join-Path $Captures 'export-smoke-ties'
+        $code = Start-Staged @($ExportExe) @('--', "--out=$hung", '--play=90', '--collect=10', '--bot=ties', '--stay=1', '--record=1', '--drop=1200', '--seed=3') 170 "$BuildDir\smoke.log" @('--bare', '--quiet', '--fresh')
+        if ($code -ne 0) { Fail 'the exported program lets go of something too early where lands are tied (see "Handing things to the engine" in TECH.md)' $code }
+        $tied = @((Get-Content "$hung\report.json" -Raw | ConvertFrom-Json).facts.strand -split ' ' | Where-Object { $_ }).Count
+        if ($tied -lt 2) { Fail "only $tied lands were tied in time" }
+        Write-Host "Played with rubbish cleared all the time, went over to $went lands and tied $tied, without an error."
         # And once as it is really used: without any option, on the whole screen, walked about with, paused and left by its own keys.
         # The program ends well only if it heard every one of them, and it has to remember what the player learned.
         $kept = Join-Path $StageHome 'Roaming\secret-game\settings.json'
@@ -436,7 +442,7 @@ switch ($command) {
   .\sg capture    save pictures without showing them  NAME --frames=60,120 --columns=3 --size=1920x1080
   .\sg export     build and prove the Windows program  .\sg starts     start it many times  --count=45
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature
-  .\sg interrupt  cut off exported play and check recovery  --count=100 --mode=walk|travel|edge --seed=9
+  .\sg interrupt  cut off exported play and check recovery  --count=100 --mode=walk|travel|ties|edge --seed=9
   .\sg match      compare two staged records at the same time  101 102
   .\sg hands      keys and controller do the same
   .\sg slope      compare different habits with the same hands
