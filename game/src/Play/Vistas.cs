@@ -14,7 +14,7 @@ namespace SecretGame.Game.Play;
 /// <summary>What the lands on the strand look like from far away. A thread that gives way to all others opens one after the other, as long as one of them has changed.</summary>
 public sealed class Vistas : IDisposable
 {
-    private readonly Dictionary<ulong, (Guid Visit, Vista What)> _all = [];
+    private readonly Dictionary<ulong, (Guid Visit, Vista? What)> _all = [];
     private readonly Helper _painter;
     private Visit? _next;
     private Func<Visit, Place>? _open;
@@ -60,7 +60,15 @@ public sealed class Vistas : IDisposable
     {
         var (visit, open) = (_next!, _open!);
         _next = null;
-        Put(visit, open(visit).Shard.Land);
+        try
+        {
+            Put(visit, open(visit).Shard.Land);
+        }
+        catch (Exception e) when (e is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException)
+        {
+            // It is only a picture. Its outline does instead, until that land is written the next time.
+            lock (_all) _all[visit.Seed] = (visit.Id, null);
+        }
     }
 
     public void Dispose() => _painter.Dispose();

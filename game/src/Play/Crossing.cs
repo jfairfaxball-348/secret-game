@@ -66,14 +66,17 @@ public sealed partial class Crossing : Node
     public string Route { get; set; } = "";
     /// <summary>On the stage: a strand that a bot has made, for a new book to begin with.</summary>
     private readonly string? _given;
+    /// <summary>On which of its lands to begin, or -1 for the usual first one.</summary>
+    private readonly int _on;
+    private Place? _begin;
 
     public static readonly string[] Doings = ["nothing else goes on", "the next lands are being made", "one land gives way to another", "in the air"];
     public int Doing => _phase == Phase.Goes ? 2 : _maker.Busy && !_maker.Ready ? 1 : Player?.Air?.Flight != null ? 3 : 0;
     public bool Hands => _phase == Phase.Goes || _stages;
 
-    public Crossing(ulong seed, Vector3 sun, string? book, bool pulse, bool trial, string? given = null)
+    public Crossing(ulong seed, Vector3 sun, string? book, bool pulse, bool trial, string? given = null, int on = -1)
     {
-        (_trial, _given) = (trial, given);
+        (_trial, _given, _on) = (trial, given, on);
         if (given != null && book == null) throw new ArgumentException("--strand needs a book of its own: add --record=N.");
         (_seed, _voyage, _sun) = (seed, new Voyage(seed), sun);
         if (book != null) _book = new TravelBook(book, pulse);
@@ -128,6 +131,7 @@ public sealed partial class Crossing : Node
         {
             var (strand, lands) = Core.Bots.Wayfarer.Read(_given);
             (_strand, _past) = (strand, Array.ConvertAll(lands, l => _book!.Renew(l.Visit, l.Place)));
+            if (_on >= 0) _begin = lands[_on].Place;
         }
         // Whatever hangs on the strand will have gone on before one gets there, and is opened then.
         bool later = alone && three && _offers.Earlier(0) is { } first && _strand.Find(first.Seed) >= 0;
@@ -137,14 +141,14 @@ public sealed partial class Crossing : Node
     private void One(int k, int departure, bool alone, bool three)
     {
         ulong began = Time.GetTicksUsec();
-        Place? saved = three && _offers.Earlier(k) is { } visit ? _book!.Earlier(visit) : _opening?.Here;
+        Place? saved = three && _offers.Earlier(k) is { } visit ? _book!.Earlier(visit) : three ? null : _opening?.Here ?? _begin;
         bool sounding = three ? k == 1 && _offers.Sounding : !alone && _trial;
         var (seed, form) = three ? _voyage.Below(departure, k) : _voyage[departure + 1];
         Shard shard = saved?.Shard ?? (sounding ? Sounding.Make(_voyage.SoundingSeed)
             : LandMaker.Make(seed, form, again: Rubbish.Quiet));
         if (_quitting) return;
         Rubbish.Quiet();
-        bool returns = three && saved != null;
+        bool returns = saved != null && (three || _begin != null);
         if (returns) _strand.Feed(shard.Land, shard.Seed);
         _stages = true;
         // Only an actual return lets the old site run on. Resuming must not advance it at all.
@@ -201,7 +205,7 @@ public sealed partial class Crossing : Node
         Advance(delta);
         Save(underway ? delta : 0, false);
         // One who comes back after a while finds the others painted long before they look.
-        if (_phase == Phase.Stays && Which >= 0 && Player != null && _book != null && !_quitting)
+        if (_phase == Phase.Stays && Which >= 0 && Player != null && _book is { Kept.IsCompleted: true } && !_quitting)
             Vistas.Want(Player.Fray.Strand, _book.Past, Player.Fray.Here, _book.Earlier);
     }
 

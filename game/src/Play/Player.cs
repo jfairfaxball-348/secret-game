@@ -335,16 +335,10 @@ public sealed partial class Player : Node3D
                 _fray.Still = _view.CanCopy;
                 for (int i = 0; i < due; i++, wish = wish.Again)
                 {
-                    _fray.Inward(wish);
+                    _fray.Inward(Led?.Invoke(_fray) ?? wish);
                     if (!_fray.Within) break;
                 }
-                if (inside != _fray.Within)
-                {
-                    _view.Held = _fray.Within;
-                    _hints.Within();
-                }
-                _hints.Visible = !_fray.Within;
-                Laps.Lap(0);
+                Look(inside);
                 return;
             }
             Num2 nudge = _controls.Hands.Eye;
@@ -372,6 +366,11 @@ public sealed partial class Player : Node3D
                 }
                 moves |= does.Move.LengthSquared() > 0.1f;
                 _fray.Step(does, Eye);
+                if (_fray.Within)
+                {
+                    Look(false);
+                    return;
+                }
                 if (_touch && Body.OnGround) { _touch = false; Landings++; }
                 _foes.Step();
                 tidings |= Body.Tidings;
@@ -391,11 +390,25 @@ public sealed partial class Player : Node3D
             Origin o = _fray.Origin;
             bool trickle = o.Quiet && o.MovingOn && (wet || Num2.DistanceSquared(o.Trickle, new(at.X, at.Z)) < 49f);
             _hints.Visible = !o.Revealing;
-            _hints.Watch(due * Body.StepSeconds, _who, tidings, moves, wet, _fray.Nearest, trickle, o.Quiet);
+            _hints.Watch(due * Body.StepSeconds, _who, tidings, moves, wet, _fray.Nearest, trickle, o.Quiet, Landings > 0 && _fray.CanTie);
             Laps.Lap(0);
         }
         Draw((float)(_clock / Body.StepSeconds));
         Laps.Lap(1);
+    }
+
+    /// <summary>The land and the hints wait for as long as somebody looks at something else.</summary>
+    /// <param name="before">Whether they did so already.</param>
+    private void Look(bool before)
+    {
+        if (before != _fray.Within)
+        {
+            _view.Held = _fray.Within;
+            _hints.Within();
+            _inside.Beckons = _fray.CanTie && !_fray.Tackle.Last;
+        }
+        _hints.Visible = !_fray.Within;
+        Laps.Lap(0);
     }
 
     /// <summary>
@@ -481,7 +494,7 @@ public sealed partial class Player : Node3D
         if (Body.Lost > 0f && Filmed == null)
             up += new Vector3(Eye.Ahead.X, 0f, Eye.Ahead.Y) * Mathf.SmoothStep(0f, 0.4f, Body.Lost);
         _camera.LookAtFromPosition(eye, target, up);
-        _silts.Show(_fray.Silts, share, eye);
+        _silts.Show(_fray.Silts, share, eye, _drawn[Joint.Crown].Out(), at, _who.Sings);
         Span<Num3> cord = stackalloc Num3[Cord.Points];
         for (int i = 0; i < cord.Length; i++) cord[i] = Num3.Lerp(_cordBefore[i], _cordNow[i], share);
         _tether.Show(cord, Num3.Lerp(_before.Drop, _now.Drop, share), Num3.Lerp(_before.From, _now.From, share), Num3.Lerp(_before.Bob, _now.Bob, share), Mathf.Lerp(_before.Size, _now.Size, share), Body.Weight, at, eye);

@@ -33,6 +33,8 @@ public sealed partial class Somebody
     public Body Body { get; }
     public Bearing Bearing { get; } = new();
     public Exchange Exchange { get; }
+    /// <summary>Whether they are one of the many who are one (<see cref="Choir"/>). It goes with them from land to land, and leaves with the last of their weight.</summary>
+    public bool Sings { get; set; }
     /// <summary>The land as they find it, with whatever stands on it.</summary>
     public Footing Ground { get; }
     public Aim Aim => _aim;

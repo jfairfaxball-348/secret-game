@@ -186,7 +186,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         bool freshOrder = who.Halts <= 0;
         who.Step(outside);
         if (Guardian?.Phase == Measure.Still) Silts.Wake();
-        Silts.Step(seen, who, freshOrder);
+        Silts.Step(seen, who, freshOrder, land.Falls);
         if (Foes.Count == 0) return;
         Origin.Stir(this, seen, eye);
         foreach (Foe foe in Foes)

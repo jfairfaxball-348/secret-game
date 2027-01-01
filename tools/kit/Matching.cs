@@ -36,6 +36,7 @@ internal static class Matching
             a.Past.Select(p => p.Below).SequenceEqual(b.Past.Select(p => p.Below)));
         Bytes("measures and first fall", a.Origin, b.Origin);
         Bytes("flight", a.Air, b.Air);
+        Bytes("strand", a.Strand?.Save(), b.Strand?.Save());
         if (a.Here is { } first && b.Here is { } second)
         {
             Bytes("everybody and all pending orders", first.People, second.People);

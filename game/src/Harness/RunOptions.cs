@@ -18,7 +18,7 @@ public sealed class RunOptions
         // what to do: save pictures of these frames, play for so many seconds, time each rendering feature, or time how soon a press is answered
         "out", "frames", "columns", "size", "crop", "slit", "draw-all", "play", "prices", "only", "react", "rates",
         // the land
-        "opening", "rise", "taste", "land", "cells", "seed", "set", "load", "do", "stay", "route", "drop", "landings", "sounding", "banks", "strand",
+        "opening", "rise", "taste", "land", "cells", "seed", "set", "load", "do", "stay", "route", "drop", "landings", "sounding", "banks", "strand", "on",
         // who is on it, and how they are played
         "at", "weight", "act", "by", "bot", "pad", "hints", "nobody", "foes", "find", "worn", "practice",
         // the camera

@@ -20,6 +20,8 @@ public sealed partial class Fray
     public bool Still { get; set; } = true;
     /// <summary>Whether whoever is played looks at something that is not this land. Nothing goes on here meanwhile.</summary>
     public bool Within => who.Slope.Inside || Tackle.Open;
+    /// <summary>Whether the first knot could be tied right here.</summary>
+    public bool CanTie => Strand.All.Count == 0 && who.Exchange.Content >= Tackle.Weighs;
 
     /// <summary>Only while nobody steps the land.</summary>
     public void Take(Strand strand)
@@ -36,10 +38,13 @@ public sealed partial class Fray
         _fed = Strand.Changes;
     }
 
+    /// <summary>What goes over the rim here, and whether somebody goes with it.</summary>
+    public Spill[] Spills => [.. Rim.Last.Select(s => s with { Sings = Silts.Sings(new(s.X, s.Y)) })];
+
     private void Hang()
     {
         // What goes over the rim here is known better than when it was tied.
-        if (Strand.Find(seed) is var i && i >= 0 && Rim.Last.Length > 0) Strand.Measured(i, Strand.All[i] with { Steady = Rim.Last });
+        if (Strand.Find(seed) is var i && i >= 0 && Rim.Last.Length > 0) Strand.Measured(i, Strand.All[i] with { Steady = Spills });
         Tackle.Look();
     }
 

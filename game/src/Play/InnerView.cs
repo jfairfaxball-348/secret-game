@@ -27,6 +27,8 @@ public sealed partial class InnerView : CanvasLayer
     private float _age, _beat;
     private int _last, _first = 4;
     private Watershed? _seen;
+    /// <summary>Whether there is something to be done in the other view that has never been done.</summary>
+    public bool Beckons { get; set; }
     private bool _covered;
     private long _step = -1;
     private float _size;
@@ -215,7 +217,7 @@ public sealed partial class InnerView : CanvasLayer
     private static readonly (Act Act, string Label)[] Actions =
     [
         (Act.Up, "STEER"), (Act.Pour, "POUR"), (Act.Draw, "DRAW BACK"),
-        (Act.Strike, "MOVE DAM"), (Act.Heavy, "HOLD FOR RAIN"), (Act.Depths, "RETURN")
+        (Act.Strike, "MOVE DAM"), (Act.Heavy, "HOLD FOR RAIN"), (Act.Jump, "STRAND"), (Act.Depths, "RETURN")
     ];
 
     private void Buttons(Pen pen, Vector2 left, float scale)
@@ -227,8 +229,9 @@ public sealed partial class InnerView : CanvasLayer
         {
             var (act, label) = Actions[i];
             bool down = _controls.Hands.Down(act);
-            var ink = down ? pen.In(Pen.Chalk) : pen;
-            Vector2 at = left + Vector2.Down * ((i - 2.5f) * 94 * scale);
+            // Whoever has never looked the other way is shown that they can.
+            var ink = down || act == Act.Jump && Beckons && Mathf.PosMod(_beat, 1.6f) < 0.8f ? pen.In(Pen.Chalk) : pen;
+            Vector2 at = left + Vector2.Down * ((i - 0.5f * (Actions.Length - 1)) * 88 * scale);
             if (i == 0)
                 Signs.DrawFour(ink, bindings, device, [Act.Up, Act.Left, Act.Down, Act.Right], make, at, 32 * scale, _beat);
             else if (bindings.Shown(act, device) is { } source)

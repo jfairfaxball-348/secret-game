@@ -10,7 +10,7 @@ namespace SecretGame.Game.Play;
 /// objects per person, no new shapes or pipelines when the first one appears.</summary>
 public sealed partial class SiltView : MultiMeshInstance3D
 {
-    private const int Capacity = Silts.Most * (House.Many * 18 + 180);
+    private const int Capacity = Silts.Most * (House.Many * 18 + 180) + Pins + 60;
     private readonly float[] _data = new float[Capacity * 16];
     private readonly SeenLand _land;
     private int _count, _warm = 4;
@@ -36,16 +36,22 @@ public sealed partial class SiltView : MultiMeshInstance3D
         Show(new Silts(), 1, default);
     }
 
-    public void Show(Silts all, float share, Vector3 eye)
+    /// <param name="crown">The top of whoever is played, and where they stand.</param>
+    /// <param name="sings">Whether they are one of the many.</param>
+    public void Show(Silts all, float share, Vector3 eye, Vector3 crown = default, Vector3 feet = default, bool sings = false)
     {
         _count = 0;
-        if (all.Banks.Count == 0)
+        (_crown, _feet, _one) = (crown, feet, sings);
+        if (all.Banks.Count == 0 && !sings && !all.Choir.Any)
         {
             // Keep one whole piece below ground in the first pictures.
             if (_warm <= 0) { if (Visible) Visible = false; return; }
             _warm--;
             Pot(Vector3.Down * 35, 0.02f, 0.04f, 1, 0);
         }
+        Attend(all, share);
+        Listen(all.Choir, eye);
+        if (sings) Joined(eye);
         int index = 0;
         foreach (House b in all.Banks)
         {
@@ -54,9 +60,11 @@ public sealed partial class SiltView : MultiMeshInstance3D
             for (int i = 0; i < crowd.Length; i++)
             {
                 float blend = ((all.Ticks + i + index) % House.Interval + share) / House.Interval;
-                Show(crowd[i], b, i, blend, eye);
+                if (b.Sings) Sing(crowd[i], b, i, blend, eye, _risen[index]);
+                else Show(crowd[i], b, i, blend, eye);
             }
             _small = false;
+            if (_risen[index].Up > 0.02f) Knot(b, _risen[index], all.Choir, eye);
             Build(b, share, ref _raising[index]);
             index++;
         }
@@ -67,6 +75,7 @@ public sealed partial class SiltView : MultiMeshInstance3D
 
     private void Piece(Vector3 at, Vector3 x, Vector3 y, Vector3 z, float pale, float taper, float seam = 0, float rim = 1)
     {
+        if (_count == Capacity) return;
         int k = 16 * _count++;
         var a = _data;
         a[k] = x.X; a[k+1] = y.X; a[k+2] = z.X; a[k+3] = at.X;

@@ -29,6 +29,8 @@ internal static class Strands
             Mooring m = w.Strand.All[i];
             Console.WriteLine($"  {i}: {m.Seed} slide {m.Slide:F1}, lets go of {m.Steady.Sum(s => s.Units) / 429497f / 10f:F2} m3/s at {m.Steady.Length} places, gets {w.Strand.On(i).Sum(f => f.Units) / 429497f / 10f:F2} in {w.Strand.On(i).Count} falls");
         }
+        for (int i = 0; i < w.Strand.All.Count; i++)
+            foreach (Fall f in w.Strand.On(i)) Console.WriteLine($"    {i}: {f.Units / 429497f / 10f:F2} m3/s comes down at {f.X:F1},{f.Y:F1}, {f.Radius:F1} m wide");
         if (name.Length > 0) w.Write(Path.Combine(folder, name + ".strand"));
         return 0;
     }

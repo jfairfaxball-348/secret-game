@@ -23,6 +23,8 @@ public sealed class Silts
     private float _cost = float.MaxValue;
 
     public IReadOnlyList<House> Banks => _banks;
+    /// <summary>What has become of those who were flooded.</summary>
+    public Choir Choir { get; private set; } = new();
     public int Count { get; private set; }
     public bool Awake => _rest != null;
     public int Ticks => _ticks;
@@ -41,11 +43,13 @@ public sealed class Silts
         }
         if (_recent.Count == 24) _recent.RemoveAt(0);
         _recent.Add((here, did));
+        Choir.See(did, _ticks);
         foreach (var b in _banks)
             if (Vector2.DistanceSquared(b.Home, here) < 144) b.Saw(did);
     }
 
-    internal void Step(SeenLand land, Somebody who, bool freshOrder)
+    /// <param name="falls">What comes down here all the time. It may bring somebody along.</param>
+    internal void Step(SeenLand land, Somebody who, bool freshOrder, IReadOnlyList<Fall>? falls = null)
     {
         Body body = who.Body;
         if ((body.Tidings & Tidings.Slammed) != 0) Remember(body.At, Gesture.Stamp);
@@ -57,10 +61,12 @@ public sealed class Silts
         int count = 0;
         foreach (var bank in _banks)
         {
-            bank.Step(land, who, feet, _ticks, freshOrder);
+            bank.Step(land, who, feet, _ticks, freshOrder, Choir);
             count += bank.Count;
         }
         Count = count;
+        Choir.Step(land, who, feet, _banks, falls ?? [], _ticks, freshOrder);
+        Choir.Join(who);
     }
 
     // One line a step. Ten successive quiet readings on the very same patch,
@@ -106,7 +112,7 @@ public sealed class Silts
     }
 
     /// <summary>Whether what goes over the rim there takes somebody with it.</summary>
-    internal bool Sings(Vector2 rim) => false;
+    public bool Sings(Vector2 rim) => Choir.Sings(rim);
 
     private bool Room(Vector2 at, float radius)
     {
@@ -116,7 +122,8 @@ public sealed class Silts
         return true;
     }
 
-    internal void Keep(Fields s)
+    /// <param name="choir">Whether this is from a time when there was one.</param>
+    internal void Keep(Fields s, bool choir = true)
     {
         s.List(_recent, a => (s.Value(a.At), s.Value(a.Did)));
         if (_recent.Count > 24) throw new InvalidDataException("Too many memories.");
@@ -130,9 +137,10 @@ public sealed class Silts
         for (int i = 0; i < many; i++)
         {
             if (s.Reading) _banks.Add(new(default, default, i));
-            _banks[i].Keep(s);
+            _banks[i].Keep(s, choir);
             if (s.Reading) Count += _banks[i].Count;
         }
+        if (choir) Choir.Keep(s);
     }
 }
 
@@ -146,6 +154,19 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
     private int _age, _change, _copy, _since, _echo;
     private Life _next;
     private float _height, _rush;
+    /// <summary>For how many readings in a row it has been under deep fluid, or heard the others.</summary>
+    private int _touch, _rests;
+    private float _dug;
+    private const int Soon = 10, Long = 20;
+    private const float Drowns = 0.4f;
+    /// <summary>Whether it is one with all others that are. Its own life goes on underneath.</summary>
+    public bool Sings { get; private set; }
+    /// <summary>For how many ticks.</summary>
+    public int Sung { get; private set; }
+    /// <summary>Where some of them dig for a way to the next bank, and which way that is.</summary>
+    public Vector2? Digs { get; private set; }
+    public Vector2 Along { get; private set; }
+    public float Ground => _height;
     public Vector2 Home => home;
     public Vector2 Pool => pool;
     public int Count { get; private set; }
@@ -224,6 +245,8 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
         _rush = _age == 1 ? fast : 0.67f * _rush + 0.33f * MathF.Min(3f, fast);
         Life now = _rush >= 0.76f ? Life.Mills : deepest >= 0.78f ? Life.Wells :
             wet < 3 || high > 2.2f && wet < 29 ? Life.Watch : Life.Reeds;
+        // What they were before they were flooded is not forgotten.
+        if (Sings || _age > 1 && _touch > 0) return;
         if (now != _next) (_change, _next) = (0, now);
         if (_age > 1 && (++_change < 10 || Life == now)) return;
         Life = now;
@@ -237,22 +260,72 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
         Lesson = what;
     }
 
-    internal void Step(SeenLand land, Somebody who, Vector2 feet, int ticks, bool freshOrder)
+    /// <summary>Once a second: whether it is under deep fluid, or hears those who are one.</summary>
+    private void Hear(SeenLand land, Choir choir)
+    {
+        bool hears = choir.Reaches(home) || choir.Reaches(pool);
+        // Somebody who comes up in the middle of them knows nothing else.
+        if (_age == 1 && hears) _touch = Soon - 1;
+        _touch = hears || land.DepthAt(home.X, home.Y) >= Drowns ? Math.Min(_touch + 1, Sings ? Long : Soon) : Math.Max(_touch - 1, 0);
+        if (!Sings && _touch >= Soon) (Sings, Sung, _touch, _dug, _rests) = (true, 0, Long, 0f, 3);
+        else if (Sings && _touch == 0) (Sings, Digs, _change) = (false, null, 0);
+    }
+
+    /// <summary>With each beat of all of them. They build, and where no fluid leads to the next bank some of them dig a way.</summary>
+    internal void Work(SeenLand land, Somebody who, IReadOnlyList<House> banks, Choir choir)
+    {
+        if (Loads < 3 * Courses) Loads += 2;
+        // One beat to get there, and one to strike.
+        if (Digs is { } at)
+        {
+            if (_rests == 0) who.Exchange.Dent(at, 1.25f, 0.26f, 3);
+            (Digs, _rests) = (null, Math.Max(_rests, 1));
+        }
+        if (_rests > 0 && --_rests > 0) return;
+        House? to = null;
+        float least = 27f * 27f;
+        foreach (House b in banks)
+            if (!b.Sings && !choir.Reaches(b.Pool) && Vector2.DistanceSquared(b.Pool, pool) is var d && d < least) (least, to) = (d, b);
+        if (to == null) return;
+        Vector2 way = to.Pool - pool;
+        float far = way.Length(), level = land.GroundAt(pool.X, pool.Y) + land.DepthAt(pool.X, pool.Y);
+        way /= far;
+        // On to the next place that keeps the fluid back. From the other end they begin again.
+        for (int k = 0; k < 30; k++)
+        {
+            _dug += 1f;
+            if (_dug >= far) { _dug = 0f; return; }
+            Vector2 next = pool + way * _dug;
+            if (!land.Has(next.X, next.Y) || land.GroundAt(next.X, next.Y) is var ground && ground < level - 0.3f) continue;
+            // Too high for hands like theirs.
+            if (ground > level + 3.4f) { (_dug, _rests) = (0f, 20); return; }
+            (Digs, Along) = (next, way);
+            return;
+        }
+    }
+
+    internal void Step(SeenLand land, Somebody who, Vector2 feet, int ticks, bool freshOrder, Choir choir)
     {
         _age++;
         _since++;
         _echo++;
-        if (_age == 1 || _age % Day == 0) ReadBank(land);
+        if (Sings) Sung++;
+        if (_age == 1 || _age % Day == 0)
+        {
+            ReadBank(land);
+            Hear(land, choir);
+        }
         // Grow out of the edge a few at a time. A lookout lives farther
         // from its neighbours, and the marsh is busy almost at once.
-        int spacing = Life switch { Life.Watch => 240, Life.Reeds => 50, _ => 83 };
+        int spacing = Sings ? 30 : Life switch { Life.Watch => 240, Life.Reeds => 50, _ => 83 };
         if (Count < Many && (_age == 1 || _age % spacing == 0))
         {
             var p = Vector2.Lerp(pool, home, (Count * 17 % 31) / 31f);
             if (!land.Has(p.X, p.Y)) p = home;
             _all[Count++] = new(p, Height(land, p));
         }
-        if (Lesson != Gesture.None && --_copy <= 0)
+        if (Sings) Copying = Gesture.None;
+        else if (Lesson != Gesture.None && --_copy <= 0)
         {
             Copying = Lesson;
             _copy = 760 + index * 37;
@@ -266,14 +339,19 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
 
         float distance = Vector2.DistanceSquared(home, feet);
         bool near = distance < 16 && MathF.Abs(who.Body.At.Y - _height) < 4;
-        if (near && Built >= 4 && who.Body.Stance != Stance.Cast && freshOrder) Help(who);
-        bool shock = distance < 49 && (who.Body.Tidings & Tidings.Slammed) != 0;
+        // Whoever is one of the many gets nothing from anybody else.
+        if (near && !Sings && !who.Sings && Built >= 4 && who.Body.Stance != Stance.Cast && freshOrder) Help(who);
+        bool shock = distance < 49 && !who.Sings && (who.Body.Tidings & Tidings.Slammed) != 0;
         if (shock) Scattered++;
+        if (shock && Sings) (_rests, Digs) = (9, null);
+        float turned = Sings ? Choir.Turned(ticks) : 0f;
         for (int i = 0; i < Count; i++)
         {
             ref Silt a = ref _all[i];
             if (shock) a.Fright = 15;
             if ((i + index + ticks) % Interval != 0) continue;
+            if (Sings) { a.March(land, this, i, turned); continue; }
+            if (who.Sings && Vector2.DistanceSquared(a.At, feet) < 36f && MathF.Abs(who.Body.At.Y - a.Height) < 4f) a.Fright = 12;
             if (a.Walk(land, this, i, feet, near)) Loads++;
         }
     }
@@ -306,7 +384,7 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
     internal static float Height(SeenLand land, Vector2 p) =>
         land.GroundAt(p.X, p.Y) + Math.Max(0, land.DepthAt(p.X, p.Y) - 0.035f);
 
-    internal void Keep(Fields s)
+    internal void Keep(Fields s, bool choir)
     {
         home = s.Value(home); pool = s.Value(pool);
         _age = s.Value(_age); _height = s.Value(_height); _change = s.Value(_change); _next = s.Value(_next);
@@ -317,6 +395,12 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
         if (!Enum.IsDefined(Life) || !Enum.IsDefined(Lesson) || !Enum.IsDefined(Copying) || !Enum.IsDefined(_next))
             throw new InvalidDataException("Unknown way of life.");
         for (int i = 0; i < Count; i++) _all[i].Keep(s);
+        if (!choir) return;
+        _touch = s.Count(_touch, Long); _rests = s.Value(_rests); _dug = s.Value(_dug);
+        Sings = s.Value(Sings); Sung = s.Value(Sung); Along = s.Value(Along);
+        bool digs = s.Value(Digs != null);
+        Vector2 at = s.Value(Digs ?? default);
+        Digs = digs ? at : null;
     }
 }
 
@@ -385,6 +469,33 @@ public struct Silt(Vector2 at, float height)
         }
         else { _trip++; Carrying = false; }
         return false;
+    }
+
+    /// <summary>As one of many who are one. Each has its place, and all of them turn together.</summary>
+    internal void March(SeenLand land, House bank, int i, float turned)
+    {
+        Age++;
+        (Was, Before, Carrying, _wait) = (At, Height, false, 0);
+        Vector2 middle = Vector2.Lerp(bank.Home, bank.Pool, 0.5f), to = middle + Choir.Stand(i, turned);
+        Facing = turned;
+        if (i >= 20 && bank.Digs is { } digs)
+        {
+            // Two rows on either side of where the next blow falls.
+            int k = i - 20;
+            Vector2 side = new(-bank.Along.Y, bank.Along.X);
+            to = digs + bank.Along * ((k / 2 - 2.5f) * 0.42f) + side * (k % 2 == 0 ? 0.85f : -0.85f);
+            Facing = MathF.Atan2(bank.Along.X, bank.Along.Y) + (k % 2 == 0 ? -1.57f : 1.57f);
+        }
+        if (Fright > 0)
+        {
+            Fright--;
+            to = At + (At - middle is var off && off.LengthSquared() > 0.01f ? Vector2.Normalize(off) : House.Direction(i)) * 0.3f;
+        }
+        Vector2 path = to - At;
+        float far = path.Length(), step = far > 4f ? 0.5f : 0.24f;
+        Vector2 next = far <= step ? to : At + path * (step / far);
+        if (land.Has(next.X, next.Y)) At = next;
+        Height = House.Height(land, At);
     }
 
     internal void Keep(Fields s)

@@ -42,6 +42,23 @@ public sealed class BankHand(HabitAtWater habit)
         return new(g);
     }
 
+    /// <summary>Two hollows in one trough, and a ridge between them. What is poured into one of them stays there until somebody opens the ridge.</summary>
+    public static Land Trough(float ridge = 1.1f, int width = 96, int height = 64)
+    {
+        var g = new FlowGrid(width, height);
+        float cell = g.Settings.CellSize;
+        g.SetGround((i, j) =>
+        {
+            float x = (i + 0.5f - width / 2) * cell, z = (j + 0.5f - height / 2) * cell;
+            float side = TestLand.Smooth(3.4f, 4.6f, MathF.Abs(z)), end = TestLand.Smooth(8.6f, 10f, MathF.Abs(x));
+            float off = MathF.Sqrt((MathF.Abs(x) - 5f) * (MathF.Abs(x) - 5f) + z * z);
+            return 10f + 2.2f * MathF.Max(side, end) + ridge * (1f - TestLand.Smooth(0.5f, 1.7f, MathF.Abs(x))) - 0.5f * (1f - TestLand.Smooth(1.2f, 2.4f, off));
+        });
+        var land = new Land(g);
+        foreach (int s in (ReadOnlySpan<int>)[-1, 1]) land.Pour(5f * s, 0f, 1.5f, g.UnitsOf(4.5f));
+        return land;
+    }
+
     // Twelve ordinary pools on level ground. Every household still has to
     // find a quiet bank, carry the grain and put its own building up.
     public static Land Pools()

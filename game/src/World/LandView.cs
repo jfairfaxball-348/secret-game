@@ -86,6 +86,7 @@ public sealed partial class LandView : Node3D, IShows
     private Rid[] _handles;
     private readonly RimFalls _falls;
     private readonly SprayView _spray;
+    private readonly Cataracts _cataracts;
 
     /// <summary>Whatever somebody pours, what they draw into each hand, then what runs over a full sinker, and last what a script pours.</summary>
     private readonly Stream[] _ropes = new Stream[Exchange.Ropes + 2];
@@ -195,7 +196,8 @@ public sealed partial class LandView : Node3D, IShows
         _surface = Material("res://shaders/fluid.gdshader");
         ShaderMaterial falls = Material("res://shaders/falls.gdshader"), drops = Material("res://shaders/rim_drop.gdshader"), droplets = Material("res://shaders/droplet.gdshader");
         ShaderMaterial[] ropes = Array.ConvertAll(_ropes, _ => Material("res://shaders/stream.gdshader"));
-        _materials = [ground, sides, _surface, falls, drops, droplets, .. ropes];
+        ShaderMaterial columns = Material("res://shaders/cataract.gdshader");
+        _materials = [ground, sides, _surface, falls, drops, droplets, columns, .. ropes];
         foreach (ShaderMaterial material in _materials)
         {
             heavens.Dress(material);
@@ -213,6 +215,7 @@ public sealed partial class LandView : Node3D, IShows
         }
         AddChild(_falls = new RimFalls(staged, falls, drops));
         AddChild(_spray = new SprayView(staged, droplets));
+        AddChild(_cataracts = new Cataracts(staged, columns));
         for (int i = 0; i < _ropes.Length; i++) AddChild(_ropes[i] = new Stream(land, ropes[i]));
         SetMeshSquares(2 * (_grid.Width - 1));
         Bind();
@@ -231,6 +234,7 @@ public sealed partial class LandView : Node3D, IShows
     {
         foreach (MeshInstance3D tile in _fluid) tile.Visible = true;
         _falls.Rehearse();
+        _cataracts.Rehearse();
         foreach (Stream rope in _ropes) rope.Visible = true;
     }
 
@@ -267,7 +271,7 @@ public sealed partial class LandView : Node3D, IShows
         long most = 0;
         foreach (Landing l in _land.Flights.News)
         {
-            if (l.Into >= 0 || l.Units <= most) continue;
+            if (l.Into >= 0 || l.Units <= most || ComesAnyway(l)) continue;
             most = l.Units;
             float flow = (float)(_grid.CubicMetresOf(l.Units) / _grid.Settings.StepSeconds) * Exchange.Shown;
             _landing = new Vector4(l.At.X, l.At.Z, MathF.Sqrt(flow / (MathF.PI * MathF.Max(l.Speed.Length(), 1f))), _landing.W);
@@ -287,6 +291,17 @@ public sealed partial class LandView : Node3D, IShows
         }
     }
 
+    /// <summary>Whether that is part of what comes down there all the time. The one ring there can be belongs to somebody's hands.</summary>
+    private bool ComesAnyway(in Landing l)
+    {
+        foreach (Fall f in _land.Falls)
+        {
+            float x = l.At.X - f.X, z = l.At.Z - f.Y, near = f.Radius + 0.3f;
+            if (x * x + z * z < near * near && l.Speed.Y < -0.9f * Fall.Fast && l.Speed.X * l.Speed.X + l.Speed.Z * l.Speed.Z < 0.04f) return true;
+        }
+        return false;
+    }
+
     /// <summary>The shape in which every land broke off. Where its corners are is in a picture with so many columns.</summary>
     public Mesh Sides => _sides.Mesh;
     public int Columns { get; }
@@ -294,7 +309,7 @@ public sealed partial class LandView : Node3D, IShows
     /// <summary>Whether it is seen from so far that somebody else draws what falls from it and on it.</summary>
     public bool Distant
     {
-        set => _falls.Visible = _spray.Visible = !value;
+        set => _falls.Visible = _spray.Visible = _cataracts.Visible = !value;
     }
 
     /// <summary>Lets the fluid know somebody by this picture. See likeness.gdshaderinc.</summary>
@@ -430,6 +445,7 @@ public sealed partial class LandView : Node3D, IShows
                 (_picture, _drift, _surroundings, _shade, _solid) = (staged.Picture, staged.Drift, staged.Surroundings, staged.Shade, staged.Solid);
                 Seen.Become(staged.Seen);
                 _spray.Take(staged);
+                _cataracts.Take(staged);
                 foreach (Stream rope in _ropes) rope.Take(_land);
                 for (int t = 0; t < Tiles * Tiles; t++) _ground[t].Visible = _shown.Ground && _solid[t];
                 (_landing, _pouring, _slowSent) = (default, false, -1);
@@ -508,6 +524,7 @@ public sealed partial class LandView : Node3D, IShows
         foreach (ShaderMaterial material in _materials) material.SetShaderParameter(BlendName, (float)blend);
         _falls.Move(now);
         _spray.Move(now);
+        _cataracts.Move(now);
         foreach (Stream rope in _ropes) rope.Move(now);
         var (a, b, c, d) = Drift.Shares(moment);
         _surface.SetShaderParameter(SharesName, new Vector4(a, b, c, d));
@@ -533,6 +550,7 @@ public sealed partial class LandView : Node3D, IShows
             _work.Lap(0);
             _drift.Step();
             _falls.Step();
+            _cataracts.Step();
             _spray.Step();
             foreach (Stream rope in _ropes) rope.Step();
             // The ring of ripples comes and goes in a third of a second.
@@ -572,6 +590,7 @@ public sealed partial class LandView : Node3D, IShows
         _surface.SetShaderParameter(LandingName, _landing);
         if (_coming == null) _falls.Send();
         _spray.Send();
+        _cataracts.Send();
         foreach (Stream rope in _ropes) rope.Send();
         if (_slowNew)
         {

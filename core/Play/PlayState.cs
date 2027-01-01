@@ -83,11 +83,13 @@ public sealed partial class Fray
             {
                 Tackle.Keep(s);
                 Rim.Keep(s);
+                Who.Sings = s.Value(Who.Sings);
             }
+            else if (s.Reading && traveller) Who.Sings = false;
         }
         else if ((uint)head > Most) throw new InvalidDataException("Invalid cast.");
         if (s.Reading) Silts = new();
-        if (head <= WithBanks) Silts.Keep(s);
+        if (head <= WithBanks) Silts.Keep(s, head <= Layout);
         int n = head < 0 || !s.Reading ? s.Count(Foes.Count, Most) : head;
         if (s.Reading)
         {

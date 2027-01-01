@@ -71,7 +71,7 @@ public sealed partial class PlayScene : Node3D
         _options = options;
         _first = Task.Run(First);
         if (Travels) Crossing = new Crossing(options.Seed, Heavens.Towards, options.Book, options.Has("pulse"),
-            options.Has("sounding") && !options.Opening, options.Has("strand") ? options.Text("strand", "") : null);
+            options.Has("sounding") && !options.Opening, options.Has("strand") ? options.Text("strand", "") : null, options.Whole("on", -1));
         _view = options.Numbers("view");
         _side = options.Numbers("side");
         _near = options.Text("near", "").Split('/', StringSplitOptions.RemoveEmptyEntries)
@@ -88,6 +88,7 @@ public sealed partial class PlayScene : Node3D
         if (Travels) return (null, Staged.Nowhere(Heavens.Towards));
         if (Named == "court") return (null, new Staged(BankHand.Court(_options.Seed, 256), Heavens.Towards));
         if (Named == "pools") return (null, new Staged(BankHand.Pools(), Heavens.Towards, Staged.Falls));
+        if (Named == "trough") return (null, new Staged(BankHand.Trough(1.1f, 256, 256), Heavens.Towards, Staged.Falls));
         if (Named == "sounding")
         {
             Shard bowl = Sounding.Make(_options.Seed);
@@ -175,7 +176,7 @@ public sealed partial class PlayScene : Node3D
             }
             else
             {
-                if (_options.Has("banks") || Named is "pools" or "court") fray.Silts.Wake();
+                if (_options.Has("banks") || Named is "pools" or "court" or "trough") fray.Silts.Wake();
                 if (_shard != null) fray.Who.Find = Find.On(_shard, 0);
                 Bot();
                 Begin();
@@ -334,6 +335,13 @@ public sealed partial class PlayScene : Node3D
             facts["sounding"] = FormattableString.Invariant($"{g.Phase} {g.Mood} {g.Cut} {g.Strokes} {g.Exchange.Content:F2}");
         var who = Player.Fray.Who;
         var worn = who.Practice;
+        var strand = Player.Fray.Strand;
+        var tackle = Player.Fray.Tackle;
+        facts["strand"] = string.Join(" ", strand.All.Select(m => FormattableString.Invariant($"{m.Seed}:{m.Slide:F2}")));
+        facts["knots"] = $"{tackle.Tied} {tackle.Loosened} {tackle.Swapped}";
+        facts["leads"] = strand.Way.ToString();
+        facts["above"] = FormattableString.Invariant($"{View.Land.Falls.Count} {View.Land.Falls.Sum(f => f.Units) / 429497.0 / 10.0:F2}");
+        facts["open"] = tackle.Open;
         facts["capacity"] = who.Exchange.Most;
         facts["inside"] = who.Slope.Inside;
         facts["earned"] = who.Slope.Earned;

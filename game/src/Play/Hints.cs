@@ -43,7 +43,8 @@ public sealed partial class Hints : CanvasLayer
 
     /// <summary>Tells it what whoever is played has done since the last picture.</summary>
     /// <param name="near">How far away the nearest of the others is who is up to something.</param>
-    public void Watch(float seconds, Somebody who, Tidings tidings, bool moves, bool wet, float near, bool trickle = false, bool quiet = false)
+    /// <param name="ties">Whether this land could be tied to others, and none is yet.</param>
+    public void Watch(float seconds, Somebody who, Tidings tidings, bool moves, bool wet, float near, bool trickle = false, bool quiet = false, bool ties = false)
     {
         Body body = who.Body;
         if (who.Last != Piece.None) _hinting.Learn(Act.Gear);
@@ -77,7 +78,7 @@ public sealed partial class Hints : CanvasLayer
             else if (!known.Contains(Act.Draw) && body.Weight < 0.85f) ahead = Invitation.Drink;
         }
         bool within = !who.Hidden && !beside && use == Piece.None && !who.Swing.Busy && who.Choice == 0 &&
-            who.Reels <= 0 && pours <= 0 && who.Drawing <= 0 && who.Slope.Water >= 1.5f && body.Stance == Stance.Stand;
+            who.Reels <= 0 && pours <= 0 && who.Drawing <= 0 && (who.Slope.Water >= 1.5f || ties) && body.Stance == Stance.Stand;
         _hinting.Step(seconds, new Doings(body.OnGround && body.Down <= 0f && body.Lost <= 0f, moves, wet, body.Weight, near, ahead, quiet, within));
         if (_hinting.Now is { } now)
         {

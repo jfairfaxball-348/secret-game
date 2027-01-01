@@ -127,7 +127,7 @@ public static class Tide
             if (!_fray.Silts.Awake) return;
             // They see where the fluid was a moment ago. A whole look costs more than all the rest.
             if (_steps++ % 4 == 0) Look();
-            for (int i = 0; i < 4; i++) _fray.Silts.Step(_seen, _nobody, false);
+            for (int i = 0; i < 4; i++) _fray.Silts.Step(_seen, _nobody, false, _land.Falls);
         }
 
         public bool Sings(Vector2 rim) => _fray.Silts.Sings(rim);

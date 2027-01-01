@@ -72,7 +72,8 @@ public sealed class Rigger
         Order order = _orders.Peek();
         int row = Row(fray, order.Land);
         bool tied = fray.Strand.Find(order.Land) >= 0;
-        if (row < 0) return Next(false);
+        // Once it has been let go of, it is nowhere.
+        if (row < 0) return Next(order.Job == Job.Loosens);
         int to = Math.Clamp((int)order.To, 0, tackle.Rows(fray.Strand, fray.Here) - 1);
         // One changes places with the next below it. To go up, the one above has to do that.
         int chosen = order.Job == Job.Moves && row > to ? row - 1 : row;

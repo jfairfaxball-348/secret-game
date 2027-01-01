@@ -129,7 +129,7 @@ public sealed partial class StrandView : Node3D
             _mine = null;
             _changes = -1;
         }
-        if (_mine == null && _view.CanCopy) _mine = Mooring.Of(_view.Land, here, 0) with { Steady = _fray.Rim.Last };
+        if (_mine == null && _view.CanCopy) _mine = Mooring.Of(_view.Land, here, 0) with { Steady = _fray.Spills };
         Mooring? Of(int row) => tackle.Which(strand, here, row) is var i && i >= 0 ? strand.All[i] : _mine is { } mine ? mine with { Slide = tackle.Slide } : null;
         int many = tackle.Rows(strand, here);
         for (int r = 0; r < many; r++)
