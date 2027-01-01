@@ -75,7 +75,7 @@ public sealed partial class Breath : AudioStreamPlayer
         if (can && choir.Houses > 0)
             foreach (var b in silts.Banks)
             {
-                if (!b.Sings) continue;
+                if (!b.Sings || b.Hushed) continue;
                 var at = _player.Body.At;
                 var off = b.Pool - new System.Numerics.Vector2(at.X, at.Z);
                 float close = 1f / (1f + off.LengthSquared() / 150f);

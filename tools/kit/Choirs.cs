@@ -40,14 +40,26 @@ internal static class Choirs
                 Playing q = Banks.Reopen(p);
                 long all = q.Everything;
                 int at = q.Fray.Silts.Choir.Houses;
-                var bot = new Chorister(q, ways[k]);
-                if (began) bot.Go(50f);
-                q = Banks.Reopen(q);
-                if (began) new Chorister(q, ways[k]).Go(50f);
+                said[n] += $"\n   {ways[k]}";
+                for (int half = 0; half < 2 && began; half++)
+                {
+                    if (half > 0) q = Banks.Reopen(q);
+                    var bot = new Chorister(q, ways[k]);
+                    for (int i = 0, told = 0; i < 10; i++)
+                    {
+                        // In the same pieces whether anybody reads it or not.
+                        bot.Go(5f);
+                        if (!tell) continue;
+                        for (; told < bot.Diary.Count; told++) said[n] += "\n" + bot.Diary[told];
+                        said[n] += "\n" + Say(q);
+                    }
+                }
                 found[n, k] = new Found(began, at, q.Fray.Silts.Choir.Houses, q.Fray.Silts.Banks.Count, q.Who.Sings, q.Everything - all);
-                said[n] += $"\n   {ways[k]}\n" + string.Join("\n", bot.Diary);
             }
         });
+        // Every bank with its level and how deep its home lies: whether it is one of them (+), has no voice right now (o) or is itself (.), and how loud the others are at its pool.
+        static string Say(Playing p) => $"{p.Seconds,8:F0} s  " + string.Join("  ", p.Fray.Silts.Banks.Select((b, i) =>
+            $"{i}{(b.Hushed ? 'o' : b.Sings ? '+' : '.')}{p.Seen.GroundAt(b.Pool.X, b.Pool.Y) + p.Seen.DepthAt(b.Pool.X, b.Pool.Y):F1}/{p.Seen.DepthAt(b.Home.X, b.Home.Y):F1}/{p.Fray.Silts.Choir.At(b.Pool):F0}"));
         int begun = 0, grew = 0, held = 0, joined = 0, lost = 0;
         for (int n = 0; n < lands; n++)
         {

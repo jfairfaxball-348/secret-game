@@ -65,6 +65,7 @@ public sealed partial class PlayScene : Node3D
     /// --side=turn,distance,rise to stay on one side of whoever is played, --near=x,z,turn,distance,rise/... for somebody who stands at that place, seen from
     /// there; several places take turns of half a second, the first of them until half a second after --near-from=seconds. --film=number for --side to go by one of the others. --fov=how wide in
     /// degrees, --nobody. --quality=high|middle|low (see <see cref="Quality"/>), --unseen (see <see cref="Shaders"/>).
+    /// --hide=LandView,RimFalls leaves out whatever the nodes of these classes draw, to find out what it costs or what it is.
     /// </summary>
     public PlayScene(RunOptions options)
     {
@@ -418,6 +419,7 @@ public sealed partial class PlayScene : Node3D
         facts["sites"] = View.Remains.Count;
         if (Crossing != null) Crossing.Report(facts);
         if (Player.Air?.Flight is { } dive) facts["flight"] = Crossing.Describe(dive);
+        if (Player.Air is { Stray: true }) GD.PushError("Something of the air is left over a land.");
         facts["yaw"] = Math.Round(Mathf.RadToDeg(Player.Eye.Yaw), 1);
         facts["others"] = string.Join(" ", Player.Fray.Foes.Select(f => $"{f.Kind}:{f.Mood}:{f.Weight:0.00}"));
         return facts;

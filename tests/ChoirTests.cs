@@ -79,6 +79,73 @@ public class ChoirTests(ITestOutputHelper output)
         Assert.Equal(0, p.Land.Unaccounted);
     }
 
+    /// <summary>If it happens to be what they are asking for, the first one is an answer, and only the next frightens them.</summary>
+    private void Blow(Playing p)
+    {
+        new Tinker(p).Slam();
+        if (!West(p).Hushed) new Tinker(p).Slam();
+        output.WriteLine(Say(p));
+        Assert.True(West(p).Hushed);
+    }
+
+    [Fact]
+    public void A_blow_takes_their_voice_away_and_two_bring_them_back_to_themselves_for_a_while_even_under_deep_fluid()
+    {
+        Playing p = Settled(2.2f);
+        long all = p.Everything;
+        Life life = West(p).Life;
+        new Tinker(p).Pour(new(-5f, 0f), 9f, 0.5f);
+        Until(p, () => West(p).Sings, 25f);
+        p.For(15f);
+        Assert.True(p.Seen.DepthAt(West(p).Home.X, West(p).Home.Y) > 0.4f);
+        Assert.True(p.Fray.Silts.Choir.At(West(p).Pool) > 200f);
+        Blow(p);
+        Assert.Equal(0f, p.Fray.Silts.Choir.At(West(p).Pool));
+        // It is over after a while, and then they can be heard again.
+        p = Again(p);
+        p.For(20f);
+        output.WriteLine(Say(p));
+        Assert.True(West(p).Sings && !West(p).Hushed);
+        Assert.True(p.Fray.Silts.Choir.At(West(p).Pool) > 200f);
+        for (int i = 0; i < 2; i++)
+        {
+            Blow(p);
+            p.For(10f);
+        }
+        p = Again(p);
+        output.WriteLine(Say(p));
+        Assert.Equal((false, life), (West(p).Sings, West(p).Life));
+        // The fluid is as deep as before. For as long as they are deaf that is nothing to them, and afterwards it is.
+        Assert.True(p.Seen.DepthAt(West(p).Home.X, West(p).Home.Y) > 0.4f);
+        p.For(25f);
+        Assert.False(West(p).Sings);
+        Assert.False(p.Fray.Silts.Choir.Any);
+        Until(p, () => West(p).Sings, 30f);
+        Assert.Equal(all, p.Everything);
+    }
+
+    [Fact]
+    public void Whoever_answers_with_a_blow_frightens_nobody()
+    {
+        Playing p = Settled(2.2f);
+        new Tinker(p).Pour(new(-5f, 0f), 6f, 0.4f);
+        Until(p, () => West(p).Sings, 25f);
+        int right = 0, other = 0;
+        for (int i = 0; i < 40 && (right == 0 || other == 0); i++)
+        {
+            for (int k = 0; k < 20 && (p.Fray.Silts.Choir.Does == Gesture.None || p.Fray.Silts.Choir.Since < 60); k++) p.For(0.5f);
+            bool asked = p.Fray.Silts.Choir.Does == Gesture.Stamp;
+            int nods = p.Fray.Silts.Choir.Nods;
+            new Tinker(p).Slam();
+            output.WriteLine($"{(asked ? "asked" : "not asked")}: {Say(p)}");
+            Assert.Equal(nods + (asked ? 1 : 0), p.Fray.Silts.Choir.Nods);
+            Assert.Equal(!asked, West(p).Hushed);
+            if (asked) right++; else other++;
+            p.For(13f);
+        }
+        Assert.True(right > 0 && other > 0);
+    }
+
     [Theory, InlineData(false), InlineData(true)]
     public void Where_no_fluid_leads_on_it_digs_unless_somebody_stamps(bool stamps)
     {

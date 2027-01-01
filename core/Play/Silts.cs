@@ -163,6 +163,15 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
     private float _dug;
     private const int Soon = 10, Long = 20;
     private const float Drowns = 0.4f;
+    /// <summary>For so many beats a heavy landing close by takes their voice away. They rest longer than that only by choice, so this is counted below 0.</summary>
+    private const int Dumb = 9;
+    /// <summary>For so many seconds whoever has come back to themselves like that hears nobody, however loud they are. This is counted in the same place.</summary>
+    private const int Deaf = 40;
+    /// <summary>
+    /// Whether somebody has just come down hard beside them. Until it is over nobody hears them, they hear nobody, and how deep they lie makes no difference. Two of these in a row are as long
+    /// as it takes to be what they were before. If deep fluid still lies over them later on, or others are still to be heard there, it all begins again.
+    /// </summary>
+    public bool Hushed => Sings && _rests < 0;
     /// <summary>Whether it is one with all others that are. Its own life goes on underneath.</summary>
     public bool Sings { get; private set; }
     /// <summary>For how many ticks.</summary>
@@ -267,17 +276,19 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
     /// <summary>Once a second: whether it is under deep fluid, or hears those who are one.</summary>
     private void Hear(SeenLand land, Choir choir)
     {
-        bool hears = choir.Reaches(home) || choir.Reaches(pool);
+        bool deaf = _rests < 0, hears = !deaf && (choir.Reaches(home) || choir.Reaches(pool));
+        if (deaf && !Sings) _rests++;
         // Somebody who comes up in the middle of them knows nothing else.
         if (_age == 1 && hears) _touch = Soon - 1;
-        _touch = hears || land.DepthAt(home.X, home.Y) >= Drowns ? Math.Min(_touch + 1, Sings ? Long : Soon) : Math.Max(_touch - 1, 0);
+        _touch = hears || !deaf && land.DepthAt(home.X, home.Y) >= Drowns ? Math.Min(_touch + 1, Sings ? Long : Soon) : Math.Max(_touch - 1, 0);
         if (!Sings && _touch >= Soon) (Sings, Sung, _touch, _dug, _rests) = (true, 0, Long, 0f, 3);
-        else if (Sings && _touch == 0) (Sings, Digs, _change) = (false, null, 0);
+        else if (Sings && _touch == 0) (Sings, Digs, _change, _rests) = (false, null, 0, deaf ? -Deaf : 0);
     }
 
     /// <summary>With each beat of all of them. They build, and where no fluid leads to the next bank some of them dig a way.</summary>
     internal void Work(SeenLand land, Somebody who, IReadOnlyList<House> banks, Choir choir)
     {
+        if (Hushed) { _rests++; return; }
         if (Loads < 3 * Courses) Loads += 2;
         // One beat to get there, and one to strike.
         if (Digs is { } at)
@@ -345,9 +356,9 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
         bool near = distance < 16 && MathF.Abs(who.Body.At.Y - _height) < 4;
         // Whoever is one of the many gets nothing from anybody else.
         if (near && !Sings && !who.Sings && Built >= 4 && who.Body.Stance != Stance.Cast && freshOrder) Help(who);
-        bool shock = distance < 49 && !who.Sings && (who.Body.Tidings & Tidings.Slammed) != 0;
+        bool shock = !who.Sings && (who.Body.Tidings & Tidings.Slammed) != 0 && (Sings ? choir.Hushes(who, new(home.X, _height, home.Y)) : distance < 49f);
         if (shock) Scattered++;
-        if (shock && Sings) (_rests, Digs) = (9, null);
+        if (shock && Sings) (_rests, Digs) = (-Dumb, null);
         float turned = Sings ? Choir.Turned(ticks) : 0f;
         for (int i = 0; i < Count; i++)
         {
@@ -481,7 +492,9 @@ public struct Silt(Vector2 at, float height)
         Age++;
         (Was, Before, Carrying, _wait) = (At, Height, false, 0);
         Vector2 middle = Vector2.Lerp(bank.Home, bank.Pool, 0.5f), to = middle + Choir.Stand(i, turned);
-        Facing = turned;
+        // Without the others none of them knows where to go. They stay wherever the blow has left them.
+        if (bank.Hushed) to = At;
+        else Facing = turned;
         if (i >= 20 && bank.Digs is { } digs)
         {
             // Two rows on either side of where the next blow falls.

@@ -26,6 +26,8 @@ public sealed partial class Descent : Node3D
     private double _clock;
     private Num2 _before;
     private float _left, _pull, _sight;
+    private int _first = 4;
+    private bool _forms;
     private Num2 _bob;
 
     public Dive? Flight { get; private set; }
@@ -44,9 +46,23 @@ public sealed partial class Descent : Node3D
         for (int i = 0; i < 3; i++) AddChild(_below[i] = new Outcrop(heavens));
     }
 
+    /// <summary>
+    /// All of it has to be in the first pictures, for the graphics driver. After that it is seen only while somebody is in the air. A start that goes on with a book on a land calls none of
+    /// <see cref="First"/>, <see cref="Begin"/> and <see cref="End"/>, and until this was here, three flat squares in the colour of the haze went on lying under that land.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        if (_first == 0 || --_first > 0) return;
+        if (!Needed) Visible = false;
+    }
+
+    /// <summary>Whether something of it is seen although nobody is in the air. Never, once the first pictures are drawn.</summary>
+    public bool Stray => Visible && !Needed && _first == 0;
+    private bool Needed => Flight != null || _forms;
+
     public void First(Origin o, float weight)
     {
-        Visible = true;
+        Visible = _forms = true;
         Transform = Transform3D.Identity;
         foreach (var one in _below) one.Visible = false;
         _field.Prepare(311, 1450f);
@@ -116,7 +132,7 @@ public sealed partial class Descent : Node3D
 
     public void End()
     {
-        Visible = false;
+        Visible = _forms = false;
         Flight = null;
         _figure.InAir = false;
         foreach (var one in _moulds) one.Visible = false;

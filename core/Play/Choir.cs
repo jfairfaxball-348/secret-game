@@ -7,7 +7,8 @@ namespace SecretGame.Core.Play;
 
 /// <summary>
 /// One mind in many bodies. It begins where a bank has been under deep fluid for a while, and goes on from there as far as fluid reaches. A bank that it has reached moves as one with all
-/// others. Where no fluid leads on, it digs. What the bank was before stays underneath, and comes back when its pool has been dry for a while.
+/// others. Where no fluid leads on, it digs. What the bank was before stays underneath, and comes back when its pool has been dry for a while, or when somebody who comes down hard beside
+/// it has kept it from hearing the others for as long (<see cref="House.Hushed"/>). A heavy landing also takes the voice out of the fluid all around.
 ///
 /// All others copy whoever is played. This one makes a gesture and waits for the answer. Who gives three answers is one of them, until the last of their weight has gone.
 /// </summary>
@@ -29,6 +30,8 @@ public sealed class Choir
     private int _line, _pause, _turn, _last = -1000, _sum;
     private Gesture _did;
     private bool _up;
+    /// <summary>Whether what has been done in this very step was the right answer. It is over before anything could be saved.</summary>
+    private bool _pleased;
 
     /// <summary>How many banks there are that sing.</summary>
     public int Houses { get; private set; }
@@ -82,8 +85,17 @@ public sealed class Choir
         return false;
     }
 
+    /// <summary>
+    /// Whether somebody's heavy landing takes their voice away there. It goes by the weight behind it, and by how far it is, up and down as well. Whoever answers with one frightens nobody.
+    /// </summary>
+    internal bool Hushes(Somebody who, Vector3 place) => !_pleased && Vector3.DistanceSquared(who.Body.At, place) < Wide(who) * Wide(who);
+
+    private static float Wide(Somebody who) => 6f + 12f * Somebody.Slam(who.Body.Impact, who.Body.Weight);
+
     internal void Step(SeenLand land, Somebody who, Vector2 feet, IReadOnlyList<House> banks, IReadOnlyList<Fall> falls, int ticks, bool fresh)
     {
+        if (!who.Sings && (who.Body.Tidings & Tidings.Slammed) != 0) Silence(land, who, feet);
+        _pleased = false;
         int houses = 0;
         foreach (House b in banks) if (b.Sings) houses++;
         if (houses > Houses) (Won, Stirred) = (Won + 1, 0);
@@ -105,7 +117,7 @@ public sealed class Choir
                 {
                     b.Work(land, who, banks, this);
                     // Every pool of theirs breathes in at the same moment. Nothing is added to it.
-                    who.Exchange.Press(b.Pool, 1.9f, -0.4f, 4);
+                    if (!b.Hushed) who.Exchange.Press(b.Pool, 1.9f, -0.4f, 4);
                 }
         if (who.Sings) Follow(who, banks, fresh);
         else Ask(land, who, feet, banks);
@@ -117,7 +129,7 @@ public sealed class Choir
     {
         Span<Vector3> from = stackalloc Vector3[24];
         int n = 0;
-        foreach (House b in banks) if (b.Sings) from[n++] = new(b.Pool.X, b.Pool.Y, 2.3f);
+        foreach (House b in banks) if (b.Sings && !b.Hushed) from[n++] = new(b.Pool.X, b.Pool.Y, 2.3f);
         foreach (Fall f in falls) if (f.Sings && n < 22) from[n++] = new(f.X, f.Y, f.Radius + 1f);
         int hands = n;
         if (who.Sings && who.Exchange.Requested is var order)
@@ -159,7 +171,8 @@ public sealed class Choir
                     for (int k = 0; k < 9; k++)
                     {
                         int beside = Beside(row, i, k, west);
-                        if (beside < Passes || beside - 4 < to) continue;
+                        // Only from where it is louder. Two places that hear nothing but each other would go on for half a minute.
+                        if (beside < Passes || beside <= was || beside - 4 < to) continue;
                         float along = -((k % 3 - 1) * flow.X + (k / 3 - 1) * flow.Y);
                         if (along < -0.25f) continue;
                         (to, by) = (beside - 4, Creeps + (int)(Carried * MathF.Min(along, 1.5f)));
@@ -174,6 +187,27 @@ public sealed class Choir
         _rows[row] = (byte)most;
     }
 
+    /// <summary>Nothing is to be heard any more where the blow is felt. It comes back from outside, no faster than it came the first time.</summary>
+    private void Silence(SeenLand land, Somebody who, Vector2 feet)
+    {
+        if (_voice == null || _sum == 0) return;
+        int reach = (int)(Wide(who) / Spacing) + 1, x = (int)MathF.Round(feet.X / Spacing) + Side / 2, y = (int)MathF.Round(feet.Y / Spacing) + Side / 2;
+        for (int row = Math.Max(0, y - reach); row <= Math.Min(Side - 1, y + reach); row++)
+        {
+            if (_rows[row] == 0) continue;
+            Span<byte> line = _voice.AsSpan(row * Side, Side);
+            for (int i = Math.Max(0, x - reach); i <= Math.Min(Side - 1, x + reach); i++)
+            {
+                Vector2 at = new((i - Side / 2) * Spacing, (row - Side / 2) * Spacing);
+                if (line[i] > 0 && Hushes(who, new(at.X, land.GroundAt(at.X, at.Y), at.Y))) line[i] = 0;
+            }
+            byte most = 0;
+            foreach (byte loud in line) most = Math.Max(most, loud);
+            _sum += most - _rows[row];
+            _rows[row] = most;
+        }
+    }
+
     /// <summary>One of the eight places around one, or nothing for itself. What stood to its left has been done already, and is given.</summary>
     private int Beside(int row, int i, int k, byte west)
     {
@@ -183,10 +217,11 @@ public sealed class Choir
 
     // ---- what it does with its hands ----------------------------------------------------------------------------
 
+    /// <summary>Whether somebody stands in front of one of them. Whoever is light jumps high, and leaping is one of the answers, so that does not take them away.</summary>
     private bool Before(Somebody who, Vector2 feet, IReadOnlyList<House> banks)
     {
         foreach (House b in banks)
-            if (b.Sings && Vector2.DistanceSquared(Vector2.Lerp(b.Home, b.Pool, 0.5f), feet) < Near * Near && MathF.Abs(who.Body.At.Y - b.Ground) < 5f) return true;
+            if (b.Sings && !b.Hushed && Vector2.DistanceSquared(Vector2.Lerp(b.Home, b.Pool, 0.5f), feet) < Near * Near && who.Body.At.Y - b.Ground is > -5f and < 12f) return true;
         return false;
     }
 
@@ -225,7 +260,7 @@ public sealed class Choir
     private bool Judge(Gesture did)
     {
         if (Does == Gesture.None || Since < 50) return false;
-        bool right = did == Does;
+        bool right = _pleased = did == Does;
         if (right) (Answers, Nods, _pause) = (Answers + 1, Nods + 1, 60);
         else (Answers, Shakes, _pause) = (0, Shakes + 1, 200);
         (Does, Stirred) = (Gesture.None, 0);

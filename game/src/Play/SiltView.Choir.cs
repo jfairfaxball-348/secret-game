@@ -6,7 +6,7 @@ namespace SecretGame.Game.Play;
 
 /// <summary>
 /// Those who are one. No two of the others are alike, and no two of these differ. A thread leads from every head to a knot above their pool, and where they can be heard pins stand in the
-/// fluid. All of it turns together, and stops together.
+/// fluid. All of it turns together, and stops together. Where somebody has just come down hard the knot falls, and they stand about like things that were put down.
 /// </summary>
 public sealed partial class SiltView
 {
@@ -69,9 +69,9 @@ public sealed partial class SiltView
         {
             House? b = i < all.Banks.Count ? all.Banks[i] : null;
             ref Risen r = ref _risen[i];
-            if (r.Owner != b || other) r = new Risen { Owner = b, Up = b is { Sings: true, Sung: > 480 } ? 1f : 0f };
+            if (r.Owner != b || other) r = new Risen { Owner = b, Up = b is { Sings: true, Sung: > 480, Hushed: false } ? 1f : 0f };
             if (b == null) continue;
-            r.Up = Math.Clamp(r.Up + (b.Sings ? dt / 4f : -dt / 1.6f), 0f, 1f);
+            r.Up = Math.Clamp(r.Up + (b.Hushed ? -dt / 0.7f : b.Sings ? dt / 4f : -dt / 1.6f), 0f, 1f);
             var middle = System.Numerics.Vector2.Lerp(b.Home, b.Pool, 0.5f);
             float stamps = 2.1f * falls * (1f - back);
             float high = 0.2f + Ease(0f, 1f, r.Up) * (4.5f + (_does == Gesture.Stamp ? 1.3f * _hop - stamps : 1.2f * _hop) + 0.12f * _breath);
@@ -102,18 +102,19 @@ public sealed partial class SiltView
     {
         var p = System.Numerics.Vector2.Lerp(a.Was, a.At, blend);
         float time = a.Age + blend, s = 1.14f * Math.Clamp(time * 0.098f, 0.04f, 1f);
-        bool digs = i >= 20 && b.Digs != null;
+        bool digs = i >= 20 && b.Digs != null, alone = b.Hushed;
         float hop = _hop, bend = _bend;
+        if (alone) (hop, bend) = (0f, 0.75f);
         // The blow falls with the beat.
-        if (digs && _does == Gesture.None)
+        else if (digs && _does == Gesture.None)
         {
             float q = (_ticks % Choir.Beat) / (float)Choir.Beat;
             (hop, bend) = (0.16f * Ease(0.72f, 0.96f, q), q < 0.2f ? 1.4f * (1f - q * 5f) : 0f);
         }
         var at = new Vector3(p.X, Mathf.Lerp(a.Before, a.Height, blend) + hop, p.Y);
-        var front = Along(digs ? a.Facing : _turned);
+        var front = Along(digs || alone ? a.Facing : _turned);
         // They wait, and all of them look the same way.
-        if (_waits > 0f && !digs)
+        if (_waits > 0f && !digs && !alone)
         {
             var to = new Vector3(_feet.X - at.X, 0f, _feet.Z - at.Z);
             if (to.LengthSquared() > 0.04f) front = front.Slerp(to.Normalized(), _waits).Normalized();
@@ -134,18 +135,18 @@ public sealed partial class SiltView
             Stem(at, waist, 0.044f * s, 1.15f, 0.93f);
             Stem(waist, chest, 0.056f * s, 0.7f, 0.95f);
             Pot(head - Up * (0.036f * s), 0.046f * s, 0.096f * s, 0.78f, 0.98f);
-            float lift = _does switch
+            float lift = alone ? 0f : _does switch
             {
                 Gesture.Pour => 0.24f * _reach, Gesture.Draw => 0.1f + 0.12f * _reach - 0.2f * _phase,
                 Gesture.Leap => 0.3f * _reach, Gesture.Stamp => 0.28f * (1f - Ease(0.42f, 0.5f, _phase)), _ => 0f
             };
             for (int side = -1; side <= 1; side += 2)
             {
-                if (_does == Gesture.Pour && side < 0) lift = 0f;
+                if (_does == Gesture.Pour && side < 0 && !alone) lift = 0f;
                 var shoulder = chest + right * (0.05f * s * side);
                 var hand = shoulder + (Up * (lift - 0.12f) + front * (0.75f * MathF.Abs(lift)) + right * (side * 0.02f)) * s;
                 Stem(shoulder, hand, 0.016f * s, 0.8f, 0.94f);
-                if (_does == Gesture.Pour) lift = 0.24f * _reach;
+                if (_does == Gesture.Pour && !alone) lift = 0.24f * _reach;
             }
         }
         if (r.Up > 0.02f) Thread(head + Up * (0.05f * s), r.Knot, eye, 0.028f * head.DistanceTo(r.Knot), distance < 24 * 24 ? 4 : 2, 0.05f + 0.5f * _right);
