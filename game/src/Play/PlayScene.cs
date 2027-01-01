@@ -281,6 +281,32 @@ public sealed partial class PlayScene : Node3D
             Player!.Led = Diver.Leave(_options.Number("stay", 0.45f));
             return;
         }
+        if (skill == "ties")
+        {
+            // Ties whatever it comes to, pushes it aside, now and then hangs it at the top, and goes on.
+            ulong here = 0;
+            int n = 0;
+            Rigger hands = new();
+            Func<Fray, Wish> leave = _ => default;
+            Player!.Led = fray =>
+            {
+                if (fray.Here != here)
+                {
+                    here = fray.Here;
+                    hands = new Rigger().Tie(here).Slide(here, n++ % 3 * 12f - 12f);
+                    if (n % 3 == 0) hands.Move(here, 0);
+                    leave = Diver.Leave(_options.Number("stay", 0.45f));
+                }
+                return hands.Done ? leave(fray) : hands.Decide(fray);
+            };
+            return;
+        }
+        if (skill == "sings")
+        {
+            var hand = new Cantor();
+            Player!.Led = hand.Decide;
+            return;
+        }
         _bot = new Fighter(skill == "careless" ? Skill.Careless : skill == "skilled" ? Skill.Skilled : Skill.Average, Habit.None, _options.Seed + (ulong)((Crossing?.Which ?? -1) + 1)) { Scout = _shard != null ? new Scout(_shard.Land) : null };
         float stays = _options.Number("stay", 0f);
         int left = (int)(stays / Core.Figure.Body.StepSeconds);

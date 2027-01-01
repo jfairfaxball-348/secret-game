@@ -14,6 +14,7 @@ public sealed class Wayfarer
 {
     private readonly Voyage _voyage;
     private readonly Dictionary<Guid, byte[]> _files = [];
+    private readonly Dictionary<ulong, Shard> _ahead = [];
     private int _written;
 
     public Visit[] Past { get; private set; } = [];
@@ -36,6 +37,15 @@ public sealed class Wayfarer
 
     /// <summary>Opens what was kept of a land.</summary>
     public Place Earlier(Visit visit) => JourneyFile.ReadPlace(_files[visit.Id]);
+
+    /// <summary>One of the three lands below, as whoever falls sees it while there is still time to choose, or null if that way leads back to where somebody has been. It is there to be looked at.</summary>
+    public Shard? Ahead(int side)
+    {
+        var offers = Destinations.Choose(_voyage, Past, Shard.Seed, Which, Opened, Voyage.FirstOffer, Strand.Way);
+        if (offers.Earlier(side) != null || side == 1 && offers.Sounding) return null;
+        var (number, form) = _voyage.Below(Which, side);
+        return _ahead.TryGetValue(number, out Shard? made) ? made : _ahead[number] = LandMaker.Make(number, form);
+    }
 
     /// <summary>The strand and all lands on it, for somebody else to go on from there. Only for looking at it: whoever made it is not in there.</summary>
     public void Write(string path)
@@ -99,7 +109,8 @@ public sealed class Wayfarer
         Visit? earlier = offers.Earlier(dive.Near);
         Place? saved = earlier == null ? null : Earlier(earlier);
         var (number, form) = _voyage.Below(Which, dive.Near);
-        Shard = saved?.Shard ?? (dive.Near == 1 && offers.Sounding ? Sounding.Make(_voyage.SoundingSeed) : LandMaker.Make(number, form));
+        Shard = saved?.Shard ?? (dive.Near == 1 && offers.Sounding ? Sounding.Make(_voyage.SoundingSeed) : _ahead.TryGetValue(number, out Shard? made) ? made : LandMaker.Make(number, form));
+        _ahead.Clear();
         for (int i = 0; i < 160; i++) Shard.Land.Step();
         if (saved != null)
         {

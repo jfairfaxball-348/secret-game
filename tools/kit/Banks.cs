@@ -68,7 +68,7 @@ internal static class Banks
         return 0;
     }
 
-    private static Playing Reopen(Playing p)
+    internal static Playing Reopen(Playing p)
     {
         var feet = FootingTime.Take(p.Seen, 0.007, false, p.Land.Grid.Steps, new());
         var here = Place.Take(new Shard(p.Land, 22, Form.Bowl, 1), p.Fray, true);

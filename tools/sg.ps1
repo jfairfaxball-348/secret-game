@@ -354,9 +354,16 @@ switch ($command) {
         Build-Kit
         & $KitExe banks @rest; exit $LASTEXITCODE
     }
+    'choir' {
+        # .\sg choir [--seed=1] [--tell]
+        Build-Kit
+        & $KitExe choir @rest; exit $LASTEXITCODE
+    }
     'strand' {
         # .\sg strand [--seed=1] [--lands=8] [--save=NAME]
         # NAME goes to captures\NAME.strand. A staged run opens that with --strand=NAME --record=N.
+        # .\sg strand --ways [--same] [--seed=1] [--voyages=3] [--tell] [--save=NAME]
+        #   Three bots that want different things, on the same voyages. Each picks its lands by what it sees of them, unless they all have to go the --same way.
         Build-Kit
         New-Item -ItemType Directory -Force $Captures | Out-Null
         & $KitExe strand $Captures @rest; exit $LASTEXITCODE
