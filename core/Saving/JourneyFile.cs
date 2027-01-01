@@ -44,7 +44,7 @@ public sealed record FootingTime(double Clock, bool Pending, float Blend, long S
 
 public sealed record Journey(ulong Seed, int Departures, ulong From, Form Form, int Side, Passage Phase,
     double Seconds, Visit[] Past, byte[] Player, Place? Here, FootingTime? Feet, byte[]? Air, byte[]? Origin = null,
-    int FirstOffer = Voyage.FirstOffer, bool Opened = false, bool Below = false)
+    int FirstOffer = Voyage.FirstOffer, bool Opened = false, bool Below = false, Strand? Strand = null)
 {
     /// <summary>On the left, take turns offering places with clay. Never offer the land underfoot.</summary>
     public static Visit? Return(Visit[] past, ulong from, int departure, ulong? centre = null)
@@ -59,10 +59,12 @@ public sealed record Journey(ulong Seed, int Departures, ulong From, Form Form, 
 /// fresh lands change depth with the result. Visits always keep their own.</summary>
 public readonly record struct Destinations(Visit? Left, bool Sounding, Visit? Middle)
 {
-    public static Destinations Choose(Voyage voyage, Visit[] past, ulong from, int departure, bool opened, int first)
+    /// <param name="way">Where the loose thread has been tied, or 0. It comes before all places with clay, unless one is there already.</param>
+    public static Destinations Choose(Voyage voyage, Visit[] past, ulong from, int departure, bool opened, int first, ulong way = 0)
     {
         bool centre = voyage.Offers(departure, from, opened, first);
-        return new(Journey.Return(past, from, departure, centre ? voyage.SoundingSeed : null), centre,
+        Visit? tied = way == 0 || way == from || centre && way == voyage.SoundingSeed ? null : Array.Find(past, p => p.Seed == way);
+        return new(tied ?? Journey.Return(past, from, departure, centre ? voyage.SoundingSeed : null), centre,
             centre ? Array.Find(past, p => p.Seed == voyage.SoundingSeed) : null);
     }
 
@@ -79,7 +81,8 @@ public static class JourneyFile
     // Five remembers the way down, including the tier each earlier place belongs to.
     // The cast has one new Kind with its own state. All existing layouts stay put.
     // Six keeps each bank's witnesses, buildings and people in the local cast.
-    public const int Version = 6;
+    // Seven adds the lands that are tied together, and who has gone down with the water.
+    public const int Version = 7;
     private const int JourneyMagic = 0x594a4753, PlaceMagic = 0x4c504753;
     private const int Limit = 64 << 20;
 
@@ -209,6 +212,7 @@ public static class JourneyFile
             w.Write(p.Below);
         }
         Block(w, j.Origin ?? []);
+        Block(w, j.Strand?.Save() ?? []);
         Block(w, j.Player);
         if (j.Phase != Passage.Here) { Block(w, j.Air!); return; }
         Block(w, WritePlace(j.Here!));
@@ -224,6 +228,20 @@ public static class JourneyFile
     {
         using var r = Open(JourneyMagic, data, out _);
         return r.ReadInt64();
+    }
+
+    /// <summary>The visits that a generation needs, without opening the land in it.</summary>
+    public static HashSet<Guid> Names(byte[] data)
+    {
+        using var r = Open(JourneyMagic, data, out int version);
+        r.BaseStream.Position += 48 + (version >= 5 ? 6 : 0);
+        HashSet<Guid> names = [];
+        for (int n = Count(r, 1000000); n > 0; n--)
+        {
+            names.Add(new Guid(r.ReadBytes(16)));
+            r.BaseStream.Position += 20 + (version >= 5 ? 1 : 0);
+        }
+        return names;
     }
 
     public static Journey Read(byte[] data)
@@ -247,6 +265,7 @@ public static class JourneyFile
         for (int i = 0; i < past.Length; i++)
             past[i] = new(new Guid(r.ReadBytes(16)), r.ReadUInt64(), (Form)r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), version >= 5 && r.ReadBoolean());
         byte[]? origin = version >= 2 ? Bytes(r) : null;
+        Strand? strand = version >= 7 ? Strand.Load(Bytes(r)) : null;
         byte[] player = Bytes(r);
         Place? here = null;
         FootingTime? feet = null;
@@ -266,6 +285,6 @@ public static class JourneyFile
         }
         else air = Bytes(r);
         End(r);
-        return new(seed, departures, from, form, side, phase, seconds, past, player, here, feet, air, origin is { Length: > 0 } ? origin : null, first, opened, below);
+        return new(seed, departures, from, form, side, phase, seconds, past, player, here, feet, air, origin is { Length: > 0 } ? origin : null, first, opened, below, strand);
     }
 }

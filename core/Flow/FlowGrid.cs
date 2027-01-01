@@ -360,6 +360,35 @@ public sealed partial class FlowGrid
         return dug;
     }
 
+    /// <summary>Solid matter that comes down with fluid, in whole units. What the fluid there cannot carry lies down at once. Returns what was added:
+    /// all of it, or nothing if the patch misses the land.</summary>
+    public long Sow(float centreX, float centreY, float radius, long units)
+    {
+        Patch patch = PatchOf(centreX, centreY, radius);
+        double total = 0;
+        for (int y = patch.Y0; y <= patch.Y1; y++)
+            for (int x = patch.X0; x <= patch.X1; x++) if (!Void(x, y) && !Outermost(x, y)) total += patch.Soft(x, y);
+        if (total <= 0 || units <= 0) return 0;
+        double soFar = 0;
+        long given = 0;
+        for (int y = patch.Y0; y <= patch.Y1; y++)
+            for (int x = patch.X0; x <= patch.X1; x++)
+            {
+                double share = patch.Soft(x, y);
+                if (share == 0 || Void(x, y) || Outermost(x, y)) continue;
+                int i = At(x, y);
+                soFar += share;
+                long upToHere = soFar >= total ? units : (long)(units * (soFar / total)), part = upToHere - given;
+                long stirred = Math.Clamp((long)((Stirs * Depth[i] - Silt[i]) * PerUnit), 0, part);
+                Silt[i] += stirred * Unit;
+                Loose[i] += (part - stirred) * Unit;
+                Ground[i] += (part - stirred) * Unit;
+                Hardness[i] = Layers.At(i, Ground[i] - Loose[i]);
+                given = upToHere;
+            }
+        return given;
+    }
+
     private Patch PatchOf(float x, float y, float radius) => new(x, y, radius,
         Math.Max(0, (int)MathF.Floor(x - radius)), Math.Min(Width - 1, (int)MathF.Ceiling(x + radius)),
         Math.Max(0, (int)MathF.Floor(y - radius)), Math.Min(Height - 1, (int)MathF.Ceiling(y + radius)));

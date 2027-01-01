@@ -287,6 +287,32 @@ public sealed class Shard(Land land, ulong seed, Form form, int tries)
         (Start, Facing) = site.Bank(seen, Start);
     }
 
+    /// <summary>Where one used to come down may lie at the bottom of a lake by now. The nearest dry place will do, and if there is none, one gets wet.</summary>
+    public void FindFoot(SeenLand seen)
+    {
+        bool Good(Vector2 p)
+        {
+            for (int k = 0; k < 4; k++)
+                if (!seen.Has(p.X + (k - 1) % 2 * 3.5f, p.Y + (k - 2) % 2 * 3.5f)) return false;
+            var (x, z) = seen.SlopeAt(p.X, p.Y);
+            if (seen.DepthAt(p.X, p.Y) > 0.35f || x * x + z * z > 0.6f) return false;
+            foreach (Fall f in Land.Falls) if (Vector2.Distance(p, new(f.X, f.Y)) < f.Radius + 2.5f) return false;
+            for (int i = 0; i < seen.Sinkers; i++)
+                if (seen.SinkerAt(i) is { Gone: false } s && Vector2.Distance(p, new(s.At.X, s.At.Z)) < s.Radius + 1.2f) return false;
+            return true;
+        }
+        if (Good(Start)) return;
+        for (int k = 1; k < 900; k++)
+        {
+            var (sin, cos) = MathF.SinCos(k * 2.399963f);
+            Vector2 p = Start + new Vector2(sin, cos) * (1.5f * MathF.Sqrt(k));
+            if (!Good(p)) continue;
+            Vector2 to = Landmark.At - p;
+            (Start, Facing) = (p, to.LengthSquared() > 1f ? MathF.Atan2(to.X, to.Y) : Facing);
+            return;
+        }
+    }
+
     /// <summary>The same, but with another copy of its land.</summary>
     public Shard With(Land copy) => new(copy, Seed, Form, Tries) { Landmark = Landmark, Works = Works, Aloft = Aloft, Start = Start, Facing = Facing, Haunts = Haunts, Verdict = Verdict, MostWet = MostWet };
 

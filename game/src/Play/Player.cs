@@ -63,6 +63,7 @@ public sealed partial class Player : Node3D
     /// <summary>They have left the land. While away only the air has the hands and the eye.</summary>
     public bool Away { get; private set; }
     public Descent? Air { get; }
+    public StrandView Depths { get; }
     private bool _touch;
     public int Landings { get; private set; }
 
@@ -95,6 +96,7 @@ public sealed partial class Player : Node3D
         view.Know(_likeness.Picture);
         AddChild(_traces = new Traces(view, heavens, controls, fray, _foes, Eye, _likeness));
         AddChild(_veil = new Veil(heavens));
+        AddChild(Depths = new StrandView(view, heavens, fray, controls, camera, hints.Shows));
         Travels = travels;
         if (travels)
         {
@@ -325,22 +327,23 @@ public sealed partial class Player : Node3D
         if (due > 0)
         {
             _clock -= due * (double)Body.StepSeconds;
-            bool inside = _who.Slope.Inside;
+            bool inside = _fray.Within;
             Wish wish = _controls.Hands.Wish(inside ? static stick => stick : _meant);
             if (inside || (wish.Pressed & Deeds.Depths) != 0 && _fray.CanLook && Led == null)
             {
                 wish = wish with { Move = _controls.Hands.Stick };
+                _fray.Still = _view.CanCopy;
                 for (int i = 0; i < due; i++, wish = wish.Again)
                 {
                     _fray.Inward(wish);
-                    if (!_who.Slope.Inside) break;
+                    if (!_fray.Within) break;
                 }
-                if (inside != _who.Slope.Inside)
+                if (inside != _fray.Within)
                 {
-                    _view.Held = _who.Slope.Inside;
+                    _view.Held = _fray.Within;
                     _hints.Within();
                 }
-                _hints.Visible = !_who.Slope.Inside;
+                _hints.Visible = !_fray.Within;
                 Laps.Lap(0);
                 return;
             }
@@ -358,7 +361,7 @@ public sealed partial class Player : Node3D
                 }
                 if (Travels)
                 {
-                    if (!_who.Slope.Returning) does = _fray.Origin.Hands(does, Body,
+                    if (!_who.Slope.Returning && !_fray.Tackle.Returning) does = _fray.Origin.Hands(does, Body,
                         _fray.Guardian?.Engaged == true ? 0 : _fray.Nearest);
                     if (_fray.Origin.Aloft)
                     {

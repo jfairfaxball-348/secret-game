@@ -136,6 +136,14 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
         Weigh();
     }
 
+    /// <summary>So much goes into a knot, or comes out of one. Only while nobody steps the land.</summary>
+    internal void Pass(long units)
+    {
+        if (_carried + units < 0 || _carried + units > _most) throw new ArgumentOutOfRangeException(nameof(units));
+        _seen = _carried += units;
+        Weigh();
+    }
+
     /// <summary>How much came with the last step's drawing, as a share of what was wanted. Nothing, if there was nothing to draw.</summary>
     public float Came { get; private set; }
     private float _came;

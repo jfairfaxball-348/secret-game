@@ -49,13 +49,44 @@ public sealed class Journal(string directory)
         return place;
     }
 
-    public void Store(Visit visit, Place place) => Atomic(FileOf(visit), JourneyFile.WritePlace(place), false);
+    private readonly HashSet<Guid> _fresh = [];
+
+    /// <summary>Writes a visit that no generation names yet. Until one does, nobody may sweep it away.</summary>
+    public void Store(Visit visit, Place place)
+    {
+        lock (_fresh) _fresh.Add(visit.Id);
+        Atomic(FileOf(visit), JourneyFile.WritePlace(place), false);
+    }
 
     public void Save(Journey j)
     {
         long serial = checked(_serial + 1);
         Atomic(Slot(serial), JourneyFile.Write(j, serial), true);
         _serial = serial;
+        lock (_fresh) foreach (Visit p in j.Past) _fresh.Remove(p.Id);
+    }
+
+    /// <summary>Takes away the visits that nothing leads to any more. Each of the four generations may still be needed, and so may whatever was written since the last.
+    /// If one of them cannot be read, nobody knows what it needed, and everything stays. Only the writer may call this, between two of its pages.</summary>
+    public int Sweep(Visit[] now)
+    {
+        if (!Directory.Exists(directory)) return 0;
+        HashSet<Guid> needed = [.. now.Select(p => p.Id)];
+        try
+        {
+            for (int i = 0; i < 4; i++) if (File.Exists(Slot(i))) needed.UnionWith(JourneyFile.Names(File.ReadAllBytes(Slot(i))));
+        }
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException or NotSupportedException) { return 0; }
+        int gone = 0;
+        foreach (string file in Directory.GetFiles(directory))
+        {
+            string name = Path.GetFileName(file);
+            if (!name.EndsWith(".dat") && !name.EndsWith(".dat.new") || !Guid.TryParseExact(name[..name.IndexOf('.')], "N", out Guid id) || needed.Contains(id)) continue;
+            lock (_fresh) if (_fresh.Contains(id)) continue;
+            File.Delete(file);
+            gone++;
+        }
+        return gone;
     }
 
     private void Atomic(string file, byte[] bytes, bool replace)

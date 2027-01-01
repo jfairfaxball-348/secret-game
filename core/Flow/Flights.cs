@@ -11,6 +11,8 @@ public struct Lump
     public float Radius;
     /// <summary>In seconds.</summary>
     public float Age;
+    /// <summary>It never falls faster than this, in m/s, if it is above zero.</summary>
+    public float Most;
 }
 
 /// <summary>Where some of it came down, for whoever shows it.</summary>
@@ -70,10 +72,10 @@ public sealed class Flights(Land land)
     }
 
     /// <summary>Throws some fluid. Returns what was thrown, which is all of it.</summary>
-    public long Throw(Vector3 from, Vector3 speed, float radius, long units)
+    public long Throw(Vector3 from, Vector3 speed, float radius, long units, float most = 0f)
     {
         if (units <= 0) return 0;
-        All.Add(new Lump { At = from, Speed = speed, Units = units, Radius = radius });
+        All.Add(new Lump { At = from, Speed = speed, Units = units, Radius = radius, Most = most });
         return units;
     }
 
@@ -91,8 +93,9 @@ public sealed class Flights(Land land)
             Lump l = All[i];
             Vector3 to = l.At + l.Speed * dt - new Vector3(0f, 0.5f * pull * dt * dt, 0f);
             l.Speed.Y -= pull * dt;
+            if (l.Most > 0f) l.Speed.Y = MathF.Max(l.Speed.Y, -l.Most);
             l.Age += dt;
-            if (Caught(ref l, ref to) || Drunk(ref l, ref to) || Lands(l, to)) continue;
+            if (Caught(ref l, ref to) || Drunk(ref l, ref to) || !High(l) && Lands(l, to)) continue;
             if (to.Y < Lost) { LostUnits += l.Units; continue; }
             l.At = to;
             All[left++] = l;
@@ -101,6 +104,9 @@ public sealed class Flights(Land land)
         All.RemoveRange(left, All.Count - left);
         Catchers.Clear();
     }
+
+    /// <summary>What comes from above is nowhere near the ground at first. Nobody need look.</summary>
+    private static bool High(in Lump l) => l.Most == Fall.Fast && l.Age < 0.5f * Fall.High / Fall.Fast;
 
     private bool Lands(in Lump l, Vector3 to)
     {
@@ -177,6 +183,7 @@ public sealed class Flights(Land land)
         {
             foreach (float v in (ReadOnlySpan<float>)[l.At.X, l.At.Y, l.At.Z, l.Speed.X, l.Speed.Y, l.Speed.Z, l.Radius, l.Age]) mix(BitConverter.SingleToUInt32Bits(v));
             mix((ulong)l.Units);
+            if (l.Most > 0f) mix(BitConverter.SingleToUInt32Bits(l.Most));
         }
         mix((ulong)LostUnits);
     }

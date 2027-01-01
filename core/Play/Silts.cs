@@ -105,6 +105,9 @@ public sealed class Silts
         _until = 155;
     }
 
+    /// <summary>Whether what goes over the rim there takes somebody with it.</summary>
+    internal bool Sings(Vector2 rim) => false;
+
     private bool Room(Vector2 at, float radius)
     {
         foreach (var b in _banks)

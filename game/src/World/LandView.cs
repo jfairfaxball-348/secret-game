@@ -203,7 +203,8 @@ public sealed partial class LandView : Node3D, IShows
         }
         _handles = Array.ConvertAll(_materials, m => m.GetRid());
         sides.SetShaderParameter("stone", _stone);
-        AddChild(_sides = new MeshInstance3D { Mesh = SideMesh(staged.Stone.GetWidth()), MaterialOverride = sides, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+        Columns = staged.Stone.GetWidth();
+        AddChild(_sides = new MeshInstance3D { Mesh = SideMesh(Columns), MaterialOverride = sides, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
         for (int t = 0; t < Tiles * Tiles; t++)
         {
             // The land's shadow on itself comes from Shade, at a tenth of the price.
@@ -284,6 +285,16 @@ public sealed partial class LandView : Node3D, IShows
             _knocksNext.Add(k);
             if (k.Wet && !k.Together) _spray.Splash(new Vector2(k.At.X, k.At.Z), k.Radius * 1.05f, 2f + 0.28f * k.Hard, 20 + (int)(9f * k.Hard * k.Radius));
         }
+    }
+
+    /// <summary>The shape in which every land broke off. Where its corners are is in a picture with so many columns.</summary>
+    public Mesh Sides => _sides.Mesh;
+    public int Columns { get; }
+
+    /// <summary>Whether it is seen from so far that somebody else draws what falls from it and on it.</summary>
+    public bool Distant
+    {
+        set => _falls.Visible = _spray.Visible = !value;
     }
 
     /// <summary>Lets the fluid know somebody by this picture. See likeness.gdshaderinc.</summary>

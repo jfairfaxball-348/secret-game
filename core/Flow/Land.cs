@@ -20,6 +20,8 @@ public sealed class Land
     public readonly List<Spring> Springs = [];
     public readonly List<Drain> Drains = [];
     public readonly List<Remnant> Remains = [];
+    /// <summary>What comes down here from other lands. Change it only between two steps.</summary>
+    public readonly List<Fall> Falls = [];
     /// <summary>Whatever stands on this land, or hangs over it, and holds weight of its own.</summary>
     public readonly Sinkers Sinkers;
     /// <summary>Fluid that has been thrown and is still in the air.</summary>
@@ -30,6 +32,9 @@ public sealed class Land
     public long DrawnUnits { get; internal set; }
     public long SprungUnits { get; internal set; }
     public long DrainedUnits { get; internal set; }
+    /// <summary>What has come from above, fluid and solid. The fluid is in the air at first, and poured where it lands.</summary>
+    public long RainedUnits { get; internal set; }
+    public long RainedSiltUnits { get; internal set; }
 
     public Land(FlowGrid grid)
     {
@@ -125,10 +130,23 @@ public sealed class Land
         foreach (Drain d in Drains)
             if (!Sinkers.Stop(d)) DrainedUnits += Grid.Draw(CellX(d.X), CellY(d.Y), Cells(d.Radius), d.UnitsPerStep);
         foreach (Remnant site in Remains) site.Step(this);
+        foreach (Fall f in Falls)
+        {
+            long units = Fall.Part(f.Units, Grid.Steps), silt = Fall.Part(f.Silt, Grid.Steps);
+            if (units > 0) Rain(f.X, f.Y, f.Radius, units);
+            if (silt > 0) RainedSiltUnits += Grid.Sow(CellX(f.X), CellY(f.Y), Cells(f.Radius), silt);
+        }
         Flights.Step();
         Sinkers.Block();
         Grid.Step();
         Sinkers.Step();
+    }
+
+    /// <summary>So much begins to come down there from far above. Whatever is in the way gets it.</summary>
+    public void Rain(float x, float y, float radius, long units)
+    {
+        float top = GroundAt(x, y) + DepthAt(x, y) + Fall.High;
+        RainedUnits += Flights.Throw(new Vector3(x, top, y), new Vector3(0f, -Fall.Fast, 0f), radius, units, Fall.Fast);
     }
 
     /// <summary>A rate in cubic metres a second, as units a step.</summary>
@@ -149,6 +167,17 @@ public sealed class Land
         }
         Sinkers.Mix(Mix);
         Flights.Mix(Mix);
+        if (Falls.Count > 0 || RainedUnits != 0)
+        {
+            foreach (Fall f in Falls)
+            {
+                foreach (float v in (ReadOnlySpan<float>)[f.X, f.Y, f.Radius, f.Sings ? 1f : 0f]) Mix(BitConverter.SingleToUInt32Bits(v));
+                Mix((ulong)f.Units);
+                Mix((ulong)f.Silt);
+            }
+            Mix((ulong)RainedUnits);
+            Mix((ulong)RainedSiltUnits);
+        }
         return h;
     }
 }

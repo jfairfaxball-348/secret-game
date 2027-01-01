@@ -25,7 +25,8 @@ public static class LandFile
     // 5: the measures of the owner at the instant of each loss.
     // 6: pressures and displacements still due after a sinker hits.
     // 7: the signs and fittings in the fired clay.
-    public const ushort Version = 7;
+    // 8: what comes down from other lands, its books, and how fast a lump may fall.
+    public const ushort Version = 8;
     private const int HeadLength = 16;
     private const float PerFine = 256f;
     private static ReadOnlySpan<byte> Magic => "SGLD"u8;
@@ -57,6 +58,10 @@ public static class LandFile
         buffer.DrawnUnits = land.DrawnUnits;
         buffer.SprungUnits = land.SprungUnits;
         buffer.DrainedUnits = land.DrainedUnits;
+        buffer.RainedUnits = land.RainedUnits;
+        buffer.RainedSiltUnits = land.RainedSiltUnits;
+        buffer.Falls.Clear();
+        buffer.Falls.AddRange(land.Falls);
         buffer.Springs.Clear();
         buffer.Springs.AddRange(land.Springs);
         buffer.Drains.Clear();
@@ -137,6 +142,7 @@ public static class LandFile
         {
             foreach (float v in (ReadOnlySpan<float>)[l.At.X, l.At.Y, l.At.Z, l.Speed.X, l.Speed.Y, l.Speed.Z, l.Radius, l.Age]) w.Write(v);
             w.Write(l.Units);
+            w.Write(l.Most);
         }
         w.Write(land.Remains.Count);
         foreach (Remnant site in land.Remains)
@@ -146,6 +152,10 @@ public static class LandFile
             w.Write(site.Marks.Code);
         }
         g.WritePending(w);
+        w.Write(land.RainedUnits);
+        w.Write(land.RainedSiltUnits);
+        w.Write((ushort)land.Falls.Count);
+        foreach (Fall f in land.Falls) { w.Write(f.X); w.Write(f.Y); w.Write(f.Radius); w.Write(f.Units); w.Write(f.Silt); w.Write(f.Sings); }
     }
 
     /// <summary>These are not whole numbers, so they are written bit by bit as they are.</summary>
@@ -208,7 +218,7 @@ public static class LandFile
             land.Flights.All.Add(new Lump
             {
                 At = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), Speed = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()),
-                Radius = r.ReadSingle(), Age = r.ReadSingle(), Units = r.ReadInt64(),
+                Radius = r.ReadSingle(), Age = r.ReadSingle(), Units = r.ReadInt64(), Most = version >= 8 ? r.ReadSingle() : 0f,
             });
         if (version >= 4)
             for (int i = r.ReadInt32(); i > 0; i--)
@@ -219,6 +229,11 @@ public static class LandFile
                 land.Remains.Add(site);
             }
         if (version >= 6) g.ReadPending(r);
+        if (version >= 8)
+        {
+            (land.RainedUnits, land.RainedSiltUnits) = (r.ReadInt64(), r.ReadInt64());
+            for (int n = r.ReadUInt16(); n > 0; n--) land.Falls.Add(new Fall(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadInt64(), r.ReadInt64(), r.ReadBoolean()));
+        }
         if (r.BaseStream.Position != r.BaseStream.Length) throw new InvalidDataException("Unexpected land data.");
         return land;
     }

@@ -24,13 +24,14 @@ function Take-Option([string]$name, [string]$default) {
 }
 
 function Resolve-Load {
-    # The engine runs in its own folder, so --load=NAME becomes a full path. NAME is looked for here and in captures.
+    # The engine runs in its own folder, so --load=NAME becomes a full path. NAME is looked for here and in captures. The same for --strand=NAME.
     $script:rest = @(foreach ($o in $script:rest) {
-        if (-not $o.StartsWith('--load=')) { $o; continue }
-        $name = $o.Substring(7)
-        $found = @($name, (Join-Path $Captures $name), (Join-Path $Captures "$name.land")) | Where-Object { Test-Path $_ -PathType Leaf } | Select-Object -First 1
-        if (-not $found) { Fail "there is no saved land called $name" 2 }
-        "--load=$((Resolve-Path $found).Path)"
+        if ($o -notmatch '^--(load|strand)=(.*)$') { $o; continue }
+        $kind, $name = $Matches[1], $Matches[2]
+        $ending = if ($kind -eq 'load') { 'land' } else { 'strand' }
+        $found = @($name, (Join-Path $Captures $name), (Join-Path $Captures "$name.$ending")) | Where-Object { Test-Path $_ -PathType Leaf } | Select-Object -First 1
+        if (-not $found) { Fail "there is no saved $ending called $name" 2 }
+        "--$kind=$((Resolve-Path $found).Path)"
     })
 }
 
@@ -352,6 +353,13 @@ switch ($command) {
     'banks' {
         Build-Kit
         & $KitExe banks @rest; exit $LASTEXITCODE
+    }
+    'strand' {
+        # .\sg strand [--seed=1] [--lands=8] [--save=NAME]
+        # NAME goes to captures\NAME.strand. A staged run opens that with --strand=NAME --record=N.
+        Build-Kit
+        New-Item -ItemType Directory -Force $Captures | Out-Null
+        & $KitExe strand $Captures @rest; exit $LASTEXITCODE
     }
     'slope' {
         Build-Kit

@@ -71,7 +71,7 @@ public sealed partial class PlayScene : Node3D
         _options = options;
         _first = Task.Run(First);
         if (Travels) Crossing = new Crossing(options.Seed, Heavens.Towards, options.Book, options.Has("pulse"),
-            options.Has("sounding") && !options.Opening);
+            options.Has("sounding") && !options.Opening, options.Has("strand") ? options.Text("strand", "") : null);
         _view = options.Numbers("view");
         _side = options.Numbers("side");
         _near = options.Text("near", "").Split('/', StringSplitOptions.RemoveEmptyEntries)
@@ -185,6 +185,7 @@ public sealed partial class PlayScene : Node3D
         if (Crossing != null)
         {
             (Crossing.View, Crossing.Player, Crossing.Exact) = (View, Player, View.Exact);
+            if (Player != null) Player.Depths.Vistas = Crossing.Vistas;
             Crossing.Drop = _options.Number("drop", 0f);
             Crossing.Route = _options.Text("route", _options.Has("bot") ? "102" : "");
             if (_options.Has("drop") && (!(Crossing.Drop >= Dive.Shortest) || Crossing.Drop > 6000f))

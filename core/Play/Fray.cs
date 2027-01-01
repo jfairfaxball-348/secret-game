@@ -58,24 +58,8 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     public bool Lost => who.Body.Stance == Stance.Cast;
     public Sounder? Guardian { get; private set; }
     public bool CanLook => Guardian?.Engaged != true && !Origin.Alone && !Origin.Aloft && who.Body.Stance == Stance.Stand &&
-        who.Body.Lost <= 0 && who.Reels <= 0 && !who.Swing.Busy && who.Choice == 0 && Nearest > 9f && who.Slope.Total > 0;
+        who.Body.Lost <= 0 && who.Reels <= 0 && !who.Swing.Busy && who.Choice == 0 && Nearest > 9f;
 
-    // The body waits exactly where we left it. Do not ask a second set of
-    // hands, or let a press here spend anything in the world outside.
-    public bool Inward(in Wish wish)
-    {
-        Slope slope = who.Slope;
-        if ((wish.Pressed & Deeds.Depths) != 0)
-        {
-            if (slope.Inside) slope.Close(wish);
-            else if (CanLook) slope.Open(Origin.Original.Code);
-            else return false;
-            return true;
-        }
-        if (!slope.Inside) return false;
-        slope.Step(wish);
-        return true;
-    }
     /// <summary>How far away the nearest of the others is who is awake, in metres. Very far if there is nobody.</summary>
     public float Nearest
     {
@@ -122,6 +106,9 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         _swept.Clear();
         (_sweep, _began, _fallen) = (-1, _time - 9f, 0f);
         who.Others.Clear();
+        if (Strand.All.Count > 0 || other.Falls.Count > 0) { Strand.Feed(other, luck); _fed = Strand.Changes; }
+        Rim.Forget();
+        Tackle.Arrive(Strand, luck);
         who.Exchange.Enter(other);
     }
 
@@ -152,6 +139,8 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             _clay = null;
         }
         SettleHands();
+        Feed();
+        Rim.Look(land);
         Origin.Rain(land);
         who.Exchange.HandOver();
         foreach (Foe foe in Foes) foe.Exchange.HandOver();
@@ -185,7 +174,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         foreach (Foe foe in Foes) foe.Exchange.Gouts.Clear();
         _time += Dt;
         who.Hidden = Origin.Alone;
-        var outside = who.Slope.Outside(wish);
+        var outside = Tackle.Outside(who.Slope.Outside(wish));
         // With no foes, Showing can supply its own partner for a demonstration.
         if (Foes.Count != 0)
         {

@@ -59,14 +59,14 @@ public sealed class Playing
     /// <summary>A thirtieth of a second.</summary>
     public void Step(Wish wish)
     {
-        if (Who.Slope.Inside || (wish.Pressed & Deeds.Depths) != 0 && Fray.CanLook)
+        if (Fray.Within || (wish.Pressed & Deeds.Depths) != 0 && Fray.CanLook)
         {
             // Opening and closing both own the whole input frame. No order,
             // interpolation or extra body steps sneak through on release.
             for (int i = 0; i < Between; i++, wish = wish.Again)
             {
                 Fray.Inward(wish);
-                if (!Who.Slope.Inside) break;
+                if (!Fray.Within) break;
             }
             return;
         }
@@ -84,16 +84,16 @@ public sealed class Playing
         Before();
         for (int i = 0; i < Between; i++)
         {
-            bool inside = Who.Slope.Inside;
+            bool inside = Fray.Within;
             if (!inside) Seen.Blend = (i + 1f) / Between;
             Fray.Step(decide());
-            if (inside && !Who.Slope.Inside) break;
+            if (inside && !Fray.Within) break;
         }
     }
 
     private void Before()
     {
-        if (Who.Slope.Inside) return;
+        if (Fray.Within) return;
         Fray.HandOver();
         Fray.Act();
         Land.Step();
@@ -111,7 +111,7 @@ public sealed class Playing
     {
         get
         {
-            long sum = Exchange.Carried + Fray.Carried + Land.Grid.FluidUnits() + Land.Flights.Units + Land.Flights.LostUnits + Land.Sinkers.LostUnits + Land.Grid.SpilledUnits + Land.DrainedUnits - Land.SprungUnits;
+            long sum = Exchange.Carried + Fray.Carried + Land.Grid.FluidUnits() + Land.Flights.Units + Land.Flights.LostUnits + Land.Sinkers.LostUnits + Land.Grid.SpilledUnits + Land.DrainedUnits - Land.SprungUnits - Land.RainedUnits;
             foreach (Sinker s in Land.Sinkers.All) sum += s.Held;
             return sum;
         }

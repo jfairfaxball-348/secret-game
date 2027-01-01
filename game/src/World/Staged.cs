@@ -99,17 +99,6 @@ public sealed class Staged
     private static Image Of(int wide, int high, ReadOnlySpan<byte> bytes) => Image.CreateFromData(wide, high, false, Image.Format.Rgbaf, bytes);
 
     /// <summary>The rock itself: red is how hard each band is, green a tone of its own.</summary>
-    private static Image LayerPicture(Layers layers)
-    {
-        var image = new float[2 * Core.Flow.Layers.Bands];
-        float tone = 0.5f;
-        for (int i = 0; i < Core.Flow.Layers.Bands; i++)
-        {
-            uint h = (uint)i * 2654435761u;
-            bool same = i > 0 && MathF.Abs(layers.Hardness[i] - layers.Hardness[i - 1]) < 0.01f;
-            if (!same) tone = (h >> 16) / 65535f;
-            (image[2 * i], image[2 * i + 1]) = (layers.Hardness[i], tone);
-        }
-        return Image.CreateFromData(Core.Flow.Layers.Bands, 1, false, Image.Format.Rgf, MemoryMarshal.AsBytes(image.AsSpan()));
-    }
+    private static Image LayerPicture(Layers layers) =>
+        Image.CreateFromData(Core.Flow.Layers.Bands, 1, false, Image.Format.Rgf, MemoryMarshal.AsBytes(Vista.Tones(layers).AsSpan()));
 }

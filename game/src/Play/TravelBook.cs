@@ -27,6 +27,8 @@ internal sealed class TravelBook(string path, bool pulse)
     public double Began { get; private set; }
     public int Writes { get; private set; }
     public int Visits => _past.Length;
+    /// <summary>How many files have been taken away.</summary>
+    public int Swept { get; private set; }
     public Journey? Open()
     {
         Journey? j = _journal.Open();
@@ -42,6 +44,8 @@ internal sealed class TravelBook(string path, bool pulse)
     {
         if (!pulse) return;
         bool air = j.Air != null;
+        if (!air && !player.Fray.Strand.Save().AsSpan().SequenceEqual((j.Strand ?? new()).Save()))
+            throw new InvalidDataException("The resume changed the strand.");
         if (j.Origin != null && !player.Fray.Origin.Save().AsSpan().SequenceEqual(j.Origin))
             throw new InvalidDataException("The resume changed the opening.");
         int layout = BitConverter.ToInt32(air ? j.Player : j.Here!.People);
@@ -72,6 +76,24 @@ internal sealed class TravelBook(string path, bool pulse)
     {
         Task previous = _writing;
         _writing = Task.Run(async () => { await previous.ConfigureAwait(false); write(); });
+    }
+
+    /// <summary>When this is over, everything that has been left so far can be opened again. Ask for it on the main thread.</summary>
+    public Task Kept => _writing;
+
+    /// <summary>A land that went on by itself is written anew, and the older one stays until no generation leads there. Any thread may do that.</summary>
+    public Visit Renew(Visit was, Place place)
+    {
+        var visit = was with { Id = Guid.NewGuid(), Sites = place.Shard.Land.Remains.Count };
+        _journal.Store(visit, place);
+        return visit;
+    }
+
+    /// <summary>From now on these are the lands that one has been to.</summary>
+    public void Renewed(Visit[] past)
+    {
+        _past = past;
+        _immediate = true;
     }
 
     public void Leave(Shard shard, Player player, int which, bool below)
@@ -118,9 +140,14 @@ internal sealed class TravelBook(string path, bool pulse)
         }
         var page = new Journey(seed, which, from, form, side, phase, Seconds, _past,
             flight == null ? player.Save(false) : _departure!, here, time, player.Air?.Flight != null ? player.Air.Save() : null,
-            player.Fray.Origin.Save(), first, opened, below);
-        Queue(() => _journal.Save(page));
-        Writes++;
+            player.Fray.Origin.Save(), first, opened, below, player.Fray.Strand.Copy());
+        // Long before the disk is full of lands that nothing leads to any more.
+        bool sweeps = ++Writes % 20 == 0;
+        Queue(() =>
+        {
+            _journal.Save(page);
+            if (sweeps) Swept += _journal.Sweep(page.Past);
+        });
         if (final) Finish();
     }
 }
