@@ -57,21 +57,21 @@ public sealed partial class Stream : MeshInstance3D
     public void Step()
     {
         Span<float> to = MemoryMarshal.Cast<byte, float>(_bytes.AsSpan());
-        int row = (int)(_grid.Steps % Rows);
+        int row = (int)(_grid.Watched % Rows);
         if (_next.Flow > 0f)
         {
             // A rope that has just begun must not reach back to where the last one was.
-            if (_grid.Steps - _lastFlow > 1) for (int k = 0; k < Rows; k++) Put(to, k, _next with { Flow = 0f });
-            _lastFlow = _grid.Steps;
+            if (_grid.Watched - _lastFlow > 1) for (int k = 0; k < Rows; k++) Put(to, k, _next with { Flow = 0f });
+            _lastFlow = _grid.Watched;
         }
         else if (_written >= 0)
         {
             // Goes on from where it ended, with nothing in it.
-            int last = (int)((_grid.Steps + Rows - 1) % Rows);
+            int last = (int)((_grid.Watched + Rows - 1) % Rows);
             _next = (new Vector3(to[4 * last], to[4 * last + 1], to[4 * last + 2]), new Vector3(to[4 * (Rows + last)], to[4 * (Rows + last) + 1], to[4 * (Rows + last) + 2]), 0f, to[4 * (Rows + last) + 3]);
         }
         Put(to, row, _next);
-        _written = _grid.Steps;
+        _written = _grid.Watched;
         _next.Flow = 0f;
     }
 
@@ -84,11 +84,11 @@ public sealed partial class Stream : MeshInstance3D
 
     public void Send()
     {
-        Visible = _grid.Steps - _lastFlow < Rows;
+        Visible = _grid.Watched - _lastFlow < Rows;
         if (!Visible) return;
         _image.SetData(Rows, 2, false, Image.Format.Rgbaf, _bytes);
         _picture.Update(_image);
-        _material.SetShaderParameter(Latest, (int)(_grid.Steps % Rows));
+        _material.SetShaderParameter(Latest, (int)(_grid.Watched % Rows));
     }
 
     /// <param name="now">Seconds of the land's clock.</param>

@@ -51,7 +51,7 @@ public sealed partial class Cataracts : MultiMeshInstance3D
         Look();
     }
 
-    private float Now => _land.Grid.Steps * _land.Grid.Settings.StepSeconds;
+    private float Now => _land.Grid.Watched * _land.Grid.Settings.StepSeconds;
 
     private void Look()
     {
@@ -99,7 +99,7 @@ public sealed partial class Cataracts : MultiMeshInstance3D
             if (!c.Runs || now - c.Began < 112f / Fall.Fast) continue;
             float flow = Flow(c.What);
             _drift.Churned(_land.CellX(c.What.X), _land.CellY(c.What.Y), c.What.Radius * 1.05f / cell, 0.40f);
-            if (_land.Grid.Steps % 2 == i % 2) _spray.Splash(c.What.X, c.What.Y, c.What.Radius * 1.2f, 2.6f + 0.9f * MathF.Min(MathF.Sqrt(flow), 2.4f), 1 + (int)MathF.Min(1.4f * flow, 5f));
+            if (_land.Grid.Watched % 2 == i % 2) _spray.Splash(c.What.X, c.What.Y, c.What.Radius * 1.2f, 2.6f + 0.9f * MathF.Min(MathF.Sqrt(flow), 2.4f), 1 + (int)MathF.Min(1.4f * flow, 5f));
         }
     }
 

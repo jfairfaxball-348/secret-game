@@ -20,6 +20,10 @@ public sealed class Silts
     private const float Spacing = 1.25f;
     private readonly List<House> _banks = [];
     private readonly List<(Vector2 At, Gesture Did)> _recent = [];
+    /// <summary>In play one of them has a turn in so many steps of the land, and does so much at once of what is still to be done, as a share of all of it.</summary>
+    private const int Turns = 2;
+    private const float Little = 0.02f;
+    private Groundwork.Stroke? _stroke;
     private byte[]? _rest;
     private int _row, _until, _ticks;
     private Vector2? _best;
@@ -53,7 +57,8 @@ public sealed class Silts
     }
 
     /// <param name="falls">What comes down here all the time. It may bring somebody along.</param>
-    internal void Step(SeenLand land, Somebody who, bool freshOrder, IReadOnlyList<Fall>? falls = null)
+    /// <param name="lure">Whoever comes to live there wants company, if anybody is there. Otherwise this is 0 to 1 if they would rather live high up, and 0 to -1 if they would rather live low down.</param>
+    internal void Step(SeenLand land, Somebody who, bool freshOrder, IReadOnlyList<Fall>? falls = null, float lure = 0f)
     {
         Body body = who.Body;
         if ((body.Tidings & Tidings.Slammed) != 0) Remember(body.At, Gesture.Stamp);
@@ -61,7 +66,7 @@ public sealed class Silts
         if (!Awake) return;
         _ticks++;
         Vector2 feet = new(body.At.X, body.At.Z);
-        if (_banks.Count < Most) Search(land, feet);
+        if (_banks.Count < Most) Search(land, feet, lure);
         int count = 0;
         foreach (var bank in _banks)
         {
@@ -75,7 +80,7 @@ public sealed class Silts
 
     // One line a step. Ten successive quiet readings on the very same patch,
     // even for millers, who begin in the still eddy beside a fast current.
-    private void Search(SeenLand land, Vector2 feet)
+    private void Search(SeenLand land, Vector2 feet, float lure)
     {
         float z = (_row - Side / 2) * Spacing;
         for (int i = 0; i < Side; i++)
@@ -87,7 +92,7 @@ public sealed class Silts
             if (n < Wait) n++;
             if (n < Wait || _until > 0) continue;
             Vector2 at = new(x, z);
-            float cost = Vector2.DistanceSquared(at, feet);
+            float cost = lure == 0f ? Vector2.DistanceSquared(at, feet) : -lure * land.GroundAt(x, z);
             if (cost >= _cost || !Room(at, 9f)) continue;
             (_cost, _best) = (cost, at);
         }
@@ -99,7 +104,7 @@ public sealed class Silts
         _cost = float.MaxValue;
         if (land.DepthAt(pool.X, pool.Y) < 0.035f || land.SpeedAt(pool.X, pool.Y) > 0.52f) return;
         // Leave room on a populous land for a stream somebody has yet to cut.
-        if (_banks.Count >= 7 && Vector2.DistanceSquared(pool, feet) > 22 * 22) return;
+        if (lure == 0f && _banks.Count >= 7 && Vector2.DistanceSquared(pool, feet) > 22 * 22) return;
         var home = House.Shore(land, pool);
         if (!Room(home, 7.5f))
         {
@@ -118,6 +123,67 @@ public sealed class Silts
     /// <summary>Whether what goes over the rim there takes somebody with it.</summary>
     public bool Sings(Vector2 rim) => Choir.Sings(rim);
 
+    /// <summary>Nobody was there for so many hours. What all of them have had the time for since is done by <see cref="Lay"/>. Whoever has come since this was last said gets the same, and the others nothing more.</summary>
+    public void Ripen(double hours)
+    {
+        foreach (House b in _banks) b.Ripen(hours);
+    }
+
+    /// <summary>They work on the ground that they live on. Only between two steps of the land. Returns how many units were moved.</summary>
+    /// <param name="part">How much they do of what they have had the time for and not done yet, 0 to 1.</param>
+    /// <param name="guest">Somebody who is there and does not want the ground to go from under them.</param>
+    /// <param name="which">Only the one with this number does anything, if there is one. Otherwise all of them.</param>
+    public long Lay(Land land, float part, Spare? guest = null, int which = -1)
+    {
+        long moved = 0;
+        Soil? known = null;
+        List<Spare>? keeps = null;
+        for (int i = Math.Max(which, 0); i < (which < 0 ? _banks.Count : Math.Min(which + 1, _banks.Count)); i++)
+        {
+            House b = _banks[i];
+            if (b.Age < 240 || b.Ripe <= 0f) continue;
+            Soil soil = known ??= Soil.Of(land);
+            b.Plan(land, _banks, soil, keeps ??= Keeps(land, guest));
+            moved += b.Next(part, 1f, soil, keeps)?.Do(land) ?? 0;
+        }
+        return moved;
+    }
+
+    /// <summary>Whoever has gone down into a hollow of their own and stands in the fluid there steps up again. Only between two steps of the land, and only while nobody is there who may want it that way.</summary>
+    public void Mend(Land land, int which, Spare? guest = null)
+    {
+        if (which < _banks.Count && _banks[which].Mends(land)) _banks[which].Works!.Again(Keeps(land, guest).Where(k => k.At != _banks[which].Home)).Do(land);
+    }
+
+    /// <summary>Between two steps of the land, while somebody is there: whoever has the next turn goes on with what they have begun, a little at a time. So whoever comes soon enough sees it finished.</summary>
+    internal void HandOver(Land land, Vector2 guest)
+    {
+        _stroke = null;
+        long step = land.Grid.Steps;
+        if (step % Turns != 0 || (int)(step / Turns % Most) is var turn && turn >= _banks.Count) return;
+        House b = _banks[turn];
+        if (b.Works == null || b.Ripe <= 0f || Soil.Of(land) is var soil && !b.Wants(soil)) return;
+        Spare? feet = land.Has(guest.X, guest.Y) ? new(guest, land.GroundAt(guest.X, guest.Y), 1.5f) : null;
+        _stroke = b.Next(1f, Little, soil, Keeps(land, feet));
+        // And when that is done there is a little more on top of where they live.
+        if (!b.Wants(soil)) b.Load();
+    }
+
+    /// <summary>On the thread of the land, before its next step.</summary>
+    internal void Act(Land land) => _stroke?.Do(land);
+
+    /// <summary>Everything whose ground has to stay as it is.</summary>
+    private List<Spare> Keeps(Land land, Spare? guest)
+    {
+        List<Spare> keeps = [];
+        void Leave(Vector2 at, float radius) { if (land.Has(at.X, at.Y)) keeps.Add(new(at, land.GroundAt(at.X, at.Y), radius)); }
+        foreach (House other in _banks) if (!other.Sings) Leave(other.Home, 1.4f);
+        foreach (Remnant site in land.Remains) Leave(new(site.At.X, site.At.Z), 1.6f);
+        foreach (Sinker pot in land.Sinkers.All) if (!pot.Gone) Leave(new(pot.At.X, pot.At.Z), pot.Radius + 0.4f);
+        if (guest is { } who) keeps.Add(who);
+        return keeps;
+    }
+
     private bool Room(Vector2 at, float radius)
     {
         foreach (var b in _banks)
@@ -127,7 +193,8 @@ public sealed class Silts
     }
 
     /// <param name="choir">Whether this is from a time when there was one.</param>
-    internal void Keep(Fields s, bool choir = true)
+    /// <param name="grows">And whether it is from a time when they made something of their ground.</param>
+    internal void Keep(Fields s, bool choir = true, bool grows = true)
     {
         s.List(_recent, a => (s.Value(a.At), s.Value(a.Did)));
         if (_recent.Count > 24) throw new InvalidDataException("Too many memories.");
@@ -141,7 +208,7 @@ public sealed class Silts
         for (int i = 0; i < many; i++)
         {
             if (s.Reading) _banks.Add(new(default, default, i));
-            _banks[i].Keep(s, choir);
+            _banks[i].Keep(s, choir, grows);
             if (s.Reading) Count += _banks[i].Count;
         }
         if (choir) Choir.Keep(s);
@@ -197,6 +264,65 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
     public float Deep { get; private set; }
     public float Turn { get; private set; }
     public int Scattered { get; private set; }
+
+    /// <summary>How much of what they can make of their ground they have had the time for, 0 to 1. It only goes on while nobody is there.</summary>
+    public float Ripe { get; private set; }
+    /// <summary>What they have made of it so far. Whoever lives in another way after all leaves it as it is and begins something else.</summary>
+    public Groundwork? Works { get; private set; }
+
+    /// <summary>What they would make of it by the way they live now.</summary>
+    /// <param name="soil">Nobody builds high where the ground is soaked. And the many make a field only where enough of it stands. Otherwise they gather it in one deep pool.</param>
+    internal Shape Shapes(Soil soil) => !Sings ? Life == Life.Watch && !soil.Holds ? Shape.Yard : (Shape)Life : _rush >= 2f ? Shape.Race : soil.Stands ? Shape.Mirror : Shape.Basin;
+    /// <summary>Whether that is what they have begun. Whoever is one of the many goes on with any of theirs, and whoever has nothing but a mound or a hollow stays there.</summary>
+    private bool Goes(Groundwork works) => Sings ? works.Kind is Shape.Race or Shape.Mirror or Shape.Basin : works.Kind == (Shape)Life || works.Kind is Shape.Yard or Shape.Hollow;
+    /// <summary>Whether they have had their share of the time that nobody was there, and whether they have looked in it for something that suits the land better.</summary>
+    private bool _aged, _looked;
+
+    internal void Ripen(double hours)
+    {
+        if (_aged || hours <= 0) return;
+        (_aged, _looked) = (true, false);
+        if (Works is { } works && !Goes(works)) (Works, Ripe) = (null, 0f);
+        Ripe = Lands.Away.Ripen(Ripe, hours);
+        Loads = Math.Max(Loads, (int)Math.Min(3 * Courses, Loads + 30 * hours));
+    }
+
+    /// <summary>Only what is there already is gone on with in play. So a place for it is looked for while nobody is there.</summary>
+    internal void Plan(Land land, IReadOnlyList<House> banks, Soil soil, IReadOnlyList<Spare> keeps)
+    {
+        // Where it all runs through they go down, as soon as nothing is heaped up under them any more. And once the ground is firm again nobody stays down there.
+        if (soil.Runs && !Sings && !_looked && Works is not { Heaped: > 0.02f } and not { Kind: Shape.Hollow })
+        {
+            _looked = true;
+            if (Groundwork.Sink(land, this, banks, keeps) is { } hollow) Works = hollow;
+        }
+        else if (soil.Holds && Works is { Kind: Shape.Hollow }) Works = null;
+        // The many may have begun with a pool before it had run full there. Once enough of it stands they make a field of it after all.
+        if (Sings && !_looked && Works is { Kind: Shape.Basin } && Shapes(soil) == Shape.Mirror)
+        {
+            _looked = true;
+            if (Groundwork.Of(land, this, banks, soil) is { } field) Works = field;
+        }
+        Works ??= Groundwork.Of(land, this, banks, soil);
+        Works?.Tend(land, this, banks, soil);
+    }
+
+    /// <summary>The many live in the fluid, and have nothing heaped up under them.</summary>
+    private float High(Soil soil) => Sings ? 0f : soil.Firm;
+    internal bool Wants(Soil soil) => Ripe > 0f && Works is { } works && Goes(works) && works.Wants(Ripe, soil, High(soil));
+
+    internal bool Mends(Land land) => !Sings && Works is { Kind: Shape.Hollow, Laid: > 0f } && land.DepthAt(home.X, home.Y) > Groundwork.Wet;
+
+    /// <summary>The next piece of their work, if there is anything left to do.</summary>
+    internal Groundwork.Stroke? Next(float part, float most, Soil soil, IReadOnlyList<Spare> keeps)
+    {
+        if (!Wants(soil) || Works is not { } works) return null;
+        float high = High(soil);
+        // Their own place they may change as they like, only not into a stream.
+        return works.Next(Ripe, part, most, soil, high, keeps.Where(k => k.At != home || works.Kind == Shape.Race && high <= 0f && works.Heaped <= 0f));
+    }
+
+    internal void Load() => Loads = Math.Min(Loads + 1, Math.Max(Loads, 3 * Courses));
 
     internal static Vector2 Direction(float turn)
     {
@@ -258,6 +384,8 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
         _rush = _age == 1 ? fast : 0.67f * _rush + 0.33f * MathF.Min(3f, fast);
         Life now = _rush >= 0.76f ? Life.Mills : deepest >= 0.78f ? Life.Wells :
             wet < 3 || high > 2.2f && wet < 29 ? Life.Watch : Life.Reeds;
+        // Whoever makes the ground what they need stays with it for as long as it is good for that, once they have done enough of it.
+        if (Works is { Laid: > 0.25f, Kind: <= Shape.Hill } works && works.Serves(land)) now = (Life)works.Kind;
         // What they were before they were flooded is not forgotten.
         if (Sings || _age > 1 && _touch > 0) return;
         if (now != _next) (_change, _next) = (0, now);
@@ -401,7 +529,7 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
     internal static float Height(SeenLand land, Vector2 p) =>
         land.GroundAt(p.X, p.Y) + Math.Max(0, land.DepthAt(p.X, p.Y) - 0.035f);
 
-    internal void Keep(Fields s, bool choir)
+    internal void Keep(Fields s, bool choir, bool grows)
     {
         home = s.Value(home); pool = s.Value(pool);
         _age = s.Value(_age); _height = s.Value(_height); _change = s.Value(_change); _next = s.Value(_next);
@@ -418,6 +546,11 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
         bool digs = s.Value(Digs != null);
         Vector2 at = s.Value(Digs ?? default);
         Digs = digs ? at : null;
+        if (!grows) return;
+        Ripe = s.Value(Ripe);
+        bool works = s.Value(Works != null);
+        Works = works ? Groundwork.Keep(s, Works) : null;
+        if (!(Ripe is >= 0f and <= 1f)) throw new InvalidDataException("Bad growth.");
     }
 }
 

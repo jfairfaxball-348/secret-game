@@ -128,10 +128,12 @@ public abstract partial class Foe
     protected void Become(Mood mood)
     {
         (Mood, Since) = (mood, 0f);
-        if (mood == Mood.Gathers) { _found.Clear(); Gathering = Tuning.Gathers.At(Exchange.Weight); }
+        if (mood == Mood.Gathers) { _found.Clear(); Gathering = Tuning.Gathers.At(Exchange.Weight) * (1f + 0.5f * _ease); }
     }
 
     protected float Gathering { get; set; } = 1f;
+    /// <summary>As <see cref="Fray.Ease"/> was in the last step.</summary>
+    private float _ease;
 
     /// <summary>Whether this blow finds somebody now for the first time.</summary>
     internal bool Finds(int whom) => _found.Add(whom);
@@ -140,6 +142,7 @@ public abstract partial class Foe
 
     internal void Step(Fray fray)
     {
+        _ease = fray.Ease;
         if (Mood == Mood.Gone)
         {
             // Only a foot remains. The channel below it still wears away.
@@ -251,6 +254,33 @@ public abstract partial class Foe
         Become(Mood.Sleeps);
     }
 
+    /// <summary>Hours have gone by, and nobody was there. Whatever it was about is forgotten, and it lies where it lay before, but not too near to whoever comes back.</summary>
+    internal void Rest(Vector2 guest, float apart)
+    {
+        if (this is Sounder || Mood == Mood.Gone) return;
+        if (Mood == Mood.Cast) { Become(Mood.Gone); return; }
+        Vector2 Place(Vector3 p) => new(p.X, p.Z);
+        bool Good(Vector2 p)
+        {
+            Ground.Look(new Vector3(p.X, 0f, p.Y));
+            return Vector2.DistanceSquared(p, guest) >= apart * apart && Ground.Has(p.X - 2f, p.Y - 2f) && Ground.Has(p.X + 2f, p.Y + 2f) && Ground.DepthAt(p.X, p.Y) < 0.12f;
+        }
+        Vector2 at = Place(Home);
+        for (int k = 0; !Good(at) && k < 400; k++)
+        {
+            var (s, c) = MathF.SinCos(k * 2.399963f);
+            at = Place(Home) + new Vector2(s, c) * (1.6f * MathF.Sqrt(k + 1f));
+        }
+        if (!Good(at)) at = Place(Home);
+        Ground.Look(new Vector3(at.X, 0f, at.Y));
+        Home = new Vector3(at.X, Ground.GroundAt(at.X, at.Y), at.Y);
+        Bulk.Drop(Home, Bulk.Facing);
+        Tip = Before = Home + new Vector3(0f, 0.4f, 0f);
+        Exchange.Rest();
+        Become(Mood.Sleeps);
+        (_reels, Steady, Angry, Pinned, Calm, Halts, Drinking, Fell) = (0f, 0f, 0f, 0f, 0f, 0f, 0f, false);
+    }
+
     /// <summary>It hangs in the air like everything here that has nothing in it, and stretches down for whatever lies below it.</summary>
     private void Drift()
     {
@@ -329,7 +359,7 @@ public abstract partial class Foe
     internal Blow Blow(Vector3 way)
     {
         float w = Weight;
-        return new Blow(way, Tuning.Loss.At(w), Tuning.Push.At(w), Tuning.Lift, Tuning.Iron + Exchange.Content, 0.06f + 0.05f * w, Tuning.Heavy && Exchange.Weight > 0.4f);
+        return new Blow(way, Tuning.Loss.At(w) * (1f - 0.4f * _ease), Tuning.Push.At(w) * (1f - 0.3f * _ease), Tuning.Lift, Tuning.Iron + Exchange.Content, 0.06f + 0.05f * w, Tuning.Heavy && Exchange.Weight > 0.4f);
     }
 
     // ---- what they have in common ----------------------------------------------------------------------

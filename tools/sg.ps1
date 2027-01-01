@@ -365,12 +365,20 @@ switch ($command) {
         Build-Kit
         & $KitExe choir @rest; exit $LASTEXITCODE
     }
+    'away' {
+        # .\sg away [--seed=1] [--lands=3]
+        # Three bots close their books in the middle of a land. Each is opened again after minutes, days, weeks and a year, and by a clock that has gone wrong, and everything in it is compared.
+        Build-Kit
+        & $KitExe away @rest; exit $LASTEXITCODE
+    }
     'strand' {
         # .\sg strand [--seed=1] [--lands=8] [--save=NAME]
         # NAME goes to captures\NAME.strand. A staged run opens that with --strand=NAME --record=N.
         # .\sg strand --rim [--seed=1] [--tell] [--save=NAME]   a bot cuts through the rim of one land, another only stands there, and all lands are compared
         # .\sg strand --ways [--same] [--seed=1] [--voyages=3] [--tell] [--save=NAME]
         #   Three bots that want different things, on the same voyages. Each picks its lands by what it sees of them, unless they all have to go the --same way.
+        # .\sg strand --grow=HOURS --save=NAME [--only=1,2] [--tell] [--write=NAME2] [--draw=NAME3] [--near=KIND]
+        #   What would become of the strands that were saved as NAME if so many hours went by. Takes seconds, but only hints at what bots make of such lands.
         Build-Kit
         New-Item -ItemType Directory -Force $Captures | Out-Null
         & $KitExe strand $Captures @rest; exit $LASTEXITCODE
@@ -443,6 +451,7 @@ switch ($command) {
   .\sg export     build and prove the Windows program  .\sg starts     start it many times  --count=45
   .\sg bench      time the simulation                 .\sg prices       time each rendering feature
   .\sg interrupt  cut off exported play and check recovery  --count=100 --mode=walk|travel|ties|edge --seed=9
+  .\sg away       close the book for minutes, days and years, and compare what is in it  --seed=1
   .\sg match      compare two staged records at the same time  101 102
   .\sg hands      keys and controller do the same
   .\sg slope      compare different habits with the same hands

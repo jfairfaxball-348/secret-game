@@ -9,6 +9,9 @@ namespace SecretGame.Core.Lands;
 /// Goes down the strand after somebody has left one of its lands or changed its order. Each land in turn is opened, gets what the ones above it let go of now, and goes
 /// on by itself for a while, with its people. What it then lets go of itself is measured and passed on. It is the same land, and runs by the same rules as under
 /// somebody's feet. Nothing that was kept is changed: each of them is written anew.
+///
+/// That while is less than a minute, however long nobody was there. What people make of their ground in days is laid within it, bit by bit, so that the fluid finds its way meanwhile. Whoever was there and
+/// comes back to it sees that happen, see <see cref="Lapse"/>.
 /// </summary>
 public static class Tide
 {
@@ -16,15 +19,26 @@ public static class Tide
     public const int Runs = 1200, Measures = Fall.Turn;
     /// <summary>What came all at once comes down in this many steps.</summary>
     private const int Bursts = 360;
+    /// <summary>A single land goes on for as long as it takes until the last of what was laid on it has come to rest, more or less. Nobody waits for what it lets go of.</summary>
+    public const int Alone = 900;
+    /// <summary>In how many bits the ground is laid, for each of them in turn so many steps apart. An eighth of that is left, for whoever comes to see the end of it.</summary>
+    private const int Bits = 48, Apart = Silts.Most;
+    /// <summary>A land that nobody has looked after for so many hours is due, even if nothing above it has changed.</summary>
+    public const double Waits = 18;
+
+    /// <summary>The first land that has to go on, or -1.</summary>
+    /// <param name="hours">For how long nobody has looked after one.</param>
+    public static int First(Strand strand, Func<Mooring, double> hours) => strand.All.FindIndex(m => m.Due || hours(m) >= Waits);
 
     private readonly record struct Pot(Vector2 At, Sinker What);
 
     /// <param name="from">The first land that is to go on.</param>
+    /// <param name="hours">For how long nobody has been on one, or looked after it here.</param>
     /// <param name="open">Reads one as it was left. One that is not to be had stays as it is.</param>
     /// <param name="done">Gets each as it is now, as soon as it is ready.</param>
     /// <param name="breathe">Called often. Returns whether to give up.</param>
     /// <returns>The strand as it is afterwards, or null if it was given up.</returns>
-    public static Strand? Run(Strand before, int from, Func<Mooring, Place?> open, Action<Mooring, Place> done, Func<bool>? breathe = null)
+    public static Strand? Run(Strand before, int from, Func<Mooring, double> hours, Func<Mooring, Place?> open, Action<Mooring, Place> done, Func<bool>? breathe = null)
     {
         Strand strand = before.Copy();
         var once = new List<Spill>[strand.All.Count];
@@ -41,7 +55,7 @@ public static class Tide
             foreach (Pot pot in pots[i]) Drop(land, pot);
             long[] arrived = m.Counted;
             long since = m.CountedAt;
-            var town = new Town(place);
+            var town = new Town(place, hours(m));
             var (fluid, silt) = (new long[land.Grid.RimUnits.Length], new long[land.Grid.RimUnits.Length]);
             for (int n = 0; n < Runs; n++)
             {
@@ -72,6 +86,19 @@ public static class Tide
         return strand;
     }
 
+    /// <summary>The same for a single land that is tied to nothing, when somebody comes back to it. Nothing that was kept is changed.</summary>
+    /// <param name="guest">The place where they will be standing then, if that is known. New people settle near it first.</param>
+    public static Place? Age(Place place, double hours, Func<bool>? breathe = null, Spare? guest = null)
+    {
+        var town = new Town(place, hours, guest);
+        for (int n = 0; n < Alone; n++)
+        {
+            town.Step();
+            if (n % 16 == 0 && breathe?.Invoke() == true) return null;
+        }
+        return town.Leave();
+    }
+
     private static long Share(long all, int n) => (n + 1) * all / Bursts - n * all / Bursts;
 
     /// <summary>A pot that went over a rim comes down on the next land. What it fell through has half filled it, or it would only hang there.</summary>
@@ -88,7 +115,7 @@ public static class Tide
     }
 
     /// <summary>Who lives on a land, while nobody else is there. Everybody who would fight rests meanwhile.</summary>
-    private sealed class Town
+    internal sealed class Town
     {
         private readonly Place _place;
         private readonly Land _land;
@@ -97,9 +124,13 @@ public static class Tide
         private readonly Fray _fray;
         private readonly Somebody _nobody;
 
-        public Town(Place place)
+        private readonly double _hours;
+        private readonly Spare? _guest;
+        private int _steps;
+
+        public Town(Place place, double hours, Spare? guest = null)
         {
-            (_place, _land) = (place, place.Shard.Land);
+            (_place, _land, _hours, _guest) = (place, place.Shard.Land, hours, guest);
             _picture = new LandPicture(_land.Grid);
             _seen = new SeenLand(_land.Grid);
             for (int i = 0; i < 2; i++) Look();
@@ -107,8 +138,9 @@ public static class Tide
             _fray = new Fray(_land, _seen, _nobody, seed: place.Shard.Seed);
             place.Restore(_fray, false);
             // Nobody is there, but people gather where most comes down.
-            Vector2 at = _land.Falls.Count > 0 ? new(_land.Falls[0].X, _land.Falls[0].Y) : place.Shard.Start;
+            Vector2 at = guest?.At ?? (_land.Falls.Count > 0 ? new(_land.Falls[0].X, _land.Falls[0].Y) : place.Shard.Start);
             _nobody.Body.Drop(new Vector3(at.X, 1000f, at.Y), default, 0f);
+            _fray.Silts.Ripen(hours);
         }
 
         private void Look()
@@ -116,8 +148,6 @@ public static class Tide
             _seen.Take(_land, _picture);
             _seen.Turn();
         }
-
-        private int _steps;
 
         public void Step()
         {
@@ -127,8 +157,19 @@ public static class Tide
             if (!_fray.Silts.Awake) return;
             // They see where the fluid was a moment ago. A whole look costs more than all the rest.
             if (_steps++ % 4 == 0) Look();
-            for (int i = 0; i < 4; i++) _fray.Silts.Step(_seen, _nobody, false, _land.Falls);
+            // Where little comes down people settle high up by the springs, and where much does down by the lakes.
+            float lure = _guest == null ? 2f * Soil.Firmness(_land) - 1f : 0f;
+            for (int i = 0; i < 4; i++) _fray.Silts.Step(_seen, _nobody, false, _land.Falls, lure);
+            // Whoever has settled there only now has had time as well, for all that anybody knows.
+            if (_steps == Bits / 2 * Apart) _fray.Silts.Ripen(_hours);
+            // Everybody in their turn, so that it goes on evenly.
+            int bit = (_steps - 1) / Apart;
+            if (bit < Bits) _fray.Silts.Lay(_land, 1f / (Bits + Bits / 8 - bit), _guest, which: (_steps - 1) % Apart);
+            // And for half as long again they see to it that nobody drowns in what they have dug.
+            else if (bit < Bits + Bits / 2) _fray.Silts.Mend(_land, (_steps - 1) % Apart, _guest);
         }
+
+        public Silts Silts => _fray.Silts;
 
         public bool Sings(Vector2 rim) => _fray.Silts.Sings(rim);
 

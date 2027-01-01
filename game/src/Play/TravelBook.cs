@@ -12,7 +12,8 @@ namespace SecretGame.Game.Play;
 
 /// <summary>Only the main thread takes snapshots. A single writer in order packs, flushes
 /// and renames them. Departure is a fence: no later page can name a half-written visit.</summary>
-internal sealed class TravelBook(string path, bool pulse)
+/// <param name="ahead">By how much the clock on the wall is taken to be ahead of what it says. Only on the stage.</param>
+internal sealed class TravelBook(string path, bool pulse, TimeSpan ahead = default)
 {
     private readonly Journal _journal = new(path);
     private readonly MemoryStream _history = new(4 << 20);
@@ -25,6 +26,11 @@ internal sealed class TravelBook(string path, bool pulse)
     private const double Interval = 0.65;
     public double Seconds { get; private set; }
     public double Began { get; private set; }
+    /// <summary>What hour it is on the lands, and for how many hours the book has been closed.</summary>
+    public double Hour { get; private set; }
+    public double Closed { get; private set; }
+    private DateTime _written;
+    private DateTime Now => DateTime.UtcNow + ahead;
     public int Writes { get; private set; }
     public int Visits => _past.Length;
     /// <summary>How many files have been taken away.</summary>
@@ -34,6 +40,8 @@ internal sealed class TravelBook(string path, bool pulse)
         Journey? j = _journal.Open();
         if (j == null) return null;
         Began = Seconds = _last = j.Seconds;
+        _written = Now;
+        Hour = j.Hour + (Closed = Away.Between(j.Written, _written));
         _past = j.Past;
         _departure = j.Air == null ? null : j.Player;
         _immediate = false;
@@ -82,9 +90,9 @@ internal sealed class TravelBook(string path, bool pulse)
     public Task Kept => _writing;
 
     /// <summary>A land that went on by itself is written anew, and the older one stays until no generation leads there. Any thread may do that.</summary>
-    public Visit Renew(Visit was, Place place)
+    public Visit Renew(Visit was, Place place, double hour)
     {
-        var visit = was with { Id = Guid.NewGuid(), Sites = place.Shard.Land.Remains.Count };
+        var visit = was with { Id = Guid.NewGuid(), Sites = place.Shard.Land.Remains.Count, Hour = hour };
         _journal.Store(visit, place);
         return visit;
     }
@@ -99,7 +107,8 @@ internal sealed class TravelBook(string path, bool pulse)
     public void Leave(Shard shard, Player player, int which, bool below)
     {
         Place place = Place.Take(shard, player.Fray, false);
-        var visit = new Visit(Guid.NewGuid(), shard.Seed, shard.Form, which, shard.Land.Remains.Count, below);
+        var visit = new Visit(Guid.NewGuid(), shard.Seed, shard.Form, which, shard.Land.Remains.Count, below, Hour);
+        Hour += Away.Fall;
         _past = [.. _past.Where(p => p.Seed != shard.Seed), visit];
         _departure = player.Save(true);
         Queue(() => _journal.Store(visit, place));
@@ -130,6 +139,10 @@ internal sealed class TravelBook(string path, bool pulse)
         }
         _last = Seconds;
         _immediate = false;
+        // Somebody may have closed the lid on it, and opened that again the next day.
+        DateTime now = Now;
+        if (Away.Between(_written, now) is > Away.Brief and var slept) Hour += slept;
+        _written = now;
         Place? here = null;
         FootingTime? time = null;
         if (flight == null)
@@ -140,7 +153,7 @@ internal sealed class TravelBook(string path, bool pulse)
         }
         var page = new Journey(seed, which, from, form, side, phase, Seconds, _past,
             flight == null ? player.Save(false) : _departure!, here, time, player.Air?.Flight != null ? player.Air.Save() : null,
-            player.Fray.Origin.Save(), first, opened, below, player.Fray.Strand.Copy());
+            player.Fray.Origin.Save(), first, opened, below, player.Fray.Strand.Copy(), Hour, now);
         // Long before the disk is full of lands that nothing leads to any more.
         bool sweeps = ++Writes % 20 == 0;
         Queue(() =>

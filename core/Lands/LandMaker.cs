@@ -290,6 +290,14 @@ public sealed class Shard(Land land, ulong seed, Form form, int tries)
     /// <summary>Where one used to come down may lie at the bottom of a lake by now. The nearest dry place will do, and if there is none, one gets wet.</summary>
     public void FindFoot(SeenLand seen)
     {
+        if (Foot(seen, Start) is not { } p || p == Start) return;
+        Vector2 to = Landmark.At - p;
+        (Start, Facing) = (p, to.LengthSquared() > 1f ? MathF.Atan2(to.X, to.Y) : Facing);
+    }
+
+    /// <summary>The nearest place to stand on, from there on, if there is any.</summary>
+    public Vector2? Foot(SeenLand seen, Vector2 from)
+    {
         bool Good(Vector2 p)
         {
             for (int k = 0; k < 4; k++)
@@ -301,16 +309,14 @@ public sealed class Shard(Land land, ulong seed, Form form, int tries)
                 if (seen.SinkerAt(i) is { Gone: false } s && Vector2.Distance(p, new(s.At.X, s.At.Z)) < s.Radius + 1.2f) return false;
             return true;
         }
-        if (Good(Start)) return;
+        if (Good(from)) return from;
         for (int k = 1; k < 900; k++)
         {
             var (sin, cos) = MathF.SinCos(k * 2.399963f);
-            Vector2 p = Start + new Vector2(sin, cos) * (1.5f * MathF.Sqrt(k));
-            if (!Good(p)) continue;
-            Vector2 to = Landmark.At - p;
-            (Start, Facing) = (p, to.LengthSquared() > 1f ? MathF.Atan2(to.X, to.Y) : Facing);
-            return;
+            Vector2 p = from + new Vector2(sin, cos) * (1.5f * MathF.Sqrt(k));
+            if (Good(p)) return p;
         }
+        return null;
     }
 
     /// <summary>The same, but with another copy of its land.</summary>

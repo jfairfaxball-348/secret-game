@@ -104,7 +104,7 @@ internal static class Atlas
     /// A round mark on a map. Green is where one comes down. Things that stand there are white if they hang, yellow if they float and red if they stand fast. Whoever lies in the ground is green-blue if
     /// they drink, black if they are too heavy and violet if they are almost not there.
     /// </summary>
-    private static void Dot(byte[] tile, int panel, float x, float z, float radius, (int R, int G, int B) colour)
+    internal static void Dot(byte[] tile, int panel, float x, float z, float radius, (int R, int G, int B) colour)
     {
         float scale = panel / 100f, px = (x + 50f) * scale, py = (z + 50f) * scale, wide = MathF.Max(radius * scale, 1.5f);
         for (int j = Math.Max(0, (int)(py - wide)); j <= Math.Min(panel - 1, (int)(py + wide)); j++)

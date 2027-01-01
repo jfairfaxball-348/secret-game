@@ -48,6 +48,28 @@ public sealed record Mooring(ulong Seed, long Knot)
         return (uint)x < Side && (uint)y < Side && (Shape[y] & (1u << x)) != 0;
     }
 
+    /// <summary>Where that which runs down along the thread comes down on it: below the knot, or as near to that as there is ground all around.</summary>
+    public Vector2? Knotted
+    {
+        get
+        {
+            float cell = Wide / Side, least = float.MaxValue;
+            Vector2? best = null;
+            for (int y = 1; y < Side - 1; y++)
+            {
+                uint all = Shape[y] & (Shape[y] << 1) & (Shape[y] >> 1) & Shape[y - 1] & Shape[y + 1];
+                for (int x = 1; x < Side - 1; x++)
+                {
+                    if ((all & (1u << x)) == 0) continue;
+                    var at = new Vector2((x + 0.5f - Side / 2) * cell, (y + 0.5f - Side / 2) * cell);
+                    float far = Vector2.DistanceSquared(at, new(-Slide, 0f));
+                    if (far < least) (least, best) = (far, at);
+                }
+            }
+            return best;
+        }
+    }
+
     internal static Mooring Keep(Fields s, Mooring? m)
     {
         ulong seed = s.Value(m?.Seed ?? 0);
@@ -71,13 +93,15 @@ public sealed record Mooring(ulong Seed, long Knot)
 
 /// <summary>
 /// The lands that somebody has tied one below the other. What leaves the rim of one is drawn in towards the strand on its way, and comes down on the next that is
-/// in its way. Its order, and how far each has been pushed aside, decide what that is.
+/// in its way. Its order, and how far each has been pushed aside, decide what that is. A little of it gets to the thread itself, and runs down along that to whatever hangs there next.
 /// </summary>
 public sealed class Strand
 {
     public const int Most = 12, MostFalls = 8;
     /// <summary>How far a land can be pushed aside, and what is left of a distance from the strand after the fall from one to the next.</summary>
     public const float Far = 42f, Draws = 0.6f;
+    /// <summary>One part in so many runs down along the thread.</summary>
+    public const int Clings = 16;
 
     public List<Mooring> All { get; } = [];
     /// <summary>Where the loose thread leads: the number of one of these lands, or 0.</summary>
@@ -185,9 +209,15 @@ public sealed class Strand
     public List<Fall> On(int which, Func<int, IReadOnlyList<Spill>>? of = null)
     {
         List<(Vector2 At, Spill What)> come = [];
+        long runs = 0;
         for (int j = 0; j < which; j++)
             foreach (Spill spill in of?.Invoke(j) ?? All[j].Steady)
-                if (Below(j, new(spill.X, spill.Y)) is var (to, at) && to == which) come.Add((at, spill));
+            {
+                long clings = spill.Units / Clings;
+                if (j + 1 == which) runs += clings;
+                if (Below(j, new(spill.X, spill.Y)) is var (to, at) && to == which) come.Add((at, spill with { Units = spill.Units - clings }));
+            }
+        if (runs > 0 && All[which].Knotted is { } foot) come.Add((foot, new Spill(foot.X, foot.Y, runs, 0, false)));
         // The strongest decide where. All others join the one that is nearest, and nothing is left out.
         come.Sort((a, b) => a.What.Units != b.What.Units ? b.What.Units.CompareTo(a.What.Units) : a.At.X != b.At.X ? a.At.X.CompareTo(b.At.X) : a.At.Y.CompareTo(b.At.Y));
         List<(Vector2 At, long Units, long Silt, bool Sings)> falls = [];

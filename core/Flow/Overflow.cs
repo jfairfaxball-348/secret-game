@@ -70,7 +70,7 @@ public sealed class Overflow
     public void Record()
     {
         FlowGrid g = _grid;
-        _latest = g.Steps;
+        _latest = g.Watched;
         int n = Around;
         for (int k = 0; k < n; k++) _raw[k] = g.RimNow[k] * _perSecond[k];
         Even(_raw);
@@ -87,15 +87,15 @@ public sealed class Overflow
             (_high[k], _deep[k]) = (LandPicture.Smooth(g, g.Ground, x, y), MathF.Max(_deep[k], LandPicture.Smooth(g, g.Depth, x, y)));
         }
         if (g.Brink != null) Even(_deep);
-        ReadOnlySpan<float> last = Row(g.Steps + Rows - 1);
-        Span<float> row = Trail.AsSpan((int)(g.Steps % Rows) * n * 4, n * 4);
+        ReadOnlySpan<float> last = Row(g.Watched + Rows - 1);
+        Span<float> row = Trail.AsSpan((int)(g.Watched % Rows) * n * 4, n * 4);
         for (int k = 0; k < n; k++)
         {
             float flow = _raw[k], fast = Math.Clamp(flow / MathF.Max(_deep[k], 0.05f), 0.4f, 9f), top = _high[k] + _deep[k];
             // What left a moment earlier falls right in front of it. If one were much faster than the other, the sheet would lie in pleats.
             if (last[4 * k] > 0f) (fast, top) = (float.Lerp(last[4 * k + 1], fast, 0.12f), float.Lerp(last[4 * k + 2], top, 0.25f));
             (row[4 * k], row[4 * k + 1], row[4 * k + 2], row[4 * k + 3]) = (flow, fast, top, _high[k]);
-            if (flow > 1e-3f) _lastFlow[k / PieceCells] = g.Steps;
+            if (flow > 1e-3f) _lastFlow[k / PieceCells] = g.Watched;
         }
     }
 

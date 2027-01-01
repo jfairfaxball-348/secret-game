@@ -73,6 +73,10 @@ public sealed partial class Player : Node3D
     public Onlooker Eye { get; }
     /// <summary>Where the picture is taken from, if not from the eye: from place, target and width of view as seen by whoever films it.</summary>
     public Func<Vector3, (Vector3 Eye, Vector3 Target, float Fov)>? Filmed { get; set; }
+    /// <summary>What whoever comes back after a while sees first.</summary>
+    public Greeting? Greeting { get; private set; }
+    /// <summary>When they had seen that, and it was their turn again, in seconds since the engine began.</summary>
+    public double Returned { get; private set; }
     /// <summary>Who decides what to do, if not the hands on the keys: a bot, asked before every step.</summary>
     public Func<Fray, Wish>? Led { get; set; }
 
@@ -149,6 +153,49 @@ public sealed partial class Player : Node3D
         Appear(above, new Num3(0f, -speed, 0f), facing, facing, flew);
     }
 
+    /// <summary>They have been away, and everything went on without them. They stand there as if they had only closed their eyes for a moment.</summary>
+    public void Return(Homecoming home)
+    {
+        _safe = _safer = Body.At;
+        (_stood, _shed, _touch, Greeting) = (0f, 9f, false, home.Greeting);
+        Appear(Body.At, default, Body.Facing, Eye.Yaw, stands: true);
+        _haze = 1f;
+        _view.Lapse = home.Lapse;
+        // The little ones are only to be asked between two steps. So they are not as smooth as everything else, but they are in a hurry.
+        _view.Lapses = lapse => _silts.Show(lapse.Silts, 1f, _camera.Position);
+    }
+
+    /// <summary>The time that they were away for goes by on the land, and they stand there as they did when they left. Nobody may change anything as long as it does, themselves included.</summary>
+    private void Watch(Core.Lands.Lapse lapse, double delta)
+    {
+        _clock += Math.Min(delta, 0.1);
+        Wish wish = Led == null ? _controls.Hands.Wish(_meant) : default;
+        Num2 nudge = _controls.Hands.Eye;
+        for (; _clock >= Body.StepSeconds; _clock -= Body.StepSeconds, wish = wish.Again)
+        {
+            Greeting?.Step(wish, nudge);
+            _haze = MathF.Max(0f, _haze - Body.StepSeconds / Clears);
+            _who.Stand();
+            _cord.Step(Body, _who.Bearing.Pose, _who.Ground);
+            _plumb.Step(Body, _who.Bearing.Pose, _who.Ground);
+            Remember();
+        }
+        lapse.Due = (int)((Greeting?.Gone ?? 1f) * Core.Lands.Lapse.All);
+        if (Greeting?.Over == true) Seen();
+        _hints.Visible = false;
+        Draw((float)(_clock / Body.StepSeconds));
+    }
+
+    private void Seen() => (Greeting, Returned) = (null, Time.GetTicksUsec() / 1e6);
+
+    /// <summary>And it has been long enough to forget how all this goes.</summary>
+    public void Welcome(double hours)
+    {
+        if (hours < Core.Lands.Away.Long) return;
+        _fray.Welcome(hours);
+        _hints.Remind();
+    }
+
     public void First(ulong seed)
     {
         _fray.Origin.Begin(seed);
@@ -214,9 +261,10 @@ public sealed partial class Player : Node3D
     }
 
     /// <summary>From one step to the next it is somewhere else.</summary>
-    private void Appear(Num3 at, Num3 speed, float facing, float yaw, bool flew = false)
+    private void Appear(Num3 at, Num3 speed, float facing, float yaw, bool flew = false, bool stands = false)
     {
         _who.Begin(at, speed, facing);
+        if (stands) _who.Alight();
         Eye.Begin(Body, yaw, flew);
         _cord.Begin(Body, _who.Bearing.Pose);
         _plumb.Begin(Body, _who.Bearing.Pose);
@@ -321,6 +369,12 @@ public sealed partial class Player : Node3D
             Laps.Lap(1);
             return;
         }
+        if (_view.Lapse is { } lapse)
+        {
+            Watch(lapse, delta);
+            Laps.Lap(1);
+            return;
+        }
         foreach (Knock knock in _view.Knocks) _traces.Knocked(knock);
         _clock += Math.Min(delta, 0.1);
         int due = (int)(_clock / Body.StepSeconds);
@@ -366,6 +420,11 @@ public sealed partial class Player : Node3D
                 }
                 moves |= does.Move.LengthSquared() > 0.1f;
                 _fray.Step(does, Eye);
+                if (Greeting != null)
+                {
+                    Greeting.Step(does, nudge);
+                    if (Greeting.Over || _fray.Within) Seen();
+                }
                 if (_fray.Within)
                 {
                     Look(false);
@@ -389,8 +448,8 @@ public sealed partial class Player : Node3D
             bool wet = _who.Ground.Has(at.X, at.Z) && _who.Ground.DepthAt(at.X, at.Z) > 0.08f;
             Origin o = _fray.Origin;
             bool trickle = o.Quiet && o.MovingOn && (wet || Num2.DistanceSquared(o.Trickle, new(at.X, at.Z)) < 49f);
-            _hints.Visible = !o.Revealing;
-            _hints.Watch(due * Body.StepSeconds, _who, tidings, moves, wet, _fray.Nearest, trickle, o.Quiet, Landings > 0 && _fray.CanTie);
+            _hints.Visible = !o.Revealing && Greeting == null;
+            if (Greeting == null) _hints.Watch(due * Body.StepSeconds, _who, tidings, moves, wet, _fray.Nearest, trickle, o.Quiet, Landings > 0 && _fray.CanTie);
             Laps.Lap(0);
         }
         Draw((float)(_clock / Body.StepSeconds));
@@ -417,7 +476,7 @@ public sealed partial class Player : Node3D
     /// </summary>
     private void Fall()
     {
-        const float gone = 1.3f, back = 0.9f, up = 2.3f;
+        const float gone = 1.3f, up = 2.3f;
         SeenLand land = _view.Seen;
         Num3 at = Body.At;
         if (Body.OnGround && !Body.Losing && !Body.Scrambling && Body.Submerged < 1f && land.Has(at.X - 3f, at.Z - 3f) && land.Has(at.X + 3f, at.Z + 3f))
@@ -426,7 +485,7 @@ public sealed partial class Player : Node3D
         }
         // Whoever is cast off falls the other way, into the same haze.
         bool cast = Body.Stance == Stance.Cast;
-        _haze = cast ? MathF.Max(_haze, (Body.Since - 0.9f) / (up - 0.9f)) : Body.Lost > 0f ? MathF.Max(_haze, Body.Lost / gone * (Travels ? Descent.Cloud : 1f)) : MathF.Max(0f, _haze - Body.StepSeconds / back);
+        _haze = cast ? MathF.Max(_haze, (Body.Since - 0.9f) / (up - 0.9f)) : Body.Lost > 0f ? MathF.Max(_haze, Body.Lost / gone * (Travels ? Descent.Cloud : 1f)) : MathF.Max(0f, _haze - Body.StepSeconds / Clears);
         if (cast ? Body.Since < up : Body.Lost < gone) return;
         if (Away = Travels && !cast) { _touch = false; return; }
         // High enough to see where it comes down, and to choose.
@@ -441,6 +500,8 @@ public sealed partial class Player : Node3D
     }
 
     private static readonly StringName Standing = "standing";
+    /// <summary>In how many seconds the haze clears.</summary>
+    private const float Clears = 0.9f;
 
     private Num3 PourAt() => _who.Exchange.Requested.Hand == Piece.Spout ? Body.At : _who.Aim.Place;
 
@@ -488,13 +549,18 @@ public sealed partial class Player : Node3D
         ShowSites(at);
         Rain();
         var (eye, target, fov) = Filmed?.Invoke(at) ?? (Num3.Lerp(_before.Eye, _now.Eye, share).Out(), Num3.Lerp(_before.Target, _now.Target, share).Out(), Mathf.Lerp(_before.Fov, _now.Fov, share));
+        if (Greeting != null && Filmed == null)
+        {
+            var (from, to, wide) = Greeting.Look(_view.Seen, eye.In(), target.In(), fov, share);
+            (eye, target, fov) = (from.Out(), to.Out(), wide);
+        }
         _camera.Fov = fov;
         // Looking straight down a crack, keep the old bearing at the top of the picture.
         Vector3 up = Vector3.Up;
         if (Body.Lost > 0f && Filmed == null)
             up += new Vector3(Eye.Ahead.X, 0f, Eye.Ahead.Y) * Mathf.SmoothStep(0f, 0.4f, Body.Lost);
         _camera.LookAtFromPosition(eye, target, up);
-        _silts.Show(_fray.Silts, share, eye, _drawn[Joint.Crown].Out(), at, _who.Sings);
+        if (_view.Lapse == null) _silts.Show(_fray.Silts, share, eye, _drawn[Joint.Crown].Out(), at, _who.Sings);
         Span<Num3> cord = stackalloc Num3[Cord.Points];
         for (int i = 0; i < cord.Length; i++) cord[i] = Num3.Lerp(_cordBefore[i], _cordNow[i], share);
         _tether.Show(cord, Num3.Lerp(_before.Drop, _now.Drop, share), Num3.Lerp(_before.From, _now.From, share), Num3.Lerp(_before.Bob, _now.Bob, share), Mathf.Lerp(_before.Size, _now.Size, share), Body.Weight, at, eye);

@@ -112,7 +112,7 @@ public sealed partial class RimFalls : Node3D
         _rehearsing = false;
         if (!_overflow.Any) return true;
         // Rows that were missed while nothing fell, or nothing was drawn, are caught up with now.
-        long first = Math.Max(_sent + 1, _grid.Steps - Overflow.Rows + 1), last = Math.Min(_grid.Steps, first + most - 1);
+        long first = Math.Max(_sent + 1, _grid.Watched - Overflow.Rows + 1), last = Math.Min(_grid.Watched, first + most - 1);
         for (long step = first; step <= last; step++)
         {
             if (step < 0) continue;
@@ -122,7 +122,7 @@ public sealed partial class RimFalls : Node3D
         }
         _sent = last;
         Tell(Latest, (int)(last % Overflow.Rows));
-        return last == _grid.Steps;
+        return last == _grid.Watched;
     }
 
     /// <summary>Where the pattern of the sheets has got to by now, in seconds of the land's clock. It repeats after a whole number of turns.</summary>

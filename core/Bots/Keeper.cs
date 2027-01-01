@@ -59,7 +59,7 @@ public sealed class Keeper(Wayfarer w, Manner how, ulong seed = 1, bool picks = 
         {
             if (w.Ahead(side)?.Land is not { } land) continue;
             int wet = 0, all = 0, flat = 0, up = 0;
-            float middle = Level(land);
+            float middle = Groundwork.Middle(land);
             for (float z = -52f; z <= 52f; z += 1.6f)
                 for (float x = -52f; x <= 52f; x += 1.6f)
                 {
@@ -286,7 +286,7 @@ public sealed class Keeper(Wayfarer w, Manner how, ulong seed = 1, bool picks = 
     {
         if (row == 0) return 0f;
         Mooring me = Mooring.Of(Land, here, 0);
-        float middle = Level(Land), best = 0f, most = float.MinValue;
+        float middle = Groundwork.Middle(Land), best = 0f, most = float.MinValue;
         for (float slide = -Strand.Far; slide <= Strand.Far; slide += 6f)
         {
             Strand all = strand.Copy();
@@ -310,49 +310,43 @@ public sealed class Keeper(Wayfarer w, Manner how, ulong seed = 1, bool picks = 
         return best;
     }
 
-    private static float Level(Land land)
-    {
-        double sum = 0;
-        int n = 0;
-        for (float z = -48f; z <= 48f; z += 3f)
-            for (float x = -48f; x <= 48f; x += 3f)
-                if (land.Has(x, z)) (sum, n) = (sum + land.GroundAt(x, z), n + 1);
-        return n == 0 ? 0f : (float)(sum / n);
-    }
-
     // ---- what came of it ----------------------------------------------------------------------------------------
 
     /// <summary>Opens every land of the strand as it was kept, and looks.</summary>
-    public Tally Look()
+    public Tally Look() => Look(w.Strand, m => w.Earlier(w.Past.First(p => p.Seed == m.Seed)), _were.GetValueOrDefault, Diary);
+
+    /// <param name="before">How many households there were on a land when somebody left it.</param>
+    public static Tally Look(Strand strand, Func<Mooring, Place> open, Func<ulong, int> before, List<string> diary)
     {
         int wet = 0, all = 0, fed = 0, feet = 0, homes = 0, sing = 0, high = 0, houses = 0, were = 0;
-        for (int i = 0; i < w.Strand.All.Count; i++)
+        for (int i = 0; i < strand.All.Count; i++)
         {
-            Mooring m = w.Strand.All[i];
-            Place place = w.Earlier(w.Past.First(p => p.Seed == m.Seed));
+            Mooring m = strand.All[i];
+            Place place = open(m);
             Land land = place.Shard.Land;
             var (ground, under, lived, up) = (all, wet, houses, high);
             for (float z = -52f; z <= 52f; z += 0.8f)
                 for (float x = -52f; x <= 52f; x += 0.8f)
                     if (land.Has(x, z)) { all++; if (land.DepthAt(x, z) > 0.05f) wet++; }
-            if (w.Strand.On(i).Sum(f => f.Units) > Outfall.Least) fed++;
+            if (strand.On(i).Sum(f => f.Units) > Outfall.Least) fed++;
             SeenLand seen = SeenLand.Of(land);
             place.Shard.FindFoot(seen);
             if (land.Has(place.Shard.Start.X, place.Shard.Start.Y) && seen.DepthAt(place.Shard.Start.X, place.Shard.Start.Y) <= 0.35f) feet++;
             var fray = new Fray(land, seen, new Somebody(seen, new Exchange(land)), seed: m.Seed);
             place.Restore(fray, false);
-            float middle = Level(land);
+            float middle = Groundwork.Middle(land);
             foreach (House b in fray.Silts.Banks)
             {
                 houses++;
                 if (b.Sings) sing++; else homes++;
                 if (land.GroundAt(b.Home.X, b.Home.Y) > middle) high++;
             }
-            were += _were.GetValueOrDefault(m.Seed);
-            Diary.Add($"  row {i} {place.Shard.Form,-8} {100f * (wet - under) / Math.Max(all - ground, 1),4:F0}% wet, {high - up} of {houses - lived} high, {fray.Silts.Banks.Count(b => b.Sings)} sing, " +
-                $"gets {w.Strand.On(i).Sum(f => f.Units) / 429497f / 10f:F1}, lets go of {m.Steady.Sum(s => s.Units) / 429497f / 10f:F1} m3/s");
+            were += before(m.Seed);
+            diary.Add($"  row {i} {place.Shard.Form,-8} {100f * (wet - under) / Math.Max(all - ground, 1),4:F0}% wet, {high - up} of {houses - lived} high, {fray.Silts.Banks.Count(b => b.Sings)} sing, " +
+                $"gets {strand.On(i).Sum(f => f.Units) / 429497f / 10f:F1}, lets go of {m.Steady.Sum(s => s.Units) / 429497f / 10f:F1} m3/s. " +
+                string.Join(" ", fray.Silts.Banks.Select(b => $"{(b.Sings ? "sings" : b.Life)}{(b.Works is { } g ? $" {g.Kind} {g.Laid:F2}" : "")}{(land.GroundAt(b.Home.X, b.Home.Y) > middle ? "+" : "")},")));
         }
-        float over = w.Strand.All.Count == 0 ? 0f : w.Strand.All[^1].Steady.Sum(s => s.Units) / 429497f / (Fall.Turn / 30f);
-        return new Tally(w.Strand.All.Count, (float)wet / Math.Max(all, 1), over, (float)high / Math.Max(houses, 1), fed, feet, homes, sing, were);
+        float over = strand.All.Count == 0 ? 0f : strand.All[^1].Steady.Sum(s => s.Units) / 429497f / (Fall.Turn / 30f);
+        return new Tally(strand.All.Count, (float)wet / Math.Max(all, 1), over, (float)high / Math.Max(houses, 1), fed, feet, homes, sing, were);
     }
 }

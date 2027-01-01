@@ -104,7 +104,10 @@ public sealed partial class LandView : Node3D, IShows
     private readonly Helper _helper;
     private int _toDo, _now;
     private bool _draws, _slowNew;
-    private long _steps, _slowSent = -1;
+    private long _steps, _unwatched, _slowSent = -1;
+    /// <summary>How many steps of a <see cref="Lapse"/> come before the next picture, or 0 if there is none. Never more than that, however far behind it is.</summary>
+    private int _hastes;
+    private const int Hasty = 48;
     private double _clock;
     /// <summary>The land that comes next, what is to be done as soon as nobody works on the last one any more, and how far it has got with that.</summary>
     private Staged? _coming;
@@ -131,6 +134,17 @@ public sealed partial class LandView : Node3D, IShows
 
     /// <summary>Called on the main thread before one or more steps begin, thirty times a second. The land may be touched here.</summary>
     public Action<Land>? BeforeWork { get; set; }
+
+    /// <summary>
+    /// While there is one, a longer time goes by here in a shorter one: the land takes as many steps from one picture to the next as it says, and with its own people. Nobody else may change anything until it
+    /// is over. Then it is gone from here, and everything goes on as always.
+    /// </summary>
+    public Core.Lands.Lapse? Lapse { get; set; }
+    /// <summary>The print of the land when the last of it was over.</summary>
+    public ulong Lapsed { get; private set; }
+
+    /// <summary>Called on the main thread meanwhile for every new picture, as long as no step is under way.</summary>
+    public Action<Core.Lands.Lapse>? Lapses { get; set; }
 
     /// <summary>
     /// For captures and tests, where frame N has to be the same picture every time: wait for a step that is not ready when its
@@ -515,11 +529,21 @@ public sealed partial class LandView : Node3D, IShows
             _clock = _toDo == most ? 0 : _clock - _toDo * step;
             // Captures skip drawing most frames. Preparing pictures nobody will see would be most of their cost.
             _draws = RenderingServer.RenderLoopEnabled;
-            BeforeWork?.Invoke(_land);
+            if (Lapse is { Over: true }) (Lapsed, Lapse) = (_land.Fingerprint(), null);
+            if (Lapse is { } lapse)
+            {
+                (_toDo, _hastes) = (1, Math.Clamp(lapse.Due - lapse.Done, 1, Hasty));
+                Lapses?.Invoke(lapse);
+            }
+            else
+            {
+                _hastes = 0;
+                BeforeWork?.Invoke(_land);
+            }
             _helper.Start();
         }
         // While a step is under way, the pictures are those of the two before it.
-        double blend = Math.Clamp((_clock - Behind) / step + (_helper.Busy ? 1 : 0), 0, 1), moment = _steps - 1 + blend, now = moment * step;
+        double blend = Math.Clamp((_clock - Behind) / step + (_helper.Busy ? 1 : 0), 0, 1), moment = _steps - _unwatched - 1 + blend, now = moment * step;
         Seen.Blend = (float)blend;
         foreach (ShaderMaterial material in _materials) material.SetShaderParameter(BlendName, (float)blend);
         _falls.Move(now);
@@ -544,8 +568,16 @@ public sealed partial class LandView : Node3D, IShows
         for (int n = 0; n < _toDo; n++)
         {
             _work.Begin();
-            BeforeStep?.Invoke(_land);
-            _land.Step();
+            if (_hastes > 0)
+            {
+                for (int k = 0; k < _hastes; k++) Lapse!.Step();
+                _grid.Unwatched += _hastes - 1;
+            }
+            else
+            {
+                BeforeStep?.Invoke(_land);
+                _land.Step();
+            }
             Landed();
             _work.Lap(0);
             _drift.Step();
@@ -557,7 +589,7 @@ public sealed partial class LandView : Node3D, IShows
             _landing.W = Mathf.MoveToward(_landing.W, _pouring ? 1f : 0f, 3f * _grid.Settings.StepSeconds);
             if (_pouring) _drift.Churned(_land.CellX(_landing.X), _land.CellY(_landing.Y), _landing.Z / _grid.Settings.CellSize, 0.62f);
             _pouring = false;
-            if (_grid.Steps % SlowEvery == 0) _surroundings.Follow(0.25f);
+            if (_grid.Watched % SlowEvery == 0) _surroundings.Follow(0.25f);
             _work.Lap(1);
         }
         // Whoever stands on the land asks what is in here, whether anything is drawn or not.
@@ -565,7 +597,7 @@ public sealed partial class LandView : Node3D, IShows
         if (_draws)
         {
             Encode();
-            _slowNew = _grid.Steps / SlowEvery != _slowSent;
+            _slowNew = _grid.Watched / SlowEvery != _slowSent;
             if (_slowNew) EncodeSlow();
         }
         _work.Lap(2);
@@ -578,7 +610,7 @@ public sealed partial class LandView : Node3D, IShows
         _helper.Finish();
         Laps.Lap(0);
         _work.Taken.CopyTo(Aside.Taken, 0);
-        _steps = _grid.Steps;
+        (_steps, _unwatched) = (_grid.Steps, _grid.Unwatched);
         Seen.Turn();
         (_knocks, _knocksNext) = (_knocksNext, _knocks);
         if (!_draws) return;
@@ -594,7 +626,7 @@ public sealed partial class LandView : Node3D, IShows
         foreach (Stream rope in _ropes) rope.Send();
         if (_slowNew)
         {
-            _slowSent = _grid.Steps / SlowEvery;
+            _slowSent = _grid.Watched / SlowEvery;
             _slow.Update(_slowImage);
             _near.Update(_nearImage);
         }

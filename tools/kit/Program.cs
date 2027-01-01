@@ -25,6 +25,7 @@ return args[0] switch
     "banks" => Banks.Run(rest),
     "strand" => Strands.Run(rest),
     "choir" => Choirs.Run(rest),
+    "away" => Gaps.Run(rest),
     "swatch" => SwatchPicture.Save(rest),
     "display-off" => MachineState.TurnDisplayOff(),
     _ => Unknown(args[0]),

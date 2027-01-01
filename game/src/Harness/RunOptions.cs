@@ -29,6 +29,8 @@ public sealed class RunOptions
         "unseen",
         // clears rubbish away all the time while it is played, or with a pause of so many milliseconds, so that whatever is let go of too early fails at once
         "collect", "record", "pulse", "until", "watch",
+        // as if the clock on the wall were so many hours ahead of what it says, or behind it
+        "ahead",
     };
 
     private readonly Dictionary<string, string> _values = new(StringComparer.OrdinalIgnoreCase);

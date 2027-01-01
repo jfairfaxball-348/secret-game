@@ -72,7 +72,8 @@ public sealed partial class PlayScene : Node3D
         _options = options;
         _first = Task.Run(First);
         if (Travels) Crossing = new Crossing(options.Seed, Heavens.Towards, options.Book, options.Has("pulse"),
-            options.Has("sounding") && !options.Opening, options.Has("strand") ? options.Text("strand", "") : null, options.Whole("on", -1));
+            options.Has("sounding") && !options.Opening, options.Has("strand") ? options.Text("strand", "") : null, options.Whole("on", -1),
+            TimeSpan.FromHours(Math.Clamp(options.Number("ahead", 0f), -1e6f, 1e6f)));
         _view = options.Numbers("view");
         _side = options.Numbers("side");
         _near = options.Text("near", "").Split('/', StringSplitOptions.RemoveEmptyEntries)

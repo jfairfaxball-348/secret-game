@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
@@ -32,6 +33,8 @@ public sealed partial class Crossing : Node
     private int _first = Voyage.FirstOffer;
     private bool _opened, _below, _entering;
     private Journey? _opening;
+    /// <summary>What has become of the land underfoot, if the book was closed for a while.</summary>
+    private Homecoming? _home;
     private readonly Vector3 _sun;
     private readonly Helper _maker;
     private sealed record Made(Shard Shard, Staged Staged, double Took, Place? Saved, Find Find);
@@ -44,6 +47,8 @@ public sealed partial class Crossing : Node
     /// <summary>What the maker goes by: the strand as it was when it began, and the lands that had been left by then. After a turn, as they are then.</summary>
     private Strand _strand = new();
     private Visit[] _past = [];
+    /// <summary>And what hour it is then.</summary>
+    private double _hour;
     private Task _kept = Task.CompletedTask;
     /// <summary>It is not making the next lands for the first time, but goes down the strand, now that one has left.</summary>
     private bool _turns;
@@ -74,12 +79,12 @@ public sealed partial class Crossing : Node
     public int Doing => _phase == Phase.Goes ? 2 : _maker.Busy && !_maker.Ready ? 1 : Player?.Air?.Flight != null ? 3 : 0;
     public bool Hands => _phase == Phase.Goes || _stages;
 
-    public Crossing(ulong seed, Vector3 sun, string? book, bool pulse, bool trial, string? given = null, int on = -1)
+    public Crossing(ulong seed, Vector3 sun, string? book, bool pulse, bool trial, string? given = null, int on = -1, TimeSpan ahead = default)
     {
         (_trial, _given, _on) = (trial, given, on);
         if (given != null && book == null) throw new ArgumentException("--strand needs a book of its own: add --record=N.");
         (_seed, _voyage, _sun) = (seed, new Voyage(seed), sun);
-        if (book != null) _book = new TravelBook(book, pulse);
+        if (book != null) _book = new TravelBook(book, pulse, ahead);
         _maker = new Helper("next land", Make);
         _maker.Start();
     }
@@ -113,10 +118,11 @@ public sealed partial class Crossing : Node
         Thread.CurrentThread.Priority = alone ? ThreadPriority.Lowest : ThreadPriority.AboveNormal;
         if (!alone && _book?.Open() is { } j)
         {
-            _opening = j;
+            _opening = j = Come(j);
+            if (_quitting) return;
             _seed = j.Seed;
             _voyage = new Voyage(_seed);
-            (_first, _opened, _below) = (j.FirstOffer, j.Opened, j.Below);
+            (_first, _opened, _below, _hour) = (j.FirstOffer, j.Opened, j.Below, _book.Hour);
             if (j.Air != null)
             {
                 three = true;
@@ -130,12 +136,30 @@ public sealed partial class Crossing : Node
         if (!alone && _opening == null && _given != null)
         {
             var (strand, lands) = Core.Bots.Wayfarer.Read(_given);
-            (_strand, _past) = (strand, Array.ConvertAll(lands, l => _book!.Renew(l.Visit, l.Place)));
+            (_strand, _past) = (strand, Array.ConvertAll(lands, l => _book!.Renew(l.Visit, l.Place, 0)));
             if (_on >= 0) _begin = lands[_on].Place;
         }
         // Whatever hangs on the strand will have gone on before one gets there, and is opened then.
         bool later = alone && three && _offers.Earlier(0) is { } first && _strand.Find(first.Seed) >= 0;
         for (int k = later ? 1 : 0; k < (three ? 3 : 1) && !_quitting; k++) One(k, departure, alone, three);
+    }
+
+    /// <summary>
+    /// Whoever was away for a while finds the land underfoot as it has become. That goes on alongside everything else that has to be made ready, and takes less time than some of that. If it ever fails on
+    /// a land, they find that one as they left it: nobody loses a whole journey because something did not grow.
+    /// </summary>
+    private Journey Come(Journey j)
+    {
+        try
+        {
+            _home = Homecoming.Of(j, _book!.Closed, _sun.In(), () => _quitting);
+            return _home?.Journey ?? j;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            GD.PushError($"nothing has gone on: {e}");
+            return _book!.Open()!;
+        }
     }
 
     private void One(int k, int departure, bool alone, bool three)
@@ -150,6 +174,10 @@ public sealed partial class Crossing : Node
         Rubbish.Quiet();
         bool returns = saved != null && (three || _begin != null);
         if (returns) _strand.Feed(shard.Land, shard.Seed);
+        // Whoever falls to it now gets there after the fall, even if it is made before that.
+        double hours = returns && three ? _hour + (_turns || _opening != null ? 0 : Away.Fall) - _offers.Earlier(k)!.Hour : 0;
+        if (hours > Away.Brief && Tide.Age(saved!, hours, () => _quitting) is { } aged) saved = aged;
+        if (_quitting) return;
         _stages = true;
         // Only an actual return lets the old site run on. Resuming must not advance it at all.
         Staged staged = new(shard.Land, _sun, _opening?.Here != null ? 0 : Staged.Falls, alone);
@@ -163,15 +191,16 @@ public sealed partial class Crossing : Node
     /// <summary>Everything on the strand that something above it has changed for goes on for a while. On the maker's thread. Returns whether it got through.</summary>
     private bool Turn()
     {
-        int from = _strand.FirstDue;
-        if (from < 0 || _book == null) return true;
-        ulong began = Time.GetTicksUsec();
         Visit[] past = [.. _past];
         int Of(ulong seed) => Array.FindIndex(past, p => p.Seed == seed);
-        if (Tide.Run(_strand, from, m => Of(m.Seed) is var i && i >= 0 ? _book.Earlier(past[i]) : null,
+        double Hours(Mooring m) => Of(m.Seed) is var i && i >= 0 ? _hour - past[i].Hour : 0;
+        int from = Tide.First(_strand, Hours);
+        if (from < 0 || _book == null) return true;
+        ulong began = Time.GetTicksUsec();
+        if (Tide.Run(_strand, from, Hours, m => Of(m.Seed) is var i && i >= 0 ? _book.Earlier(past[i]) : null,
             (m, place) =>
             {
-                Visit visit = past[Of(m.Seed)] = _book.Renew(past[Of(m.Seed)], place);
+                Visit visit = past[Of(m.Seed)] = _book.Renew(past[Of(m.Seed)], place, _hour);
                 Vistas.Put(visit, place);
             }, () => _quitting) is not { } now) return false;
         Turns.Add(FormattableString.Invariant($"{now.All.Count - from} of {now.All.Count} in {(Time.GetTicksUsec() - began) / 1000.0:F0} ms"));
@@ -192,7 +221,7 @@ public sealed partial class Crossing : Node
     private void Begin(bool turns)
     {
         _turns = turns;
-        _past = _book?.Past ?? [];
+        (_past, _hour) = (_book?.Past ?? [], _book?.Hour ?? 0);
         _strand = Player?.Fray.Strand.Copy() ?? new();
         _kept = _book?.Kept ?? Task.CompletedTask;
         if (!turns) _offers = Destinations.Choose(_voyage, _past, _from, Which, _opened, _first, _strand.Way);
@@ -211,7 +240,8 @@ public sealed partial class Crossing : Node
 
     private void Save(double delta, bool final)
     {
-        if (_book == null || Which < 0 || Player == null || Player.Waiting) return;
+        // Whoever closes the book again before they have seen what has changed since has not been there.
+        if (_book == null || Which < 0 || Player == null || Player.Waiting || View.Lapse != null) return;
         Dive? flight = Player.Air?.Flight;
         Passage phase = flight == null ? Passage.Here : _phase switch
         {
@@ -232,6 +262,11 @@ public sealed partial class Crossing : Node
         facts["swept"] = _book.Swept;
         facts["turns"] = string.Join(" / ", Turns);
         facts["writes"] = _book.Writes;
+        facts["closed"] = _book.Closed;
+        facts["hour"] = _book.Hour;
+        if (_home?.Greeting != null) facts["returned"] = Player!.Returned;
+        if (_home?.Lapse != null) facts["lapsed"] = View.Lapse != null ? $"{_home.Lapse.Done} of {Lapse.All}" : View.Lapsed == _home.Ends ? "as expected" : "somewhere else";
+        if (_home != null) facts["changed"] = string.Join(" ", _home.Sights.Select(s => FormattableString.Invariant($"{s.House}:{s.Worth:F2}"))) + (_home.Greeting is { } g ? $", shows {g.Sight.House}" : ", shows nothing");
         facts["began"] = _book.Began;
         facts["elapsed"] = _book.Seconds;
     }
@@ -274,6 +309,7 @@ public sealed partial class Crossing : Node
                     Palette.At(_below).Apply();
                     Player!.Resume(open);
                     _book!.Check(open, Player, View);
+                    Player.Welcome(_book.Closed);
                     Turned();
                     Offer(Player.Air!);
                     Player.Air!.Redraw(Player.Eye.ShakeShare);
@@ -368,9 +404,11 @@ public sealed partial class Crossing : Node
         if (_opening is { Here: not null } open)
         {
             (Which, _side) = (open.Departures, open.Side);
-            View.RestoreTime(open.Feet!);
+            if (open.Feet is { } feet) View.RestoreTime(feet);
             Player!.Resume(open);
-            _book!.Check(open, Player, View);
+            if (_home != null) Player.Return(_home);
+            else _book!.Check(open, Player, View);
+            Player.Welcome(_book!.Closed);
             if (_opened) Player.Fray.Silts.Wake();
             View.Sleeps = Player.Away || Player.Fray.Origin.Aloft;
             View.Held = Player.Fray.Within;

@@ -52,7 +52,7 @@ public sealed partial class Fray
         _ => throw new InvalidDataException("Unknown exchange.")
     };
 
-    public const int WithSlope = -5, WithBanks = -6, Layout = -7;
+    public const int WithSlope = -5, WithBanks = -6, WithChoir = -7, Layout = -8;
     public void Keep(Fields s, bool traveller = true, int layout = Layout)
     {
         if (s.Reading)
@@ -79,17 +79,19 @@ public sealed partial class Fray
                 Who.Exchange.KeepRush(s);
                 Who.Slope.Keep(s);
             }
-            if (head <= Layout && traveller)
+            if (head <= WithChoir && traveller)
             {
                 Tackle.Keep(s);
                 Rim.Keep(s);
                 Who.Sings = s.Value(Who.Sings);
             }
             else if (s.Reading && traveller) Who.Sings = false;
+            if (head <= Layout && traveller) Ease = s.Value(Ease);
+            else if (s.Reading && traveller) Ease = 0f;
         }
         else if ((uint)head > Most) throw new InvalidDataException("Invalid cast.");
         if (s.Reading) Silts = new();
-        if (head <= WithBanks) Silts.Keep(s, head <= Layout);
+        if (head <= WithBanks) Silts.Keep(s, head <= WithChoir, head <= Layout);
         int n = head < 0 || !s.Reading ? s.Count(Foes.Count, Most) : head;
         if (s.Reading)
         {

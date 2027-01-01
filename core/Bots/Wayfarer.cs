@@ -17,6 +17,8 @@ public sealed class Wayfarer
     private readonly Dictionary<ulong, Shard> _ahead = [];
     private int _written;
 
+    /// <summary>What hour it is on the lands.</summary>
+    public double Hour { get; private set; }
     public Visit[] Past { get; private set; } = [];
     public Playing Play { get; }
     public Shard Shard { get; private set; }
@@ -48,22 +50,25 @@ public sealed class Wayfarer
     }
 
     /// <summary>The strand and all lands on it, for somebody else to go on from there. Only for looking at it: whoever made it is not in there.</summary>
-    public void Write(string path)
+    public void Write(string path) => Write(path, Strand, [.. Strand.All.Select(m => Past.First(p => p.Seed == m.Seed)).Select(v => (v, _files[v.Id]))]);
+
+    public static void Write(string path, Strand strand, (Visit Visit, Place Place)[] lands) => Write(path, strand, Array.ConvertAll(lands, l => (l.Visit, JourneyFile.WritePlace(l.Place))));
+
+    private static void Write(string path, Strand strand, (Visit Visit, byte[] File)[] lands)
     {
         using var w = new BinaryWriter(File.Create(path));
-        Visit[] hang = [.. Strand.All.Select(m => Past.First(p => p.Seed == m.Seed))];
-        byte[] strand = Strand.Save();
-        w.Write(strand.Length);
-        w.Write(strand);
-        w.Write(hang.Length);
-        foreach (Visit v in hang)
+        byte[] tied = strand.Save();
+        w.Write(tied.Length);
+        w.Write(tied);
+        w.Write(lands.Length);
+        foreach (var (v, file) in lands)
         {
             w.Write(v.Seed);
             w.Write((int)v.Form);
             w.Write(v.Left);
             w.Write(v.Below);
-            w.Write(_files[v.Id].Length);
-            w.Write(_files[v.Id]);
+            w.Write(file.Length);
+            w.Write(file);
         }
     }
 
@@ -83,7 +88,7 @@ public sealed class Wayfarer
 
     private void Keep(ulong seed, Form form, int which, Place place, bool below)
     {
-        var visit = new Visit(new Guid(++_written, 0, 0, new byte[8]), seed, form, which, place.Shard.Land.Remains.Count, below);
+        var visit = new Visit(new Guid(++_written, 0, 0, new byte[8]), seed, form, which, place.Shard.Land.Remains.Count, below, Hour);
         _files[visit.Id] = JourneyFile.WritePlace(place);
         Past = [.. Past.Where(p => p.Seed != seed), visit];
     }
@@ -101,6 +106,7 @@ public sealed class Wayfarer
         ulong from = Shard.Seed;
         Play.Fray.Depart();
         Keep(from, Shard.Form, Which, Place.Take(Shard, Play.Fray, false), Opened);
+        Hour += Away.Fall;
         Strand.Left(from);
         Turn();
         var offers = Destinations.Choose(_voyage, Past, from, Which, Opened, Voyage.FirstOffer, Strand.Way);
@@ -108,6 +114,7 @@ public sealed class Wayfarer
         while (!dive.Done) dive.Step(Diver.Decide(dive, side));
         Visit? earlier = offers.Earlier(dive.Near);
         Place? saved = earlier == null ? null : Earlier(earlier);
+        if (saved != null && Hour > earlier!.Hour) saved = Tide.Age(saved, Hour - earlier.Hour)!;
         var (number, form) = _voyage.Below(Which, dive.Near);
         Shard = saved?.Shard ?? (dive.Near == 1 && offers.Sounding ? Sounding.Make(_voyage.SoundingSeed) : _ahead.TryGetValue(number, out Shard? made) ? made : LandMaker.Make(number, form));
         _ahead.Clear();
@@ -134,12 +141,14 @@ public sealed class Wayfarer
     /// <summary>What goes on below while one falls.</summary>
     private void Turn()
     {
-        int first = Strand.FirstDue;
+        Visit Of(Mooring m) => Past.First(p => p.Seed == m.Seed);
+        double Hours(Mooring m) => Hour - Of(m).Hour;
+        int first = Tide.First(Strand, Hours);
         Turned = default;
         if (first < 0) return;
         long began = System.Diagnostics.Stopwatch.GetTimestamp();
         List<(ulong Seed, Place Place)> fresh = [];
-        Strand seen = Tide.Run(Strand, first, m => Earlier(Past.First(p => p.Seed == m.Seed)), (m, place) => fresh.Add((m.Seed, place)))!;
+        Strand seen = Tide.Run(Strand, first, Hours, m => Earlier(Of(m)), (m, place) => fresh.Add((m.Seed, place)))!;
         foreach (var (seed, place) in fresh)
         {
             Visit was = Past.First(p => p.Seed == seed);

@@ -88,6 +88,10 @@ public sealed class Land
     /// </summary>
     public long Dent(float x, float y, float radius, float metres) => Grid.Dent(CellX(x), CellY(y), Cells(radius), metres);
 
+    /// <summary>Ground is moved by hands that have time, within a square. See <see cref="FlowGrid.Lay"/>.</summary>
+    public long Lay(Vector2 from, Vector2 to, Func<Spot, Ask> wants, float firm = 3f, bool over = false) =>
+        Grid.Lay(CellX(from.X), CellY(from.Y), CellX(to.X), CellY(to.Y), wants, firm, over);
+
     /// <summary>
     /// So much fluid has just come down there out of the air, so fast. It wears the ground like any other fall, and throws aside what lies loose, unless the fluid is already
     /// deep there. So whoever pours on sand gets a pool.

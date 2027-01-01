@@ -40,6 +40,7 @@ public sealed partial class Hints : CanvasLayer
     }
 
     public void Within() => _hinting.Learn(Act.Depths);
+    public void Remind() => _hinting.Remind();
 
     /// <summary>Tells it what whoever is played has done since the last picture.</summary>
     /// <param name="near">How far away the nearest of the others is who is up to something.</param>
@@ -70,12 +71,11 @@ public sealed partial class Hints : CanvasLayer
             (_beside, _try, _held) = (beside, use, who.Choice);
             _sheet.QueueRedraw();
         }
-        var known = _controls.Preferences.Known;
-        var ahead = who.Aim.Invites(who, near, known.Contains(Act.Pour), known.Contains(Act.Draw));
+        var ahead = who.Aim.Invites(who, near, _hinting.Knows(Act.Pour), _hinting.Knows(Act.Draw));
         if (trickle && (moves || ahead == Invitation.None))
         {
-            if (!known.Contains(Act.Pour) && body.Weight > 0.18f) ahead = Invitation.Spill;
-            else if (!known.Contains(Act.Draw) && body.Weight < 0.85f) ahead = Invitation.Drink;
+            if (!_hinting.Knows(Act.Pour) && body.Weight > 0.18f) ahead = Invitation.Spill;
+            else if (!_hinting.Knows(Act.Draw) && body.Weight < 0.85f) ahead = Invitation.Drink;
         }
         bool within = !who.Hidden && !beside && use == Piece.None && !who.Swing.Busy && who.Choice == 0 &&
             who.Reels <= 0 && pours <= 0 && who.Drawing <= 0 && (who.Slope.Water >= 1.5f || ties) && body.Stance == Stance.Stand;

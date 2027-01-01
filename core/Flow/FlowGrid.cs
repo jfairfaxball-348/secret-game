@@ -73,6 +73,10 @@ public sealed partial class FlowGrid
     public long SpilledUnits => RimUnits.Sum();
     public long SpilledSiltUnits => RimSiltUnits.Sum();
     public long Steps { get; internal set; }
+    /// <summary>Steps that went by between two pictures, when more than one did at once because somebody looks at a longer time in a shorter one. Nothing that is real depends on it.</summary>
+    public long Unwatched { get; set; }
+    /// <summary>The clock for everything that is only there to be seen. It never skips anything.</summary>
+    public long Watched => Steps - Unwatched;
 
     /// <param name="brink">Where the land ends, if that is before its grid does.</param>
     public FlowGrid(int width, int height, FlowSettings? settings = null, Brink? brink = null)

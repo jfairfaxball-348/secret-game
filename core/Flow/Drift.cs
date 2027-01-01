@@ -90,7 +90,7 @@ public sealed class Drift
         for (int layer = 0; layer < 4; layer++)
         {
             int period = layer < 2 ? QuickPeriod : SlowPeriod;
-            if ((_grid.Steps + (layer & 1) * (period / 2)) % period == 0)
+            if ((_grid.Watched + (layer & 1) * (period / 2)) % period == 0)
             {
                 Array.Clear(_back[2 * layer]);
                 Array.Clear(_back[2 * layer + 1]);
@@ -101,7 +101,7 @@ public sealed class Drift
         }
         Travel(Churn, null);
         Stir();
-        if (_grid.Steps % DampEvery == 0) Dry();
+        if (_grid.Watched % DampEvery == 0) Dry();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -114,7 +114,7 @@ public sealed class Drift
     private void FindMotion()
     {
         FlowGrid g = _grid;
-        double angle = Math.Tau * g.Steps * g.Settings.StepSeconds / EddySeconds;
+        double angle = Math.Tau * g.Watched * g.Settings.StepSeconds / EddySeconds;
         var one = new Vector<float>((float)Math.Cos(angle));
         var two = new Vector<float>((float)Math.Sin(angle));
         var full = Vector<float>.One;

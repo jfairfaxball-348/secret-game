@@ -112,7 +112,9 @@ public class StrandTests
             Assert.True(falls.Count <= Strand.MostFalls);
             Assert.All(falls, f => Assert.True(strand.All[i].Under(new(f.X, f.Y))));
             met += falls.Sum(f => f.Units);
-            missed += strand.All[i].Steady.Where(s => strand.Below(i, new(s.X, s.Y)).Which < 0).Sum(s => s.Units);
+            // Of what meets no other land, a little still runs down along the thread to the next.
+            missed += strand.All[i].Steady.Where(s => strand.Below(i, new(s.X, s.Y)).Which < 0).Sum(s => s.Units - (i < 4 ? s.Units / Strand.Clings : 0));
+            if (i > 0) Assert.True(falls.Sum(f => f.Units) >= strand.All[i - 1].Steady.Sum(s => s.Units / Strand.Clings));
         }
         Assert.Equal(let, met + missed);
         Assert.True(met > 0 && missed > 0);
@@ -135,7 +137,7 @@ public class StrandTests
         var lands = new Dictionary<ulong, Saved> { [1] = Of(Hill(rate: 12f), 1), [2] = Of(Field(), 2), [3] = Of(Field(), 3) };
         var strand = new Strand();
         for (ulong n = 1; n <= 3; n++) strand.Tie(Mooring.Of(lands[n].Shard.Land, n, 10), strand.All.Count - 1);
-        void Turn() => strand.Renew(Tide.Run(strand, strand.FirstDue, m => Again(lands[m.Seed]), (m, place) => lands[m.Seed] = Again(place))!);
+        void Turn() => strand.Renew(Tide.Run(strand, strand.FirstDue, _ => 0, m => Again(lands[m.Seed]), (m, place) => lands[m.Seed] = Again(place))!);
         Turn();
         if (change != null)
         {
@@ -189,7 +191,7 @@ public class StrandTests
         Assert.Equal(lands[1].Shard.Land.Sinkers.All[0].Most, there.Most);
         Assert.True(poured > 0);
         strand.Left(1);
-        strand.Renew(Tide.Run(strand, 0, m => Again(lands[m.Seed]), (m, place) => lands[m.Seed] = Again(place))!);
+        strand.Renew(Tide.Run(strand, 0, _ => 0, m => Again(lands[m.Seed]), (m, place) => lands[m.Seed] = Again(place))!);
         Assert.Single(lands[2].Shard.Land.Sinkers.All);
     }
 

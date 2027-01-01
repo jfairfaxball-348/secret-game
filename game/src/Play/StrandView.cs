@@ -14,7 +14,7 @@ namespace SecretGame.Game.Play;
 
 /// <summary>
 /// The strand with everything that hangs on it. The eye goes back from whoever is played until the land underfoot is one of many, in the same light and in the same measure. What is
-/// drawn there is what is so: every thread of fluid leaves a rim where it does on that land, and ends where it comes down.
+/// drawn there is what is so: every thread of fluid leaves a rim where it does on that land, and ends where it comes down. What has got to the thread itself runs down along it.
 /// </summary>
 public sealed partial class StrandView : Node3D
 {
@@ -49,6 +49,8 @@ public sealed partial class StrandView : Node3D
     private readonly float[] _numbers = new float[Room * 16];
     private readonly List<Hung> _rows = [];
     private readonly List<Falls> _falls = [];
+    /// <summary>What runs down along the thread to each row, and where on that land it comes down.</summary>
+    private readonly List<(int Row, Num2 Foot, float Flow)> _runs = [];
     private readonly CanvasLayer _before = new() { Layer = 6, Visible = false };
     private readonly Sheet _sheet;
     private int _n, _first = 4, _changes = -1, _guest = -1, _chosen;
@@ -172,12 +174,19 @@ public sealed partial class StrandView : Node3D
         Strand all = strand.Copy();
         if (guest >= 0) all.Tie(_mine with { Slide = tackle.Slide }, guest - 1);
         _falls.Clear();
+        _runs.Clear();
         for (int i = 0; i < all.All.Count; i++)
         {
             Mooring m = all.All[i];
             Hung? from = _rows.Find(h => h.Seed == m.Seed);
             if (from == null) continue;
             Spill[] spills = m.Seed == here ? _mine.Steady : m.Steady;
+            if (i + 1 < all.All.Count && all.All[i + 1] is var next && next.Knotted is { } foot && _rows.FindIndex(h => h.Seed == next.Seed) is var below && below >= 0)
+            {
+                float runs = 0f;
+                foreach (Spill s in spills) runs += s.Units / Strand.Clings / 429497f / 10f;
+                if (runs > 0f) _runs.Add((below, foot, runs));
+            }
             if (spills.Length > 26) spills = [.. System.Linq.Enumerable.Take(System.Linq.Enumerable.OrderByDescending(spills, s => s.Units), 26)];
             foreach (Spill s in spills)
             {
@@ -250,6 +259,16 @@ public sealed partial class StrandView : Node3D
         if (share > 0f && mine.Target == _chosen)
             Put(Fluid, hand.Lerp(On(mine.Row, Hangs), share), hand, 0.5f, 1.2f, clear, clear, 0f);
         float own = 0f;
+        foreach (var (row, foot, flow) in _runs)
+        {
+            own += 0.381966f;
+            if (row >= _rows.Count) continue;
+            Hung on = _rows[row];
+            float wide = Math.Clamp(0.4f + 0.7f * MathF.Sqrt(flow), 0.4f, 1.4f), pale = on.Taut < 0.5f ? 0.3f : 1f;
+            Vector3 knot = On(on.Row, Hangs) + new Vector3(0f, 0f, on.Aside);
+            Put(Fluid, knot + Vector3.Up * (Apart - Hangs), knot, wide, pale, 0.2f * clear * pale, clear * pale, 0f, default, own);
+            Put(Fluid, knot, on.At + new Vector3(foot.X, Ground(on, foot.X, foot.Y), foot.Y), wide, pale, clear * pale, clear * pale, 0f, default, own + 0.5f);
+        }
         foreach (Falls f in _falls)
         {
             own += 0.381966f;

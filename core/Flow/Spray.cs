@@ -41,7 +41,7 @@ public sealed class Spray
     public void Step()
     {
         FlowGrid g = _grid;
-        float cell = g.Settings.CellSize, seconds = g.Settings.StepSeconds, now = g.Steps * seconds;
+        float cell = g.Settings.CellSize, seconds = g.Settings.StepSeconds, now = g.Watched * seconds;
         for (int y = 1; y < g.Height - 1; y++)
         {
             int row = g.At(0, y);
@@ -69,7 +69,7 @@ public sealed class Spray
     public void Splash(float x, float z, float radius, float hard, int many)
     {
         FlowGrid g = _grid;
-        float now = g.Steps * g.Settings.StepSeconds, per = 1f / g.Settings.CellSize;
+        float now = g.Watched * g.Settings.StepSeconds, per = 1f / g.Settings.CellSize;
         for (int i = 0; i < many; i++)
         {
             float turn = _rng.NextFloat() * MathF.Tau, off = radius * MathF.Sqrt(_rng.NextFloat());

@@ -85,6 +85,14 @@ public sealed partial class Somebody
         (Halts, Reels, Mercy, Stays, Heeds, _means, _kept, _keptFor) = (0f, 0f, 0f, 0f, -1, -1, Deeds.None, 0f);
     }
 
+    /// <summary>And they stand there already, if there is ground right under them. Nobody notices, and nothing is touched.</summary>
+    public void Alight()
+    {
+        for (int i = 0; i < 12 && !Body.OnGround; i++) Body.Step(default, Ground);
+        Body.Quiet();
+        Bearing.Begin(Body, Ground);
+    }
+
     // ---- what a blow does to them ----------------------------------------------------------------------
 
     /// <summary>They stand still for a moment, in the middle of whatever they are doing. What is asked for meanwhile is done afterwards.</summary>
@@ -116,6 +124,9 @@ public sealed partial class Somebody
     }
 
     // ---- one step --------------------------------------------------------------------------------------
+
+    /// <summary>They only stand there and breathe, and touch nothing.</summary>
+    public void Stand() => Bearing.Step(Body, Ground);
 
     /// <summary>One step of <see cref="Body.StepSeconds"/>.</summary>
     public void Step(in Wish asked)

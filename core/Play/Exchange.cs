@@ -161,6 +161,12 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
     {
         if (other.Grid.UnitsOf(most) != _most) throw new ArgumentException("There something else counts as a unit.");
         land = other;
+        Rest();
+    }
+
+    /// <summary>Nothing that was wanted or struck before counts any more. What has been carried still is.</summary>
+    internal void Rest()
+    {
         _next = _now = new Order { Of = -1, Rides = -1 };
         _blows.Clear();
         _coming.Clear();

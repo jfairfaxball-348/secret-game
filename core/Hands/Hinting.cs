@@ -44,7 +44,7 @@ public sealed class Hinting(Preferences preferences)
     public bool Learn(Act act)
     {
         if (act is Act.Down or Act.Left or Act.Right) act = Act.Up;
-        if (!preferences.Known.Add(act)) return false;
+        if (!preferences.Known.Add(act) & !_rusty.Remove(act)) return false;
         if (Now == act) End(true);
         return true;
     }
@@ -101,7 +101,7 @@ public sealed class Hinting(Preferences preferences)
         }
         for (int i = 0; i < Told.Length; i++)
         {
-            if (preferences.Known.Contains(Told[i]) || !Could(Told[i], who)) continue;
+            if (Knows(Told[i]) || !Could(Told[i], who)) continue;
             _could[i] += seconds;
             if (_quiet > 0f || _could[i] < Patience(Told[i]) * (1 + 2 * _shown[i])) continue;
             (_now, _time, Did) = (i, 0f, false);
@@ -109,7 +109,18 @@ public sealed class Hinting(Preferences preferences)
         }
     }
 
-    private bool Knows(Act act) => preferences.Known.Contains(act);
+    /// <summary>What they have known for long, but may have forgotten by now.</summary>
+    private readonly HashSet<Act> _rusty = [];
+
+    /// <summary>Somebody comes back after a long time. As before, whoever still knows how is never told.</summary>
+    public void Remind()
+    {
+        _rusty.UnionWith(preferences.Known);
+        Array.Clear(_could);
+        Array.Clear(_shown);
+    }
+
+    public bool Knows(Act act) => preferences.Known.Contains(act) && !_rusty.Contains(act);
 
     /// <summary>Whether somebody could do it here, and has got far enough to have a use for it.</summary>
     private bool Could(Act act, in Doings who) => who.Stands && act switch

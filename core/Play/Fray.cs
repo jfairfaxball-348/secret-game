@@ -144,6 +144,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         Origin.Rain(land);
         who.Exchange.HandOver();
         foreach (Foe foe in Foes) foe.Exchange.HandOver();
+        Silts.HandOver(land, new(who.Body.At.X, who.Body.At.Z));
     }
 
     /// <summary>On the thread of the land, before each of its steps.</summary>
@@ -151,6 +152,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     {
         who.Exchange.Act();
         foreach (Foe foe in Foes) foe.Exchange.Act();
+        Silts.Act(land);
     }
 
     /// <summary>All that the others carry, in units.</summary>
@@ -197,6 +199,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         Blows();
         Falls();
         foreach (Foe foe in Foes) Soak(foe);
+        if (Ease > 0f) Recall();
     }
 
     // ---- what the others want to know ------------------------------------------------------------------
@@ -216,13 +219,34 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         return !Lost && !Dropped && !hangs && (Worthy || foe.Angry > 0f) && far < (foe.Angry > 0f ? _t.Follow : 0.75f * _t.Follow);
     }
 
+    /// <summary>
+    /// How gently they all go about it, 0 to 1. Whoever has not done this for days gets more time to see what is coming, has to do with one of them after the other, and loses less. That wears off
+    /// while they fight, and not before, so it does not matter how long they walk about first.
+    /// </summary>
+    public float Ease { get; private set; }
+
+    /// <summary>Whoever is played has been away for so many hours.</summary>
+    public void Welcome(double hours)
+    {
+        if (hours >= Lands.Away.Long) Ease = 1f;
+    }
+
+    private void Recall()
+    {
+        bool busy = false;
+        foreach (Foe foe in Foes) busy |= foe.Awake && (foe.At - who.Body.At).LengthSquared() < 196f;
+        if (busy) Ease -= Dt / 100f;
+        foreach (Tale tale in News) if (tale is { What: What.CastOff, Who: >= 0 }) Ease -= 0.25f;
+        Ease = MathF.Max(Ease, 0f);
+    }
+
     /// <summary>Whether it is its turn to strike. Not all of them may at once.</summary>
     internal bool Lets(Foe foe)
     {
-        if (_time - _began < _t.After || who.Reels > 0f) return false;
+        if (_time - _began < _t.After + 0.8f * Ease || who.Reels > 0f) return false;
         int busy = 0;
         foreach (Foe other in Foes) if (other != foe && other.Mood is Mood.Gathers or Mood.Strikes) busy++;
-        return busy < _t.AtOnce;
+        return busy < (Ease > 0.5f ? 1 : _t.AtOnce);
     }
 
     internal void Began(Foe foe) => _began = _time;
