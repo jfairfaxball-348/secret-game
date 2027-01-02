@@ -93,7 +93,7 @@ More options, for `capture` and `run`:
 | `--side=turn,distance,rise` | Films whoever is played from one side, for looking at movement. `--side=90,5.2,6 --fov=32` fills the picture |
 | `--film=0` | Together with `--side`: films the foe with this number, and not whoever is played |
 | `--foes="ewer:x,z,full,awake,turn;toller:..."` | Who else is there: `ewer`, `toller` or `moult`, where, how full from 0 to 1 (-1 for the usual), whether awake (1), and turned which way in degrees. `none` for nobody. Without it the toy land has the 14 of `Haunts`, a land that was made has its own, and the older lands have nobody |
-| `--bot=average`, `careless` or `skilled` | A bot plays in place of the player, with everything drawn. It goes past the hands. How long it thinks is left out of the length of a frame, and told by itself |
+| `--bot=average`, `careless` or `skilled` | A bot plays in place of the player, with everything drawn. `--bot=drains`, `strikes`, `slams` and so on does one thing over and over, as in `sg spar`. It goes past the hands. How long it thinks is left out of the length of a frame, and told by itself |
 | `--stay=5` | So many seconds on each land, and then on to the next. With a bot it goes to the edge and jumps. With `--nobody` the land simply changes, which is how to get many into one contact sheet |
 | `--route=102` | Through the air only, let a bot steer for the middle, left and right in turn, taking on weight. Give any sequence of 0, 1 and 2. With `--bot` it does this by default. Without either the hands are yours. For the first departure almost at once try `--at=53,0,2,90` |
 | `--bot=ties`, `--bot=sings` | Ties, pushes and swaps the lands it comes to, with `--stay=`, and gives the many the right answers |

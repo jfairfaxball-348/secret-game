@@ -36,6 +36,8 @@ public sealed partial class Orrery(int which, Land land, SeenLand seen, FightTun
     /// <summary>How far it goes from where it lay, and from where on nobody is there any more.</summary>
     private const float Ward = 11f, Leaves = 46f;
     private const float Quick = 15f, Runs = 13.5f, Furthest = 17f, Darts = 7.5f;
+    /// <summary>After so many seconds of it, whoever draws from it is somebody who holds on to it.</summary>
+    private const float Holds = 0.5f;
 
     /// <summary>One of them: the number of the sinker, where on its way round it is, in radians, and for how much longer nobody can have it.</summary>
     public struct Moon
@@ -61,6 +63,8 @@ public sealed partial class Orrery(int which, Land land, SeenLand seen, FightTun
     public bool Rolls => Round == Round.Rolls && Mood is Mood.Gathers or Mood.Strikes;
     /// <summary>Somebody holds more than it does.</summary>
     public bool Gives => _yields;
+    /// <summary>Somebody has hold of what is in it, and hangs on that as on a line. If it strikes them just then, the line runs the other way.</summary>
+    public bool Tied => _drawn > 0.3f;
     /// <summary>The one that it slings, by its place in <see cref="Moons"/>, or -1.</summary>
     public int Slings => _slung;
     /// <summary>How firmly it still has what goes round it, 0 to 1, and from where somebody else would have that, if they did.</summary>
@@ -167,7 +171,7 @@ public sealed partial class Orrery(int which, Land land, SeenLand seen, FightTun
     /// <summary>What is knocked out of the heaviest one runs back to it, for everything does. To take it away from it one has to have it.</summary>
     private void Gets()
     {
-        if (!_yields && Exchange.Weight < Tuning.Full && Ground.Has(At.X, At.Z) && Ground.DepthAt(At.X, At.Z) > 0.04f) Drinking = 0.45f;
+        if (!_yields && Exchange.Weight < Tuning.Full && Ground.Has(At.X, At.Z) && Ground.DepthAt(At.X, At.Z) > 0.04f) Drinking = 0.2f;
     }
 
     private float Pauses => Round switch { Round.Slings => _again > 0 ? 0.05f : 0.5f, Round.Bursts => 1.6f, Round.Shuts => _again > 0 ? 0.05f : 0.6f, _ => 0.3f };
@@ -214,6 +218,8 @@ public sealed partial class Orrery(int which, Land land, SeenLand seen, FightTun
     private Round Picks(float far, int its)
     {
         bool near = far < 5.4f, bursts = its > 2 && far < 12.5f;
+        // Whoever draws it out of it stands right there, and what flies outwards would find nobody and leave it alone with them.
+        if (near && _drawn > Holds && its > 1) return _last == Round.Shuts && _row >= 2 ? Round.Slings : Round.Shuts;
         Round round = near && its > 1 ? bursts && Rng.Chance(0.35f) ? Round.Bursts : Round.Shuts : bursts && Rng.Chance(0.42f) ? Round.Bursts : Round.Slings;
         if (round != _last || _row < 2) return round;
         return round == Round.Slings ? bursts ? Round.Bursts : Round.Slings : near && round == Round.Bursts && its > 1 ? Round.Shuts : bursts && round == Round.Shuts ? Round.Bursts : Round.Slings;
@@ -306,7 +312,7 @@ public sealed partial class Orrery(int which, Land land, SeenLand seen, FightTun
                 Eases(1f);
                 SeenSinker s = Ground.Land.SinkerAt(_moons[Math.Max(_slung, 0)].Which);
                 bool over = _slung < 0 || _moons[_slung].Bound != Bound.Slung;
-                if (!over && Since < _flight + 0.22f && !(Since > 0.15f && new Vector2(s.Speed.X, s.Speed.Z).Length() < 0.4f * Quick)) return;
+                if (!over && Since < _flight + 0.22f && !(Since > 0.3f && new Vector2(s.Speed.X, s.Speed.Z).Length() < 0.4f * Quick)) return;
                 if (!over) Loose(_slung, 2.6f);
                 _slung = -1;
                 break;
@@ -551,8 +557,6 @@ public sealed partial class Orrery(int which, Land land, SeenLand seen, FightTun
     internal override Blow Blow(Vector3 way)
     {
         Blow blow = base.Blow(way);
-        // Whoever still has hold of what is in it when it strikes is hanging on a line, and it pulls.
-        if (_drawn > 0.3f) blow = blow with { Loss = 1.7f * blow.Loss };
         return Round switch
         {
             Round.Slings => blow with { Loss = 0.82f * blow.Loss, Behind = 30f, Heavy = false },

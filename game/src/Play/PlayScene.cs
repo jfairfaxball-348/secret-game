@@ -343,7 +343,8 @@ public sealed partial class PlayScene : Node3D
             Player!.Led = hand.Decide;
             return;
         }
-        _bot = new Fighter(skill == "careless" ? Skill.Careless : skill == "skilled" ? Skill.Skilled : Skill.Average, Habit.None, _options.Seed + (ulong)((Crossing?.Which ?? -1) + 1)) { Scout = _shard != null ? new Scout(_shard.Land) : null };
+        Habit only = Enum.TryParse<Habit>(skill, true, out var one) ? one : Habit.None;
+        _bot = new Fighter(skill == "careless" ? Skill.Careless : skill == "skilled" || only != Habit.None ? Skill.Skilled : Skill.Average, only, _options.Seed + (ulong)((Crossing?.Which ?? -1) + 1)) { Scout = _shard != null ? new Scout(_shard.Land) : null };
         float stays = _options.Number("stay", 0f);
         int left = (int)(stays / Core.Figure.Body.StepSeconds);
         Fighter bot = _bot;

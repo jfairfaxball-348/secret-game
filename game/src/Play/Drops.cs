@@ -16,9 +16,10 @@ public sealed partial class Drops(SeenLand land, ShaderMaterial look) : Swarm(42
 
     public void Fly(in Gout gout, float now)
     {
-        int pieces = gout.Taken ? 1 : Exchange.Pieces(gout.Much), about = gout.Taken ? 15 : pieces > 5 ? 2 : 4;
-        // What somebody takes runs into them in many small ones.
-        float size = 0.16f * Mathf.Pow(gout.Much / pieces, 0.36f) * (gout.Taken ? 0.4f : 1f), fast = gout.Speed.Length();
+        float fast = gout.Speed.Length();
+        // What somebody takes runs into them in many small ones, and in more of them if it has some way to go.
+        int pieces = gout.Taken ? 1 : Exchange.Pieces(gout.Much), about = gout.Taken ? fast > 6f ? 34 : 15 : pieces > 5 ? 2 : 4;
+        float size = 0.16f * Mathf.Pow(gout.Much / pieces, 0.36f) * (gout.Taken ? 0.4f : 1f);
         for (int k = 0; k < pieces; k++)
         {
             Vector3 from = gout.From.Out(), speed = Exchange.Strays(gout.Speed, k, pieces).Out();

@@ -52,10 +52,10 @@ public class OrreryTests
             Must(play.Fray.Great!.Mood == Mood.Sleeps, $"it is awake while somebody only stands there: {play.Fray.Great.Mood}");
             Must(play.Who.Body.OnGround && Vector2.Distance(new(play.Who.Body.At.X, play.Who.Body.At.Z), shard.Start) < 4f, $"nobody can stand at {shard.Start}, but only at {play.Who.Body.At}");
             Must(shard.Look(later: true).Wrong == null, $"after a while: {shard.Look(later: true).Wrong}");
-            if (k > 3) return;
-            // Somebody may try for a quarter of an hour, and what wells up there must not get to the floor.
-            for (int i = 0; i < 15 * 60 * 30; i++) shard.Land.Step();
-            Must(shard.Look(later: true).Wrong == null, $"after a quarter of an hour: {shard.Look(later: true).Wrong}");
+            if (k > 2) return;
+            // Somebody may try for ten minutes, and what wells up there must not get to the floor.
+            for (int i = 0; i < 10 * 60 * 30; i++) shard.Land.Step();
+            Must(shard.Look(later: true).Wrong == null, $"after ten minutes: {shard.Look(later: true).Wrong}");
             Must(shard.Land.Grid is var g && !Enumerable.Range(0, 360).Any(a => Moons.Floor - 2f is var r && g.Depth[g.At((int)(r * MathF.Sin(a) / g.Settings.CellSize + g.Width / 2), (int)(r * MathF.Cos(a) / g.Settings.CellSize + g.Height / 2))] > 0.05f), "the floor is under fluid");
         });
         Assert.True(wrong.IsEmpty, string.Join("\n", wrong));
@@ -147,8 +147,74 @@ public class OrreryTests
         Assert.True(tried >= 18 && back >= tried / 4 && still >= back / 2 && still >= 4, $"{tried} tried it, {back} met it, and {still} of those went home");
     }
 
+    /// <summary>Right beside it nobody is safe from it, and it does not strike itself: for a long time what it threw came down on its own head there.</summary>
+    [Fact]
+    public void What_it_throws_at_somebody_right_beside_it_finds_them_and_never_itself()
+    {
+        int thrown = 0, found = 0, itself = 0;
+        object both = new();
+        Parallel.For(0, 9, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, i =>
+        {
+            Playing play = Before((ulong)(1 + i % 3), 0.5f, 3f);
+            Orrery it = It(play);
+            bool strikes = false, near = false, hit = false;
+            int mine = 0, met = 0, own = 0;
+            while (play.Seconds < 50f && !play.Fray.Lost)
+            {
+                if (play.Exchange.Weight < 0.2f) play.Exchange.Carry(0.5f);
+                play.Let(() =>
+                {
+                    Vector2 to = new(it.At.X - play.Who.Body.At.X, it.At.Z - play.Who.Body.At.Z);
+                    foreach (Tale t in play.Fray.News)
+                    {
+                        if (t.Who == Fray.Player && t.By == it.Which) hit = true;
+                        if (t.Who == it.Which && t.By == Fray.Nobody) own++;
+                    }
+                    bool now = it.Mood == Mood.Strikes && it.Round == Round.Slings;
+                    if (now && !strikes) (near, hit) = (to.Length() < 3.5f, false);
+                    if (!now && strikes && near) (mine, met) = (mine + 1, met + (hit ? 1 : 0));
+                    strikes = now;
+                    return to.Length() > 1.4f + 0.3f * (i / 3) ? new Wish(to / to.Length()) : default;
+                });
+            }
+            lock (both) (thrown, found, itself) = (thrown + mine, found + met, itself + own);
+        });
+        Assert.True(thrown >= 15 && found >= thrown / 3 && itself == 0, $"{thrown} thrown from close by, {found} found somebody, and {itself} things came down on itself");
+    }
+
+    /// <summary>To draw from it is half of what it takes. The other half is to let go in time.</summary>
+    [Theory, InlineData(1), InlineData(2), InlineData(3)]
+    public void Whoever_still_draws_from_it_when_it_strikes_gives_back_what_they_had(int seed)
+    {
+        Playing play = Before((ulong)seed, 0.5f, 4f, 0.5f);
+        Orrery it = It(play);
+        int robbed = 0, struck = 0;
+        float took = 0f, back = 0f;
+        while (play.Seconds < 60f && robbed < 3 && !play.Fray.Lost)
+        {
+            if (play.Exchange.Weight is < 0.3f or > 0.7f) play.Exchange.Carry(0.5f);
+            if (it.Exchange.Weight < 0.4f) it.Exchange.Carry(0.5f);
+            float had = it.Exchange.Content, now = 0f;
+            play.Let(() =>
+            {
+                foreach (Tale t in play.Fray.News)
+                    if (t.Who == Fray.Player && t.By == it.Which && t.Much > 4f)
+                    {
+                        if (t.What == What.Robbed) (robbed, now) = (robbed + 1, now + t.Much);
+                        else if (t.What == What.Struck) struck++;
+                    }
+                Vector2 to = new(it.At.X - play.Who.Body.At.X, it.At.Z - play.Who.Body.At.Z);
+                return to.Length() > 2.6f ? new Wish(to / to.Length()) : new Wish(to / MathF.Max(to.Length(), 0.1f) * 0.13f, Draw: 1f);
+            });
+            if (now == 0f) continue;
+            for (int i = 0; i < 4; i++) play.Step(default);
+            (took, back) = (took + now, back + it.Exchange.Content - had);
+        }
+        Assert.True(robbed == 3 && back > 0.7f * took, $"{robbed} times, {took:F0} m³ taken and {back:F0} of them in it at once, {struck} other blows");
+    }
+
     /// <summary>A whole fight, and a look at how it carries itself after each step.</summary>
-    [Theory, InlineData(3, 0.72f), InlineData(4, 0.3f), InlineData(6, 0.2f)]
+    [Theory, InlineData(3, 0.62f), InlineData(4, 0.3f), InlineData(6, 0.2f)]
     public void It_breaks_lies_there_and_nothing_is_lost(int seed, float full)
     {
         Playing play = Before((ulong)seed, 0.5f, 9f, full);

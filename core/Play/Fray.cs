@@ -490,14 +490,22 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         _fallen = MathF.Max(0f, _fallen - Dt);
         if (_fallen <= 0f && !Lost)
             foreach (var (k, s) in who.Ground.Around)
-                if (k != who.Rides && Crushes(s, who.Body.At, Somebody.Wide, Somebody.Tall, out Blow blow)) { _fallen = 0.8f; Strike(null, blow); break; }
+                if (k != who.Rides && !Held(k) && Crushes(s, who.Body.At, Somebody.Wide, Somebody.Tall, out Blow blow)) { _fallen = 0.8f; Strike(null, blow); break; }
         foreach (Foe foe in Foes)
         {
-            if (!foe.There || foe.Steady > 0f) continue;
-            foreach (var (_, s) in foe.Ground.Around)
-                if (Crushes(s, foe.At, foe.Wide, foe.Tall, out Blow blow)) { Strike(foe, blow, Nobody, foe.Middle); break; }
+            if (!foe.There || foe.Steady > 0f || foe.Bruised > 0f) continue;
+            foreach (var (k, s) in foe.Ground.Around)
+            {
+                if (Held(k) || s.Full <= Orrery.Falls && Great?.Spares(k, foe.Which) == true || !Crushes(s, foe.At, foe.Wide, foe.Tall, out Blow blow)) continue;
+                if (Lodes.Any) foe.Bruised = 0.3f;
+                Strike(foe, blow, Nobody, foe.Middle);
+                break;
+            }
         }
     }
+
+    /// <summary>What somebody has hold of does not fall. It strikes as they want it to, and never them: what is thrown at somebody right beside it comes past the thrower's own head.</summary>
+    private bool Held(int thing) => Great?.Grasps(thing) == true || Great?.Spares(thing, Player) == true;
 
     private bool Crushes(in SeenSinker s, Vector3 feet, float wide, float tall, out Blow blow)
     {
@@ -700,8 +708,9 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             Tell(takes ? What.Caught : What.Given, Player, by, chest, blow.Way, takes ? 0.3f : 0.6f, much);
             return;
         }
-        bool robs = foe is Moult or Quern or Sounder { Phase: not Measure.Lifted };
-        if (robs) who.Exchange.Lose(loss, chest, blow.Way * 3f, 0.9f, foe!.Exchange);
+        bool robs = foe is Moult or Quern or Sounder { Phase: not Measure.Lifted } or Orrery { Tied: true };
+        // Whoever is struck by it with their hands on that line has it run back there, all the way.
+        if (robs) who.Exchange.Lose(loss, chest, foe is Orrery ? (foe.Middle - chest) / 0.24f : blow.Way * 3f, 0.9f, foe!.Exchange);
         else Burst(who.Exchange, chest, blow.Way, loss, breaks ? 10 : loss > 4f ? 4 : 2, 4f + 3f * hard, 0.3f);
         who.Practice.Learn(body.At, Use.Withstand, Math.Min(2f, loss * 0.3f));
         float thrown = _t.Thrown(content) * MathF.Sqrt(bites) * (1f - 0.28f * who.Practice.Ease(Use.Withstand));
