@@ -62,6 +62,7 @@ public sealed partial class Main : Node
                     landings > 0 ? () => scene.Player?.Landings >= landings : null,
                 Laps = scene.Player is { } player ? [player.Laps, scene.View.Laps, scene.View.Aside] : [scene.View.Laps, scene.View.Aside],
                 Facts = scene.Facts,
+                Where = scene.Where,
                 Watch = options.Has("watch") ? scene : null,
                 Doings = scene.Crossing is { } crossing ? (() => crossing.Doing, Crossing.Doings) :
                     scene.Player is { } local && options.Text("land", "") == "pools"

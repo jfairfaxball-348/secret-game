@@ -198,6 +198,16 @@ Tried in S07 and dropped: basins on the `Stair`, which ran over into loose matte
 
 Tried in S17 and dropped: a figure for each way of life on every land alike (156), to skip lands on which the same comes down as before (a day goes by with every departure, so none ever was), stopping the slow pass only where nothing was on its way down (something nearly always is, so pieces were done for nothing).
 
+168. **S18. In Quarter weight leans towards weight, and the lighter one comes.** One rule that is felt in everything one already does: walking, pouring, fighting, and where fluid lies. All of it together gives back less than it took, or wide lakes fall into themselves.
+169. **S18. Iron filings explain it, and nothing else does.** They point to whatever is heavy before anybody is pulled. They keep clear of whoever is played.
+170. **S18. Lands of Quarter have the shape that something heavy gave them,** and it still stands there. Seven forms, laid out so that each comes back as late as possible on every side.
+171. **S18. Every foe of Quarter is an answer to who is heaviest.** The guardian's moons go to whoever holds more.
+172. **S18. People get up only after the second guardian.** Replaces that part of 135. At least 400 hours have gone by, the first land lies in the middle, and it keeps its old light.
+173. **S18. The turn is people who look up, once for each house,** and then show what was done there. No shot, no pause, hands free. Hints for keys wait.
+174. **S18. In Quarter up to 2.5 % of those who sleep may get up by themselves** in `lands --deep`. They draw a lake to where they lie. That is the rule at work.
+
+Tried in S18 and dropped: to work out beforehand where lakes will stand and keep sleepers away from there. It made no difference on 28 lands.
+
 ## Tools installed
 
 All of these are portable copies inside `.local/`. `.\sg setup` fetches the first three; the build fetches the rest.

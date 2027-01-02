@@ -362,7 +362,7 @@ switch ($command) {
         & $KitExe orbits @rest; exit $LASTEXITCODE
     }
     'turn' {
-        # .\sg turn [--lands=16] [--seed=101] [--hours=400] [--depth=quarter]
+        # .\sg turn [--lands=16] [--seed=101] [--hours=400] [--depth=quarter] [--rain=1.5,3,7]
         Build-Kit
         & $KitExe turn @rest; exit $LASTEXITCODE
     }

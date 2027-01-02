@@ -69,6 +69,10 @@ void vertex() {
 		float drifts = textureLod(matter, place * 0.043 + 0.2, 2.0).g * 0.62 + textureLod(matter, place * 0.17, 1.0).g * 0.38;
 		float lies = smoothstep(0.44, 0.58, drifts + 0.26 * smoothstep(0.15, 1.6, strong) + 0.16 * (more.w - 0.5));
 		lies *= smoothstep(0.70, 0.84, up.y) * (1.0 - smoothstep(0.004, 0.03, here.y));
+		// Whoever is played stands in a clear patch, and a little of it lies towards the eye. Among slivers of their own size and shade they would be lost.
+		vec2 beside = place - standing.xz, towards = normalize(eye.xz - standing.xz + vec2(1e-4, 0.0));
+		float away = length(beside - towards * clamp(dot(beside, towards), 0.0, 1.5));
+		lies *= 1.0 - clamp(standing.w, 0.0, 1.0) * (1.0 - smoothstep(0.9, 2.5, away)) * smoothstep(8.0, 2.5, standing.y - here.x);
 		size *= lies * (1.0 - smoothstep(95.0, 135.0, distance(eye, foot)));
 		if (size > 0.02) {
 			vec3 stray = vec3(more.x - 0.5, 0.0, more.y - 0.5) * 2.0;

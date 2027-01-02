@@ -472,6 +472,74 @@ Ordinary play starts here only when there is no journey. Existing stage scripts 
 - `Stranger` steers with the same wishes as the player. `--taste=0` to `242` permutes all 243 tastes. Supply visible offers and sideways displacement in the air. On foot give it strokes at half opacity, stance, fullness to fifths and offsets to visible marks in approximate body lengths. Check the camera frustum and sample the line of sight through the ground, fluid and sinkers. These are observations of the scene, without pixel recognition. No map, known route, seed, goal position or spring clock goes to it. A staged restart begins with a fresh observer.
 - `--rise` stops a capture 116 body steps after the turn. Give a frame well beyond the expected time. Look for `turn > 0`, `saw_rise`, `poured`, `drew` and only one rising in `others`. Inspect `last.png`. `elapsed` is total play time in a numbered book. `bank` is seconds from contact until the turn, which freezes that counter. `first` is the tick of the opening, 3900 on foot. `first_pour` and `first_draw` count observations on foot, beginning above the landing.
 
+## Quarter, the second depth
+
+`Depth` says how far down a land lies (`core/Lands/Progress.cs`), and every form belongs to one (`LandMaker.DepthOf`). Each depth has a light, forms, machines and foes of its own, and **one physical rule that is another than above**. Half has none of what follows. Everything new asks for `Land.Leans > 0` or `Lodes.Any` first, and `LeanTests` prove that nothing in Half has changed, to the bit. Do the same for the next depth.
+
+### Weight leans towards weight
+
+Two things near each other are drawn together, and the lighter one comes. `Land.Leans` is 1 on all lands of Quarter and 0 elsewhere. The land keeps it (version 9).
+
+| Where | Does |
+|---|---|
+| `core/Flow/FlowGrid.Lean.cs` | For the fluid: near much weight the ground feels lower. Worked out for blocks of 4 x 4 cells before every part of a step, from the fluid itself and from what is held in one place (`Weigh`: vessels, foes, whoever is played). All of it together has to give back less than it took (`Gain` below 1), or a wide lake falls into its own middle. 0.22 ms a step more on a busy land |
+| `core/Flow/Leaning.cs` | For everything else: `Force`, `Draws` (full for whoever is coming, about half for whoever is leaving, nothing for whoever is as fast as that already, so it pays to fly past), `Bend` for what flies |
+| `core/Play/Lodes.cs` | Who is heavy on a land in this step: whoever is played, foes (those who sleep as well), vessels (numbers from `Lodes.Vessels` on). `On` is the pull on somebody, `Drift` how somebody who stands is moved by it, `Heaviest` and `Of` ask for one of them. Found anew before every step, so there is nothing to save |
+| `Aim.cs` | What is poured bends towards the vessel it is meant for, and aim is wider for it (`Aside`). `Swerves` and `Passes` see to it that what flies round something heavy is not promised to somebody behind it. `Lump.Bent` and the third row of `stream.gdshader` draw the same curve |
+| `Filings.cs`, `filings.gdshader` | The only thing that ever explains the rule: iron dust that points to whatever is heavy and stands up near it. One mesh with a number for each sliver, and everything else is worked out in the shader from two small pictures. It leaves a clear patch about whoever is played, who would be lost among slivers of the same size. Half as many at low quality |
+| `Body.Draws`, `Plumb.cs`, `Cord.cs` | The bob at the hip and the rope hang aslant before anybody feels anything |
+| `sky_bends` | 1 down there: the drapes of the sky bend together far below, as iron does round a pole, with ink between them |
+
+- A lake that is drawn stands higher where something heavy is. So **fluid can get to places that no slope leads to**, and `Canvas.Ways` does not know of them. Whoever is heavy is put far from fluid (`Lairs.Shuns`), and still one in fifty draws a lake to where they sleep, and gets up. `sg lands --depth=quarter --deep=60` allows for that.
+- A filled vessel draws the light ones, and one on a slope holds a pool above it (`Work.Held`). Take the vessel away and the pool comes down.
+
+### Its lands
+
+Seven forms in `Forms.Quarter.cs`: Rings, Poles, Pocks, Anvil, Rift, Knolls, Whorl. Above, a land has the shape that fluid gave it. Here it has the shape that something heavy gave it, which still stands there (`Plan.Anchors`). `Voyage.Lower` has their order. There are only seven, so each three are laid out in the way in which the form on every side is longest ago, and the easiest of the first three lies in the middle. `LandMaker.In(Depth)` names the forms of a depth.
+
+`Moons.cs` makes the land of the guardian (`Form.Orbit`). Like the Bowl of the Sounder it is outside the order.
+
+Every form has a foe that belongs to it and is the first that one meets there (`Lairs.Own`).
+
+### How far somebody has got
+
+`Progress` in the journey: how many guardians are broken, from which departure the next one is offered (five lands later at least), since when lands of the lower depth are met, and whether anybody has been seen to live somewhere (`Peopled`). **Whoever builds the next depth has to extend `Progress.Depth` and `Turns`**, for after the turn the lands below are those of Quarter again.
+
+While a fight with a guardian goes on nobody knows which lands come next. So `Crossing` begins with those for the case that one leaves without a victory, and starts a second batch on victory (`_for`, `Expects`).
+
+### The turn
+
+Once the second guardian is broken all three lands below are old ones of Half, in their old light, and the very first land of the book lies in the middle (`Destinations.Back`). People get up only now, for the first time in the game. At least 400 hours have gone by there (`Away.Ages`).
+
+- `Tide.Wake` is `Tide.Age` for a land where nobody has lived yet. The first of them settle some 11 m in front of where one comes down, nobody within 5 m of that place (`Silts.Free`), and whoever would fight goes to sleep 26 m away or more (`Town.Hush`, `Foe.Rest`).
+- `Shard.FaceMost` turns whoever comes down to where most houses can be seen.
+- **The first time anybody comes near a house, all who live there stop what they do, one after the other, and look at them for about four seconds** (`House.Gazes`, `Silts.Gaze`). Then they show the gesture that was made there before anybody lived there. This is all there is: no shot, no pause, and one can walk about meanwhile. Only the hints for keys wait until it is over.
+- From then on people get up wherever it is quiet, also on lands of Quarter.
+
+`.\sg turn` plays the first minutes of sixteen voyages, leaves, lets the hours go by, comes down again and does nothing: who is there, who can be seen, who looks up, who shows what was done. With `--depth=quarter` on lands of that depth. With `--rain=1.5,3,7` it lets so many m³/s come down on lands of both depths where people live, for three days, and compares what they make of their ground.
+
+### The guardian with the moons
+
+`core/Play/Orrery.cs`, `OrreryGuise.cs`, `Moons.cs`. Hoops, and in them a sun of weight. Six light vessels go round it, because down here the lighter one comes. They are ordinary sinkers that fly on their own account (`Moon`): struck back they fly at it (`Great.Batted`, `Flung`), filled they fall out of their way, and whoever holds more than the sun has them (`Player.Circles`). It slings them, bursts, shuts, and when it has none left it rolls. Under 2 m³ it breaks, and stays lying there.
+
+`Great` is what the two guardians have in common: `Spares`, `Batted`, `Grasps`, `Flung`, all of them about things that fly. `Fray.Great` is whichever is there, and `Air.Listen` takes it for the sound.
+
+`.\sg orbits` lets every bot and every habit fight it, and says who wins. `--only=skilled --fights=8` for one of them, four of these side by side take a third of the time.
+
+### Trying it
+
+| For | Use |
+|---|---|
+| a journey that begins down there | `--below`, or `--below=1` and `2` for how many guardians are broken |
+| one land | `--land=rift --seed=2`, `--land=moons --seed=3` for the guardian |
+| maps, and how lands hold up | `.\sg lands NAME --depth=quarter`, `--deep=60` with it |
+| machines | `.\sg tinker --made=14 --depth=quarter` |
+| fights | `.\sg spar --depth=quarter`, 16 fights for a reliable verdict, `.\sg spar --made=21 --depth=quarter` |
+| vessels where there are none | `--pots="x,z,radius,height,holds,full; ..."` |
+| the whole way | `.\sg capture way --bot=through --seed=7 --stay=60 --record=900 --landings=14 --quality=low --size=960x540 --frames=3600:3600:40 --seconds=560` |
+
+**`--bot=through` plays the game as somebody would who has just got it** (`core/Bots/Traveller.cs`): the first fall, the first land, and then from land to land with the same hands, fights, leaves over a rim, breaks the guardians, and stands still to look where somebody lives. `through-average` and `through-careless` are less able. It gets no help from any option for the stage. `facts.diary` has a line for every land, and `where` says for every picture on which land it was taken. The whole way takes 4 to 6 minutes, and two can run side by side.
+
 ## The Inner Slope
 
 After the opening, stand out of reach of a fight with some earned water. Tab, touchpad or Back (`Depths`) opens and closes the inside. Directions there belong to the screen. The first quiet rest with 1.5 m³ ready can suggest the button. Pour into the selected head. Strike changes the dam. Draw brings back that course, starting at its outer end. Hold Heavy for 156 body ticks to wash the whole bed back to its first shape. Gear and the two-hand alteration stay outside. The land and both foothold pictures wait while the traveller looks inside. Return consumes the closing press and holds off either trigger until released.
@@ -786,7 +854,7 @@ It should teach one idea about weight, have one thing about it that is wrong, an
 
 Use `.\sg capture over --land=sounding --bot=heavy --weight=0.88 --frames=178,250,420,760,1180`. Try `--bot=light --weight=0.22` over a minute and `--bot=hasty` for blind timing. A new Kind in the same Fray, with an anchored foot. The two holes and the stream belong to a special Bowl outside the shuffle. Judge still checks travel, relief and water. This encounter takes the place of the machines. The core handoff, aiming cones, transfers, practice receipts, dents, slips, mercy and the last blow are shared with the other fights.
 
-At departure five, the sixth departure, `Destinations` offers the same twice-pierced Bowl in the middle on every descent except out of itself. A visit there waits even if there is no clay to call one back. It cannot also turn up on the left. Keep preparing the ordinary three beneath it. Only on leaving it with the foot gone does `Crossing` open the way down for good. Any new land is now below. Old visits including the Bowl itself keep their own light. The three little models use their destination's shade even before the thread catches. After that the sky changes with the pull of the thread. Resume it by the saved flight distance. The threshold shares Half's forms and inhabitants until Session 18.
+At departure five, the sixth departure, `Destinations` offers the same twice-pierced Bowl in the middle on every descent except out of itself. A visit there waits even if there is no clay to call one back. It cannot also turn up on the left. Keep preparing the ordinary three beneath it. Only on leaving it with the foot gone does `Crossing` open the way down for good. Any new land is now below. Old visits including the Bowl itself keep their own light. The three little models use their destination's shade even before the thread catches. After that the sky changes with the pull of the thread. Resume it by the saved flight distance. Below the threshold lie the lands of Quarter.
 
 The weights in FightTuning mark the changes. Below eight the cup lifts. At 36 the foot gives. Down to two again frees it, or break it full. An overhead hit takes the spill back, and the sweep cuts the land. The actual point does the striking. A shadow below it, a thread that drops, the tightening of the ribs, dust and the climbing rasp give warning. Look through the ribs as through hanging pots. The shape is one skin. The air goes on under two seconds of silence when the foot parts.
 

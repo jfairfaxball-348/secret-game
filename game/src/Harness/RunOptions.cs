@@ -20,7 +20,7 @@ public sealed class RunOptions
         // the land
         "opening", "rise", "taste", "land", "cells", "seed", "set", "load", "do", "stay", "route", "drop", "landings", "sounding", "below", "banks", "strand", "on",
         // who is on it, and how they are played
-        "at", "weight", "act", "by", "bot", "pad", "hints", "nobody", "foes", "find", "worn", "practice",
+        "at", "weight", "act", "by", "bot", "pad", "hints", "nobody", "foes", "pots", "find", "worn", "practice",
         // the camera
         "view", "fov", "near", "near-from", "side", "film", "turn",
         // how much drawing: high, middle or low, and what not to draw, by the names of classes

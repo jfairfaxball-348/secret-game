@@ -62,6 +62,7 @@ public sealed partial class PlayScene : Node3D
     /// (see <see cref="Fighter"/>), --pad=name for a controller that is called that,
     /// --hints to have the hints in pictures too. --foes="ewer:x,z,full,awake,turn; ..." for others, all but the first two numbers as usual if left out, and --foes=none for nobody else.
     /// Without it there are those who belong there (see <see cref="Haunts"/>), and nobody on the lands that are only for trying things out.
+    /// --pots="x,z,radius,height,holds,full; ..." for vessels besides those that stand there.
     ///
     /// From where it is seen, if not as in play: --view=eye x,y,z,target x,y,z for a fixed place, --turn=speed for a circling one,
     /// --side=turn,distance,rise to stay on one side of whoever is played, --near=x,z,turn,distance,rise/... for somebody who stands at that place, seen from
@@ -100,8 +101,19 @@ public sealed partial class PlayScene : Node3D
         }
         FlowSettings settings = new FlowSettings().Changed(_options.Text("set", ""));
         if (_options.Has("load")) return (null, new Staged(LandFile.Read(System.IO.File.ReadAllBytes(_options.Text("load", "")), settings), Heavens.Towards));
-        return LandMaker.Named(Named, _options.Seed) is { } shard ? (shard, new Staged(shard.Land, Heavens.Towards, Staged.Falls))
+        return LandMaker.Named(Named, _options.Seed) is { } shard ? (shard, new Staged(Pots(shard.Land), Heavens.Towards, Staged.Falls))
             : (null, new Staged(TestLand.Named(Named, _options.Whole("cells", 256), _options.Seed, settings), Heavens.Towards));
+    }
+
+    /// <summary>Puts vessels there besides those that belong there, if the options say so.</summary>
+    private Land Pots(Land land)
+    {
+        foreach (string one in _options.Text("pots", "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            float[] n = one.Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            land.Sinkers.Add(n[0], n[1], n[2], n[3], n[4], n[5]);
+        }
+        return land;
     }
 
     public override void _Ready()
@@ -358,6 +370,9 @@ public sealed partial class PlayScene : Node3D
             fray.Add(Enum.Parse<Kind>(parts[0], true), n[0], n[1], n.Length > 2 && n[2] >= 0f ? n[2] : null, n.Length > 3 && n[3] > 0f, n.Length > 4 ? Mathf.DegToRad(n[4]) : 0f);
         }
     }
+
+    /// <summary>For the report: on which land a picture is taken, or which was the last if there is none underfoot.</summary>
+    public string Where() => _shard == null ? Named : $"{LandMaker.DepthOf(_shard.Form)} {_shard.Form}{(Player is { } p && (p.Away || p.Fray.Origin.Aloft) ? ", falling" : "")}";
 
     /// <summary>For the report of a run: what has been done in it, and how it ended.</summary>
     public Godot.Collections.Dictionary Facts()

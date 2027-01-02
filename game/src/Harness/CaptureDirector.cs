@@ -62,6 +62,9 @@ public sealed partial class CaptureDirector : Node
 
     /// <summary>What a scene knows at the end and wants in the report.</summary>
     public Func<Godot.Collections.Dictionary>? Facts { get; init; }
+    /// <summary>Says for every picture where it is taken.</summary>
+    public Func<string>? Where { get; init; }
+    private readonly Godot.Collections.Array<string> _where = [];
     /// <summary>For a timed run that is to end at a particular moment, with the duration as a backstop.</summary>
     public Func<bool>? Enough { get; init; }
 
@@ -192,6 +195,7 @@ public sealed partial class CaptureDirector : Node
         if (Crop is { } part) image = image.GetRegion(part);
         Check(image.SavePng(Path.Combine(_folder, name + ".png")));
         _taken.Add(image);
+        if (Where != null) _where.Add(Where());
         return true;
     }
 
@@ -250,6 +254,7 @@ public sealed partial class CaptureDirector : Node
         report["frames_simulated"] = _frame;
         if (_play > 0) report["timing"] = _log.Summary();
         else report["pictures"] = _frames;
+        if (_where.Count > 0) report["where"] = _where;
         if (Facts != null) report["facts"] = Facts();
         string text = Json.Stringify(report, "  ");
         GC.KeepAlive(report);
