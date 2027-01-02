@@ -235,12 +235,14 @@ public static class Handiwork
         {
             Empty(Of());
             bool on = false;
-            for (int tries = 0; tries < 4 && !on; tries++)
-            {
-                if (!Near(Of(), 3f)) break;
-                bot.Look(work.First);
-                on = bot.Leap(Of(), work.First);
-            }
+            // In a wide lake some of them are too far out. To get onto one of them is enough.
+            for (int k = 0; k < work.Count && !on; k++)
+                for (int tries = 0; tries < 4 && !on; tries++)
+                {
+                    if (!Near(Of(k), 3f)) break;
+                    bot.Look(work.First + k);
+                    on = bot.Leap(Of(k), work.First + k);
+                }
             return Told("gets onto it", "on it", 0, on ? 1 : 0, on);
         }
 

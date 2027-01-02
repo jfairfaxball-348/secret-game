@@ -52,7 +52,7 @@ Every command exits with 0 only if it worked. An engine error, a script exceptio
 
 Fresh ordinary play starts at middle (9/16 upscaled, five mirror steps, one square across a cell, glow and shadows). Existing preferences win. For historical comparisons the private stage still uses high unless told. Use `--quality=middle` to measure the new starting detail and `--quality=low` for the fallback.
 
-On a voyage the silt first stirs after the foot parts. In an unrecorded trial use `--banks` to begin with the same rule already in force. It also works when starting a fresh numbered trial. It never changes an exact resume. Give it at least 8 s for anybody to take shape. For instance
+On a voyage the silt first stirs after the second guardian has let go, and from then on wherever it is quiet, in the Bowl of the first as well (`sg banks` wakes it there by hand). In an unrecorded trial use `--banks` to begin with the same rule already in force. It also works when starting a fresh numbered trial. It never changes an exact resume. Give it at least 8 s for anybody to take shape. For instance
 
 ```
 .\sg capture cups --land=court --weight=1 --at=0,-5.92,0.01,0 --bot=fill --frames=689,1003,1200,1720,1870,2417
@@ -506,9 +506,9 @@ Two things near each other are drawn together, and the lighter one comes. `Land.
 
 Seven forms in `Forms.Quarter.cs`: Rings, Poles, Pocks, Anvil, Rift, Knolls, Whorl. Above, a land has the shape that fluid gave it. Here it has the shape that something heavy gave it, which still stands there (`Plan.Anchors`). `Voyage.Lower` has their order. There are only seven, so each three are laid out in the way in which the form on every side is longest ago, and the easiest of the first three lies in the middle. `LandMaker.In(Depth)` names the forms of a depth.
 
-`Moons.cs` makes the land of the guardian (`Form.Orbit`). Like the Bowl of the Sounder it is outside the order.
+`Moons.cs` makes the land of the guardian (`Form.Orbit`). Like the Bowl of the Sounder it is outside the order. A ring ditch lies about its floor, and what wells up in it runs out where a slab of the wall is missing (`Cut`, `Falls`, `Flow`). Without that way out the ditch stood half a metre over the floor after ten minutes, and the place where one comes down was the first to go under.
 
-Every form has a foe that belongs to it and is the first that one meets there (`Lairs.Own`).
+Every form has a foe that belongs to it and is the first that one meets there (`Lairs.Own`). Those of Quarter are dipped in a dark slip (`FoeView.Iron`, `dipped` in `figure.gdshader`, 1 for everybody else): whoever is played is pale, and was lost among pale blades. Fullness still shows, for the damp part is darker than any slip.
 
 ### How far somebody has got
 
@@ -529,11 +529,14 @@ Once the second guardian is broken all three lands below are old ones of Half, i
 
 ### The guardian with the moons
 
-`core/Play/Orrery.cs`, `OrreryGuise.cs`, `Moons.cs`. Hoops, and in them a sun of weight. Six light vessels go round it, because down here the lighter one comes. They are ordinary sinkers that fly on their own account (`Moon`): struck back they fly at it (`Great.Batted`, `Flung`), filled they fall out of their way, and whoever holds more than the sun has them (`Player.Circles`). It slings them, bursts, shuts, and when it has none left it rolls. Under 2 m³ it breaks, and stays lying there.
+`core/Play/Orrery.cs`, `OrreryGuise.cs`, `Moons.cs`. Hoops, and in them a sun of weight. Six light vessels go round it, because down here the lighter one comes. They are ordinary sinkers that fly on their own account (`Moon`): struck back they fly at it (`Great.Batted`, `Flung`), filled they fall out of their way (to hit one as it flies past takes much of what one has, and the one that it is about to throw hangs there for 0.6 to 0.9 s, which is less than a pour takes to get up there), and whoever holds more than the sun has them (`Player.Circles`). It slings them, bursts, shuts, and when it has none left it rolls. Under 2 m³ it breaks, and stays lying there.
+
+- **Whoever draws from it holds a line, and a line runs both ways** (`Tied`). Struck while they draw, they lose all that the blow takes along it, back into the hoops. So to draw is half of what it takes, and to let go in time is the other half. Somebody who draws for longer than half a second from close by is answered with what hits there (`Picks`), and never with a burst, which flies over their head.
+- **What somebody has hold of does not fall on anybody** (`Fray.Held`). Whatever comes down from above is the hardest blow there is, and that was asked of its own moons as well: thrown at somebody right beside it they came down on its own head, held up its clock for a quarter of a second and passed without a blow. In the first version 7 of 27 throws from close by found anybody, now 30 of 44, and every balance before that was wrong.
 
 `Great` is what the two guardians have in common: `Spares`, `Batted`, `Grasps`, `Flung`, all of them about things that fly. `Fray.Great` is whichever is there, and `Air.Listen` takes it for the sound.
 
-`.\sg orbits` lets every bot and every habit fight it, and says who wins. `--only=skilled --fights=8` for one of them, four of these side by side take a third of the time.
+`.\sg orbits` lets every bot and every habit fight it, and says who wins. `--only=skilled --fights=8` for one of them, four of these side by side take a third of the time. To change its figures use `--fights=8` for the average, the skilled and the one who only draws (40 s side by side), and the whole of it with `--fights=6` at the end (92 s). `--bot=drains` with `--land=moons` shows the one who only draws.
 
 ### Trying it
 
@@ -546,6 +549,8 @@ Once the second guardian is broken all three lands below are old ones of Half, i
 | fights | `.\sg spar --depth=quarter`, 16 fights for a reliable verdict, `.\sg spar --made=21 --depth=quarter` |
 | vessels where there are none | `--pots="x,z,radius,height,holds,full; ..."` |
 | the whole way | `.\sg capture way --bot=through --seed=7 --stay=60 --record=900 --landings=14 --quality=low --size=960x540 --frames=3600:3600:40 --seconds=560` |
+
+**To tell two depths apart by a number** take all of a picture that is not silver (silver is bright and has hardly any colour), and there the mean of red minus green as a share of the brightest of the three. On 57 pictures of two whole voyages Half lies between -0.32 and +0.04, and Quarter between +0.11 and +0.33. Red minus blue over the whole picture does not do it, for much silver makes everything grey.
 
 **`--bot=through` plays the game as somebody would who has just got it** (`core/Bots/Traveller.cs`): the first fall, the first land, and then from land to land with the same hands, fights, leaves over a rim, breaks the guardians, and stands still to look where somebody lives. `through-average` and `through-careless` are less able. It gets no help from any option for the stage. `facts.diary` has a line for every land, and `where` says for every picture on which land it was taken. The whole way takes 4 to 6 minutes, and two can run side by side.
 

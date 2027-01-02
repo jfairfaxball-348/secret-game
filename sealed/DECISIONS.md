@@ -206,7 +206,13 @@ Tried in S17 and dropped: a figure for each way of life on every land alike (156
 173. **S18. The turn is people who look up, once for each house,** and then show what was done there. No shot, no pause, hands free. Hints for keys wait.
 174. **S18. In Quarter up to 2.5 % of those who sleep may get up by themselves** in `lands --deep`. They draw a lake to where they lie. That is the rule at work.
 
-Tried in S18 and dropped: to work out beforehand where lakes will stand and keep sleepers away from there. It made no difference on 28 lands.
+175. **S18. Whoever draws from the guardian of Quarter holds a line that runs both ways.** Struck while they draw, they lose it back into the hoops and not to the ground. Before that, drawing without ever letting go won nearly every fight (14 of 16), only at a higher price. Now it wins 4 of 16, and whoever lets go in time 16 of 16. In return it begins with less in it (78 m³, not 90) and drinks more slowly.
+176. **S18. What somebody has hold of does not fall on anybody.** The guardian's own moons came down on its head as if somebody had dropped them, and that decided half of its fights.
+177. **S18. Those of Quarter are dipped in a dark slip.** Whoever is played is pale and has to be found at a glance among any number of them. Above everything stays pale.
+178. **S18. The floor of the guardian's land has a way out.** What wells up in the ditch runs off where a slab of the wall is missing, so the fight stays on dry ground however long it takes.
+179. **S18. The diary of a bot is text.** It used to hold every land it had been on, 11 MB each, and made a long voyage look as if the game itself grew.
+
+Tried in S18 and dropped: to work out beforehand where lakes will stand and keep sleepers away from there. It made no difference on 28 lands. A harder blow for whoever is struck while they draw (1.7 times as much): with the line that runs back it was too much for anybody.
 
 ## Tools installed
 

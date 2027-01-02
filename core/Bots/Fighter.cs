@@ -62,7 +62,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
     private Vector2 _slipWay;
     private Plan _plan;
 
-    private enum Plan { Wait, Strike, Heavy, Slam, Drain, Drench, Fetch, Shed, Fell }
+    private enum Plan { Wait, Strike, Heavy, Slam, Drain, Drench, Fetch, Shed }
 
     /// <summary>What it is about, for whoever wants to know why it does what it does.</summary>
     public string Now => Leaves ? $"leaves by {_brim}" : _target < 0 ? "nobody" : _bound is { } to ? $"goes to {(_plan == Plan.Fetch ? "drink" : _target)} at {to.X:F0}, {to.Y:F0}" : $"{_plan} at {_target}";
@@ -255,7 +255,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
                 // It is open at the top, and draws one there.
                 Kind.Quern => soft && one.Mood == Mood.Adrift ? Plan.Strike : Plan.Slam,
                 // What it has can be had, and then what goes round it as well.
-                Kind.Orrery => soft || one is Orrery { Gives: true } ? w > 0.5f ? Plan.Heavy : Plan.Strike : w > 0.25f && Hangs(one) ? Plan.Fell : w > (_plan == Plan.Heavy ? 0.6f : 0.92f) ? Plan.Heavy : Plan.Drain,
+                Kind.Orrery => soft || one is Orrery { Gives: true } ? w > 0.5f ? Plan.Heavy : Plan.Strike : w > (_plan == Plan.Heavy ? 0.6f : 0.92f) ? Plan.Heavy : Plan.Drain,
                 _ => content < (_plan == Plan.Drench ? 5f : 1.8f) && w > 0.06f ? Plan.Drench : Plan.Strike,
             },
         };
@@ -287,27 +287,6 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
     {
         var at = new Vector2(body.At.X, body.At.Z);
         return at.Length() > 3f ? new Wish(Vector2.Normalize(-at) * 0.7f) : default;
-    }
-
-    /// <summary>It is about to throw one, and there that one hangs.</summary>
-    private static bool Hangs(Foe foe) => foe is Orrery { Mood: Mood.Gathers, Round: Round.Slings, Slings: >= 0 } && foe.Since > 0.15f;
-
-    /// <summary>Where one of its moons is that is easily filled from here, if there is one.</summary>
-    private static Vector2? Moon(Orrery? great, Vector2 at, Vector2 ahead)
-    {
-        if (great == null) return null;
-        Vector2? best = null;
-        float least = 99f;
-        foreach (ref readonly Orrery.Moon m in great.Moons)
-        {
-            if (m.Bound != Bound.Slung) continue;
-            SeenSinker s = great.Ground.Land.SinkerAt(m.Which);
-            // A little ahead of it, for it moves.
-            Vector2 there = new(s.At.X + 0.25f * s.Speed.X, s.At.Z + 0.25f * s.Speed.Z), to = there - at;
-            float cost = to.Length() - 2f * Vector2.Dot(to, ahead) / MathF.Max(to.Length(), 0.1f);
-            if (cost < least) (least, best) = (cost, there);
-        }
-        return best;
     }
 
     private bool Presses()
@@ -349,10 +328,6 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
                 if (w > 0.97f) goto case Plan.Shed;
                 if (far > keeps) return new Wish(way);
                 return new Wish(way * 0.13f, Draw: 1f);
-            case Plan.Fell:
-                // A moon that is filled falls.
-                if (Moon(foe as Orrery, at, body.Ahead) is not { } up) goto case Plan.Heavy;
-                return new Wish(Vector2.Normalize(up - at) * 0.12f, Pour: 1f);
             case Plan.Shed:
                 // Not at it, but to the other side.
                 return new Wish(-way * 0.15f, Pour: 1f);

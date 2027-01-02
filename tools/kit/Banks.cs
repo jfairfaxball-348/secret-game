@@ -51,21 +51,31 @@ internal static class Banks
         crowd.For(88);
         Console.WriteLine($"Total {crowd.Fray.Silts.Count}: {Show(crowd)}");
         Match(crowd, Reopen(crowd));
-        if (crowd.Fray.Silts.Count < 300) return 1;
+        if (crowd.Fray.Silts.Count < 300) return No("Too few of them in all.");
         var shard = Sounding.Make(5);
         var bowl = new Playing(shard.Land, 0, -6, weight: 0.88f);
         Haunts.Fill(bowl.Fray, shard.Haunts[0], shard.Start);
         long atFirst = bowl.Everything;
         var fighter = new SoundingHand(true, Hearing.Practised(), 5);
-        for (int i = 0; i < 1800 && !bowl.Fray.Silts.Awake; i++) bowl.Let(() => fighter.Decide(bowl.Fray));
-        if (!bowl.Fray.Silts.Awake) return 1;
+        for (int i = 0; i < 1800 && bowl.Fray.Guardian!.Phase != Measure.Still; i++) bowl.Let(() => fighter.Decide(bowl.Fray));
+        if (bowl.Fray.Guardian!.Phase != Measure.Still) return No("The first guardian was not stilled in a minute.");
+        // Nobody gets up for that any more. Only once they have been seen, after the second of them, and then here as well.
+        bowl.For(4);
+        if (bowl.Fray.Silts.Awake) return No("They got up too early.");
+        bowl.Fray.Silts.Wake();
         bowl.For(32);
         Console.WriteLine($"After the break, {bowl.Fray.Guardian!.Strokes} strokes: {Show(bowl)}");
         var reopened = Reopen(bowl);
         foreach (var run in new[] { bowl, reopened }) { new Tinker(run).Slam(); run.For(4); }
         Match(bowl, reopened);
-        if (bowl.Everything != atFirst || bowl.Fray.Silts.Count == 0 || bowl.Fray.Guardian.Phase != Measure.Still) return 1;
+        if (bowl.Everything != atFirst || bowl.Fray.Silts.Count == 0 || bowl.Fray.Guardian.Phase != Measure.Still) return No("After the break something is missing, or nobody is there.");
         return 0;
+    }
+
+    private static int No(string why)
+    {
+        Console.WriteLine(why);
+        return 1;
     }
 
     internal static Playing Reopen(Playing p)

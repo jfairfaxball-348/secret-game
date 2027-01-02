@@ -27,3 +27,8 @@ Everything not listed here was made for this project. Outside assets must be CC0
 | `core/Play/Groundwork.cs`, `core/Flow/FlowGrid.Laying.cs` | Original shapes of ground, worked out in code and laid from the ground that is there | Project | Original | 17 |
 | `game/src/Play/SiltView.cs` | Original tufts of three leaves, placed and bent in code from the existing instanced geometry and materials | Project | Original | 17 |
 | `core/Play/Greeting.cs`, `game/src/Play/Breath.cs` | Original path of the camera, and rushing air from the existing synthesiser. No samples | Project | Original | 17 |
+| `core/Lands/Forms.Quarter.cs`, `Works.Quarter.cs`, `Moons.cs` | Original seven forms of land, two machines and the land of a guardian, generated in code | Project | Original | 18 |
+| `core/Look/Turnings.cs`, `SwarfGuise.cs`, `GemelGuise.cs`, `LadleGuise.cs`, `QuernGuise.cs`, `OrreryGuise.cs` | Original bodies and the way they move, turned and strung from code, in the existing clay with a darker slip | Project | Original | 18 |
+| `game/src/World/Filings.cs`, `filings.gdshader` | Original slivers of iron, one mesh made in code and turned in the shader by two small pictures of where the weight is | Project | Original | 18 |
+| `game/shaders/figure.gdshader`, the sky and the shades of the ground | Original changes: a slip for the clay, drapes that bend together, rust and ink | Project | Original | 18 |
+| `tests/data/*-v8.land` | A land, a visit and a journey of our own, saved with the program of Session 17 | Project | Original | 18 |

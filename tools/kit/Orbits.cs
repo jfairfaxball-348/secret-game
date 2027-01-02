@@ -21,7 +21,7 @@ internal static class Orbits
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         var o = args.Select(a => a.TrimStart('-').Split('=', 2)).ToDictionary(p => p[0], p => p.Length > 1 ? p[1] : "", StringComparer.OrdinalIgnoreCase);
-        int fights = int.Parse(o.GetValueOrDefault("fights", "4"));
+        int fights = int.Parse(o.GetValueOrDefault("fights", "6"));
         ulong seed = ulong.Parse(o.GetValueOrDefault("seed", "1"));
         (string Name, Skill Skill, Habit Habit)[] bots =
         [
