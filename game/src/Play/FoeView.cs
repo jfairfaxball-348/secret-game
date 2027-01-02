@@ -48,6 +48,8 @@ public sealed partial class FoeView : Node3D
         }
     }
 
+    /// <summary>Those of Quarter are as dark as iron where they are empty. Whoever is played is pale, and would be lost among them if they were as well.</summary>
+    private static readonly Vector3 Iron = new(0.36f, 0.36f, 0.46f);
     /// <summary>More bones than any of them has.</summary>
     private static readonly int Bones = Enumerable.Range(0, Mould.Kinds).Max(kind => Mould.Of((Kind)kind).Between.Length);
 
@@ -96,6 +98,7 @@ public sealed partial class FoeView : Node3D
             clay.SetShaderParameter("arms", new Vector2I(mould.First, mould.Last));
             clay.SetShaderParameter("sways", 0.2f);
             clay.SetShaderParameter("sounding", kind == (int)Kind.Sounder);
+            if (kind > (int)Kind.Sounder) clay.SetShaderParameter("dipped", Iron);
             _shapes[kind] = (Figurine.Made(Ahead.Others[kind].Result), clay);
         }
         MeshInstance3D Part(Mesh mesh, ShaderMaterial look, bool shadow)

@@ -27,6 +27,40 @@ public class OrreryTests
 
     private static Orrery It(Playing play) => (Orrery)play.Fray.Great!;
 
+    /// <summary>It is made by itself, so nothing that looks at the seven forms of Quarter ever looks at this one.</summary>
+    [Fact]
+    public void Its_land_is_a_good_one_whatever_its_number_and_it_sleeps_there_among_things_that_it_can_take_up()
+    {
+        var wrong = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        Parallel.For(1, 13, k =>
+        {
+            void Must(bool so, string what) { if (!so) wrong.Enqueue($"{k}: {what}"); }
+            Shard shard = Moons.Make((ulong)k);
+            Must(shard.Verdict.Wrong == null, $"{shard.Verdict.Wrong}, {shard.Verdict}");
+            Must(shard.Sounding && shard.Depth == Depth.Quarter && shard.Land.Leans == 1f, "not the land of a great one of Quarter");
+            if (k < 4) Must(LandFile.Write(shard.Land).AsSpan().SequenceEqual(LandFile.Write(Moons.Make((ulong)k).Land)), "not the same the second time");
+            // Narrow enough to go round it, and light enough to come.
+            List<Sinker> vessels = shard.Land.Sinkers.All;
+            Must(vessels.Count == Moons.Many && vessels.TrueForAll(s => s.Radius <= 1.15f && s.Full < Sinker.Hangs), string.Join(", ", vessels.Select(s => $"{s.Radius:F2} m, {s.Full:F2} full")));
+            // The heaviest one draws the most, shakes the ground most, and slides furthest.
+            var play = new Playing(shard.Land, shard.Start.X, shard.Start.Y, weight: 1f);
+            play.Arrive(shard.Start.X, shard.Start.Y, shard.Facing);
+            Haunts.Fill(play.Fray, shard.Haunts[0], shard.Start);
+            long all = play.Everything;
+            play.For(20f);
+            Must(play.Everything == all && shard.Land.Unaccounted == 0, "something was lost");
+            Must(play.Fray.Great!.Mood == Mood.Sleeps, $"it is awake while somebody only stands there: {play.Fray.Great.Mood}");
+            Must(play.Who.Body.OnGround && Vector2.Distance(new(play.Who.Body.At.X, play.Who.Body.At.Z), shard.Start) < 4f, $"nobody can stand at {shard.Start}, but only at {play.Who.Body.At}");
+            Must(shard.Look(later: true).Wrong == null, $"after a while: {shard.Look(later: true).Wrong}");
+            if (k > 3) return;
+            // Somebody may try for a quarter of an hour, and what wells up there must not get to the floor.
+            for (int i = 0; i < 15 * 60 * 30; i++) shard.Land.Step();
+            Must(shard.Look(later: true).Wrong == null, $"after a quarter of an hour: {shard.Look(later: true).Wrong}");
+            Must(shard.Land.Grid is var g && !Enumerable.Range(0, 360).Any(a => Moons.Floor - 2f is var r && g.Depth[g.At((int)(r * MathF.Sin(a) / g.Settings.CellSize + g.Width / 2), (int)(r * MathF.Cos(a) / g.Settings.CellSize + g.Height / 2))] > 0.05f), "the floor is under fluid");
+        });
+        Assert.True(wrong.IsEmpty, string.Join("\n", wrong));
+    }
+
     /// <summary>Goes on until that is so. How long it took, or a number that is too large.</summary>
     private static float Until(Playing play, Func<bool> so, float longest, Func<Wish>? wish = null, List<Tale>? tales = null)
     {

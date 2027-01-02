@@ -13,6 +13,7 @@ uniform float shoulders = 1.45;  // how high those are
 uniform ivec2 arms = ivec2(4, 9); // the bones from the first to the last of these fill last
 uniform float sways = 1.0;       // how much the slope of the level counts in those, for some reach far out
 uniform bool sounding = false;
+uniform vec3 dipped = vec3(1.0); // what the clay was dipped into before it was fired. Only those of Quarter were
 uniform float inked = 0.0;       // how much darker it gets towards its edges than others do: whoever is played has to be found at a glance
 instance uniform int first = 0;      // the row of its first bone
 instance uniform float fired = 0.0;  // how much of the last silver has run out of the clay
@@ -123,7 +124,7 @@ void fragment() {
 	full = smoothstep(-0.13, 0.07, under + (fine.g - 0.5) * 0.24 + (plates.g - 0.5) * 0.16);
 
 	vec3 pale = mix(vec3(0.35, 0.365, 0.36), vec3(0.50, 0.515, 0.505), plates.g) * (0.86 + 0.24 * fine.a);
-	pale *= 1.0 - 0.6 * max(broad_crack, fine_crack * 0.45);
+	pale *= dipped * (1.0 - 0.6 * max(broad_crack, fine_crack * 0.45));
 	// Where it turns away it is darker, or a pale one would be lost before bright fluid.
 	pale *= mix(1.0, mix(0.42, 0.07, inked), pow(1.0 - facing, mix(2.2, 1.15, inked)));
 	vec3 dark = mix(vec3(0.010, 0.013, 0.015), vec3(0.030, 0.035, 0.037), plates.g) * (0.7 + 0.5 * fine.a);

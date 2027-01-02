@@ -25,6 +25,8 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 | `.\sg hands` | Plays one script with keys alone and with a controller alone. Accepts `--quality=low` too. The default is high. Fails unless every act was done and all 41 pictures are the same to the last bit. Three foes stand about for it. **Add new acts to `$EveryAct` in `sg.ps1`, which `sg export` uses as well, and to the list of what must have been done** | 1 min |
 | `.\sg slope` | Makes three histories with real orders, compares ten habits on each, reopens the results and tries 35 builds in 2,100 fights. Use `--short` to skip the fights. Both write `captures\practice-1.bin`, `-2.bin` and `-5.bin` for staged play. | about 2 min |
 | `.\sg sounding` | Four attempts at each weight, five careless trials each, three equal-history comparisons, on six real bowls. Use `--short --seed=2` for one bowl with two careless trials per side and no history, `--tell` to see the last attempt and comparisons as they happen. | several minutes |
+| `.\sg orbits` | Every bot and every habit against the guardian of Quarter, 6 times each. Fails unless the better one is clearly better and no habit wins. `--fights=8`, `--only=skilled` or `--only=Drains` for one of them, `--tell` for what happened when. Four with `--only` side by side are the quickest way | 90 s |
+| `.\sg turn` | The first minutes of sixteen voyages, each come back to hundreds of hours later: who is there, who can be seen, who looks up, who shows what was done there. `--lands=16 --seed=101 --hours=400`. `--rain=1.5,3,7` instead lets so many m³/s come down for three days where people live, in both depths, and compares what they make of it | about 1 min |
 | `.\sg banks` | A single dry hollow with four histories per seed, each compared through three quits. Then a crowded bank and a real break. Use `--short` for the twelve histories only or `--tell` for the first seed second by second. | about 20 s |
 | `.\sg strand` | A bot ties one land below the other and says what came of it. `--ways` compares three bots that want different things (3 voyages, 75 s), `--rim` makes the same voyage twice, has the rim of one land cut in one of them only, and compares the two (2 min). `--grow=72` says what would become of a strand that was saved if so many hours went by (20 s). See "The strand, and the many" | 7 s |
 | `.\sg away` | Three bots close their books in the middle of a land. Each is opened after 5 minutes, an hour, a day, three days, three weeks, a year, an hour earlier, 40 years earlier and 900 years later, then played on and compared. Fails if anything is lost, unaccounted or different from what it should be. `--seed=1 --lands=3`. See "While nobody is there" | 3 to 9 min |
@@ -37,6 +39,8 @@ One entry point, from the repository root, in PowerShell (`.\sg build`) or Git B
 | `.\sg state` | Describes the machine: chips, drivers, lid, display, power, and how busy it is | 3 s |
 | `.\sg check` | Looks for personal details, hints and misplaced files | 1 s |
 | `.\sg save 3` | Checks, commits everything as `Session NN: checkpoint 3`, pushes. `.\sg save complete` at the end, after updating `STATE.md` | 5 s |
+
+`lands`, `tinker`, `spar` and `turn` look at Half unless they are given `--depth=quarter`.
 
 Every command exits with 0 only if it worked. An engine error, a script exception or a shader error in the output counts as failure even when the engine itself exits with 0, and stops the run three seconds later. An option nobody knows is refused, so list new ones in `RunOptions.Known`.
 
@@ -95,13 +99,16 @@ More options, for `capture` and `run`:
 | `--bot=ties`, `--bot=sings` | Ties, pushes and swaps the lands it comes to, with `--stay=`, and gives the many the right answers |
 | `--bot=diver` | Looks for an open edge on foot, jumps off, steers through the air and repeats. Waits `--stay=0.45` seconds after touching ground on each land. Takes little time to think. For a timed chain use `sg run --exported --seconds=300 --bot=diver --drop=1200 --weight=1`. Check `facts.landings`, `timing.slowest_including_bot_ms` and `timing.over_50_including_bot` in `captures/run/report.json` |
 | `--sounding` | Begin a staged voyage on its special Bowl. Works with `--record=N`, never with the opening. Unlike `--land=sounding` the journey can continue. |
+| `--below`, `--below=2` | Begin a staged voyage in Quarter, with one guardian broken or with two. With two the next fall is the turn |
 | `--bot=pass` | Walk off each ordinary land, fight in the Bowl, then leave it. Use `--route=1` for a straight journey and `--drop=1200` to shorten each dive. |
+| `--bot=through`, `through-average`, `through-careless` | Plays from the first fall to beyond the turn, as somebody would who has just got the game. See "Quarter, the second depth" |
 | `--drop=1200` | Fix every distance in the air, 1200 to 6000 m. Without it the first is 1200, later ones are sometimes longer. `facts.dives` reports each complete crossing and `facts.flight` the one in progress |
 | `--landings=10` | End a timed run on this many actual contacts with the ground after a dive, or at `--seconds` if sooner. Check the count. The first arrival counts for nothing. The fourth launch in `sg export` uses this with 1, since deliberately clearing memory continuously varies the time to get there enormously |
 | `--watch` | On stage, writes `watch.csv` beside the report. Every second of engine time, even in the pause, it records the frame, book time, writes, landings, distance still to fall (−1 on foot), position, weight, what the hands do, pause and memory in bytes. `after_gc` is the occupied heap at the last collection. No collection is forced. For long timed runs, percentiles, parts and examples use a uniform sample of up to 8,192 frames. Frame count, worst time, counts over budget and late preparations still cover every frame. Ordinary timings keep every frame. |
 | `--hints` | Shows the hints in pictures too. They are off there, and on in `sg run` |
 | `--near=x,z,turn,distance,rise/...` | The distance the game is played at: looks at that place on the ground from that direction (degrees), with the figure standing there. Several places take turns of half a second. `--nobody` leaves the figure out |
 | `--do="pour:x,z,radius,m³/s@from-to; draw:x,z,reach,m³/s@from-to; press:x,z,radius,metres@from-to"` | Timed actions, in seconds of the land's own clock |
+| `--pots="x,z,radius,height,holds,full; ..."` | Puts vessels on a land made from a number, wherever they are needed for a picture. `--pots=28,-21.9,1.1,1.7,40,0.95` is a full one that stands |
 | `--load=NAME` | Starts from a stored land: a path, or a name in `captures` without `.land` |
 | `--strand=NAME`, `--on=3` | Begins with the lands that a bot has tied (`sg strand --save=NAME`), standing on the fourth of them. Needs `--record=N` |
 | `--ahead=72` | Opens the book of `--record=N` as if so many hours more had gone by since it was closed. Parts of an hour and less than 0 will do as well. See "While nobody is there" |
@@ -124,7 +131,7 @@ More options, for `capture` and `run`:
 for i in 1 2 3; do set -- toys hollow dam; ./sg.cmd capture soak-$i --built --land=${!i} --hints --act=random:$i --by=$([ $i = 2 ] && echo pad || echo keys) --size=960x540 --columns=6 --frames=600:330:18 & done; wait
 ```
 
-`report.json` of a capture holds `facts`: what was done, whether it is paused, where the body is, its weight, which way the eye looks, and for each foe what it is about and how full it is.
+`report.json` of a capture holds `facts`: what was done, whether it is paused, where the body is, its weight, which way the eye looks, and for each foe what it is about and how full it is. `facts.diary` has a line for every land of a voyage, and `where` the depth and form of the land on which each picture was taken.
 
 **To look at how a foe winds up,** stand it awake before whoever is played, and take a picture every six frames at the distance of play: `--at=-3,-16,0.1,0 "--foes=ewer:-3,-12.8,0.55,1,180" --frames=60:6:16 --size=1920x1080 --crop=560,240,800,600`. For the second blow of the Toller let it stand with its back to them: `"--foes=toller:-3,-13.6,0.85,1,0" --frames=30:9:20`.
 
@@ -368,10 +375,12 @@ The file has a version and a checksum. Version 2 holds sinkers and fluid in the 
 - `RunOptions.Book` opens `user://0` on an ordinary start. Only the first start needs a seed from the clock. `Preferences` still has its own file. Tools with options are independent unless given `--record=N` on a voyage with a player. Use 1 to 999999. Staging keeps those directories inside `.local/stage-home/Roaming/secret-game`. **Export clears that test home** to try a completely fresh start. Use fresh numbers when repeating an experiment. `--load` still takes a single land.
 - `Crossing` saves at the end of a completed frame. Every 0.65 s of play, `TravelBook` takes a detached copy on the main thread as soon as the land worker and preceding writer permit. The writer packs it, flushes a neighbouring `.new` and renames it over the oldest of four slots. Departure queues a separate immutable visit first. A clean exit freezes play, waits for pending work and writes the last moment even if the previous save was just a frame ago. Exit while waiting for the first playable frame leaves the previous save alone. Once steering is live the first fall saves as a place with an origin.
 - `core/Saving/Journal.cs` reads the serial and CRC of each numbered file, newest valid generation first. It ignores unfinished writes. A newer format or no intact generation stops opening and leaves the files alone. A generation references old visits by unique id. Keep these files immutable while any generation can name them. Opening checks their presence. Reading a visit checks its checksum and identity. The four slots share this history. A disk failure that destroys a shared visit can therefore affect more than one slot.
-- `JourneyFile` envelopes for a journey and a place are version 8 (at the end of this list). This is how they got to 5: Version 4 added the hill. Version 3 kept the practice and fittings. It is still readable. Version 2 introduced the separate optional `Origin` block before the player. The embedded land in a place carries the sites. Versions 1 and 2 are still readable for both. A traveller from before version 2 starts with default measures, without a second opening. Existing clay or an outstanding loss pins its first loss to the default body. Both envelopes include their header in the CRC. Place includes shard metadata, land and occupants. `Fields` writes and reads the same ordered lists in `FigureState`, `PlayState` and `Player.State`. A value added to those lists changes the format. Capture old fixtures for both envelopes, keep a version branch for the old layout and test the migration, including in flight and after a catch. Remember that a saved dive regenerates the stones from a seed and the three offers depend on the voyage rules.
+- `JourneyFile` envelopes for a journey and a place are version 9 (at the end of this list). This is how they got to 5: Version 4 added the hill. Version 3 kept the practice and fittings. It is still readable. Version 2 introduced the separate optional `Origin` block before the player. The embedded land in a place carries the sites. Versions 1 and 2 are still readable for both. A traveller from before version 2 starts with default measures, without a second opening. Existing clay or an outstanding loss pins its first loss to the default body. Both envelopes include their header in the CRC. Place includes shard metadata, land and occupants. `Fields` writes and reads the same ordered lists in `FigureState`, `PlayState` and `Player.State`. A value added to those lists changes the format. Capture old fixtures for both envelopes, keep a version branch for the old layout and test the migration, including in flight and after a catch. Remember that a saved dive regenerates the stones from a seed and the three offers depend on the voyage rules.
 - The travelling cast starts with -5. This adds the outstanding rush and the inner water just after the old hand. On a visit neither travels into the place. Keep the -4, -3 and nonnegative branches, including for the player in free air. A pre-4 traveller starts with no inner water and takes the journey seed. Pending older orders can still pay on settlement. Check the version 3 journey, visit, free and caught fixtures and the version 7 land in `tests/data` before changing the layout.
 - Always capture `Fray` with its exchanges. Create every foe before resolving the numbered recipients of queued work. While a completed step waits for display, the live grid is ahead of the traveller. `FootingTime` keeps the two older pictures of depth, motion, heights and footholds, the step count, fractional clock, blend and pending flag. Restore those first. `LandView.Again` can make the waiting picture with zero more steps. Dust, transient trails and the phase of the procedural sound start afresh.
 - While flying, `Journey.Player` holds the frozen departure and `Journey.Air` the advancing dive. The live land can already be the destination. The side, phase and actual place left matter. Rebuild the three offers before steering resumes. If caught, hold the clocks while the chosen surface comes in. Only `Dive.Arrive` pays what is on the thread to `Flights`. After that frame the new land and its cast are authoritative.
+
+Version 9 adds how far somebody has got (`Progress`: how many guardians are broken, from which departure the next one is offered, since when lands of the lower depth are met, and whether anybody has been seen to live somewhere). Depths are numbers now and no longer yes or no. The land (9) keeps how much weight leans on it. The cast (-9) keeps what the foes of Quarter and its guardian are about, and which households have looked up. **Whatever is new in a cast compares with a constant of its own, here `Fray.WithDepths`, and never with `Fray.Layout`,** or books of this version cannot be read once the next number comes. Books of version 8 in which the first guardian is broken open with `Peopled` set, for whoever plays them has met people already: they keep them, and miss the turn. Fixtures: `journey-v8.land`, `visit-v8.land`, `free-v8.land`, `caught-v8.land`.
 
 Version 8 adds what time it is on the lands: the hour of the journey, the hour at which each visit was written, and the moment by the clock on the wall when the book was last written, in UTC. In the cast (-8) each household has how much they have had time for and what they have made of it. Books of version 7 open as if they had been closed just then, and grow from there on. Fixtures: `journey-v7.land`, `visit-v7.land`.
 
@@ -416,20 +425,20 @@ All in `core/Lands`. `LandMaker.Make(seed, form)` gives a `Shard`: the land, whe
 
 | File | Holds |
 |---|---|
-| `Forms.cs`, `Plan.cs` | The thirteen forms (`Form`). Each is a function that decides what a land of this form is like, before any of it is made: where there is land, how high, which rock, which rivers, lakes and wells, which machines fit, and the one thing that one sees from anywhere |
+| `Forms.cs`, `Plan.cs` | The thirteen forms of Half (`Form`). The seven of Quarter are in `Forms.Quarter.cs`, their machines in `Works.Quarter.cs`. Each is a function that decides what a land of this form is like, before any of it is made: where there is land, how high, which rock, which rivers, lakes and wells, which machines fit, and the one thing that one sees from anywhere |
 | `Shapes.cs`, `Rock.cs` | Small sums to put forms together from, and beds of rock. Beds show in the shape of the ground: hard ones stand out as steps |
 | `Canvas.cs` | A land while it is made, as plain numbers for each cell. Carves river beds, fills hollows |
 | `Works.cs` | The small machines (`Work`), each of which looks for room, presses its shape into the ground and says what stands there |
 | `Reach.cs` | Where somebody of some weight gets to, and from where they get back: slope, step, jump and depth from the body's own numbers, for every second cell |
 | `Judge.cs` | Whether it is any good |
-| `Lairs.cs` | Who lies where. The rules stand at the top of it |
-| `Voyage.cs` | In which order lands come |
+| `Lairs.cs` | Who lies where. The rules stand at the top of it. `Own` says who belongs to a form of Quarter, `Shuns` how far from fluid somebody has to sleep there |
+| `Voyage.cs`, `Progress.cs` | In which order lands come, and which depth they belong to |
 
 **How one is made** (`LandMaker.Try`): the form decides, along p and across q, and `Frame` turns and mirrors that. Then ground, rivers, machines and hard edges, 14 s of running, a place to begin (dry, level, away from edges, in the open, and nobody slides off it who comes down there, however heavy: `Slides`), and the check. If that is passed: the first sinker 4.6 m in front of whoever comes, in the direction of the thing that is there to be noticed, and those who lie in the ground. If anything is wrong, all of it once more with other chances, eight times at most.
 
 **What it has to pass:** 97% of all ground that one can stand on is within reach there and back for weight 0 and 0.5, and 92% for 1, not counting tops of pillars. Between 3% and `Plan.Wet` (0.3 usually) is under fluid, and at least 30 m² of that runs. Nothing is deeper than 5 m. What is there to be noticed is at least 3.5 m high. There are two kinds of machines or more, no more than 40 things that can be moved (`Sinkers.Most`) and 16 others (`Fray.Most`), and nothing is wrong with who lies where (`Lairs.Wrong`).
 
-- **To add a form:** an entry in `Form`, a function in `Forms`, and a line in `Forms.Of`. Look at it with `.\sg lands try --form=mine --seeds=24`, and then from where one plays: `.\sg capture mine --land=mine --seed=5 --frames=50,260 --columns=2`. Then `--deep=60`. Everything else, such as tests and the voyage, finds it by itself.
+- **To add a form:** an entry at the end of `Form` (files know them by number), a function in `Forms`, a line in `Forms.Of`, and its place in `LandMaker.Quarter` and `DepthOf` if it does not belong to Half. Look at it with `.\sg lands try --form=mine --seeds=24`, and then from where one plays: `.\sg capture mine --land=mine --seed=5 --frames=50,260 --columns=2`. Then `--deep=60`. Everything else, such as tests and the voyage, finds it by itself.
 - **To add a machine:** an entry in `Work`, a line in `Works.Put` and its method, `Plan.Fits` for the forms that suit it, and a way to work it in `Handiwork`. Then `.\sg tinker --made=39 --only=Mine`.
 - **Fluid is what goes wrong first.** A river needs a bed as deep as `River.Stands` says, or it runs over after a minute and drowns everything. Whatever runs out of a machine needs a bed to a river or an edge (`Works.Drain`). Loose matter beside running fluid ends up in the next bed and stops it. A land that looks right after 14 s may be drowned after 60, so only `--deep` counts.
 - **Variety is measured** in `--deep`: every land in small, 25 squares each way, against every other, however turned and mirrored. 0 is the same and about 1 nothing in common. Under 0.12 two are too much alike.
@@ -588,9 +597,11 @@ For a carried gesture across a fixed capture, align script frames, not just the 
 
 ## From one land to the next
 
-`game/src/Play/Crossing.cs`. On arrival a single thread at the lowest priority makes the next three lands in succession, including the work for the eye (`Staged`). `Voyage.Below(departure, side)` names the fresh offers. The first departure is 0, sides are 0 through 2 from left to right. `Voyage.Air` takes the seed of the land one left. In an empty scene with no traveller, `--stay` still walks the old list in order.
+`game/src/Play/Crossing.cs`. On arrival a single thread at the lowest priority makes the next three lands in succession, including the work for the eye (`Staged`). `Voyage.Below(departure, side, went)` names the fresh offers, by how far somebody has got. The first departure is 0, sides are 0 through 2 from left to right. `Voyage.Air` takes the seed of the land one left. In an empty scene with no traveller, `--stay` still walks the old list in order.
 
 On the last blow `Fray` hands the land a `Remnant` in the actual pose. It dents the ground, draws the spill in, gives for 270 steps through `SprungUnits` and remains solid. `Player.Sites` draws the nearest twelve. On waking `Bank` looks for a dry place facing the newest one. `Journey.Return` can replace the left offer with an earlier land that holds clay. Its loose end in the distance starts at `Outcrop.Cut`. Read an independent copy of that visit, let it grow by the hours that have gone by since (`Tide.Age`, 900 steps), and call `Shard.FaceLastSite` before drawing the offer. Every departure lets a day go by, so a land that one comes back to has always grown.
+
+While a guardian is fought the three lands below are those for somebody who leaves without having broken it. Once it breaks, `Crossing` starts over with those of the next depth (`Expects`). Whoever jumps at once waits for them in the air, which is what the longer way down to 646 m is for.
 
 1. After 1.3 s past the rim the land sleeps. `Player.Leave` borrows the figure, tether, veil and camera. The three `Outcrop` meshes take actual height, depth, shore, colour, facing and starting place from the finished lands. Nothing in the air requires the old land to run.
 2. `core/Play/Dive.cs` steps at 120 Hz, taking the same `Wish` as on foot. Move across or ahead, hang on jump, pour to brake or draw to fall faster. The bob points to the nearest of three centres, 123 m apart. At 286 m left the thread catches there. Swing until the thread shortens. In case preparation is exceptionally late the air continues at 646 m until all three can be offered, or at 140 m until the view has changed. `steps held` in the report counts every such step. Steering and the sound go on.
@@ -599,7 +610,7 @@ On the last blow `Fray` hands the land a `Remnant` in the actual pose. It dents 
 **It begins the same way.** Before there is any land there is `Staged.Nowhere`: a small round piece of rock with one sinker over it and one foe of each kind on it (`PlayScene.Others`), which has one of everything that will ever be drawn. The first pictures are drawn there with the haze closed, while the graphics driver prepares everything, and that takes so long that the first land is made meanwhile. After three pictures it is entered like any other. So nobody waits for the first land, whoever is played always comes out of the haze, and what would be drawn or run for the first time in play is done with. **Something new that is drawn on lands belongs on `Nowhere` too.**
 
 - **Nothing is built and nothing is taken apart.** All lands are drawn by the same shapes and materials. So there is no need for `Rubbish.Wait` here, and nothing new for the graphics driver.
-- **There is room from the start for the most there can be:** 40 sinkers, 16 others and all four kinds of their shapes. What is not needed is not shown. `LandMaker` makes no land with more.
+- **There is room from the start for the most there can be:** 40 sinkers, 16 others and all nine kinds of their shapes. What is not needed is not shown. `LandMaker` makes no land with more.
 - **Whatever is new and belongs to a land** needs the same: room for the most of it made while loading, and a `Take()` that shows those of the land that is seen now. Call it in the function that `PlayScene` gives to `Crossing`. That runs while nobody works on any land, with `LandView.Seen` already the new one. What only remembers something of the old land needs a `Forget()`.
 - What somebody carries goes with them, to the unit. On foot, `Exchange` owns it. In flight, `Dive.Carried + Thread + Rain + Lost` stays equal to the starting amount plus one vessel. Draw takes back the thread first. At handover `Dive.Arrive` settles the new balance in `Exchange` and sends the thread into the new land's `Flights`. Save before or after the handover. Counting both copies doubles the weight. `Playing.Arrive` still lets bots test the last 62 m alone.
 - `report.json` has the lands that a run went through, how long each took to make, at which try it was good, and how long going over to it took.
@@ -660,7 +671,7 @@ Nothing on a land stands still while nobody is there. Somebody who closes the bo
 | `core/Lands/Homecoming.cs` | Opens the land that somebody stands on, hours later. Null within ten minutes, in the first fall, during a fight with the guardian and while falling off an edge: then it is an exact resume. Otherwise what was in the air comes down, foes go home, people have their time, and it says what has changed and how much of that can be seen |
 | `core/Lands/Lapse.cs` | The same hours once more for the eye: the land as it was left, run through the same 900 steps under `LandView.Hasty` a picture. It ends up the same to the last bit, and `facts.lapsed` says so |
 | `core/Play/Greeting.cs` | The one shot before one has control again: it looks at the best change for 3.5 s while the hours go by there, and comes back in 1.2 s. Any press ends it in 0.5 s. If loading took long it looks for 2.2 s at least, so that it is over 9.2 s after the program was started (`Within`, `Crossing.Soon`). In captures it always takes as long |
-| `core/Lands/Tide.cs`, `Town` | 900 steps of a land by itself (`Age`), 1200 in the slow pass. In the first 576 the ground is laid in 48 bits, one household after the other, so that the fluid can follow. An eighth is left over for whoever comes back to see |
+| `core/Lands/Tide.cs`, `Town` | 900 steps of a land by itself (`Age`), 1200 in the slow pass. `Wake` is the same for a land on which nobody has lived yet. In the first 576 the ground is laid in 48 bits, one household after the other, so that the fluid can follow. An eighth is left over for whoever comes back to see |
 | `core/Play/Soil.cs` | What a land is like: firm up to 2.5 m³/s that come down on it, soaked from 3.5 on. Soaked, it either stands (13 % of it under still fluid) or runs through (from 6 m³/s) |
 | `core/Play/Groundwork.cs` | What a household makes of its ground, by where it lives: a well with steps, a race, beds, a hill, and on a soaked land a field under a film or a hollow with a cut. Planned once, laid bit by bit, and only ever from the ground that is there |
 | `core/Play/Silts.cs` | `Ripen` gives them the hours, `Plan` and `Lay` the work, `Mend` lifts a hollow that has run full, `HandOver` finishes the last bit under one's eyes |
@@ -678,14 +689,15 @@ Nothing on a land stands still while nobody is there. Somebody who closes the bo
 ### Trying it
 
 ```
-.\sg run --built --record=1755 --seconds=20                          a book to come back to. Any numbered book will do once the first guardian is stilled
+.\sg run --built --record=1755 --seconds=20                          a book to come back to. Any numbered book will do once the turn has been
 .\sg capture back --built --record=1755 --ahead=72 --frames=6,50,90,130,170,215,250,290,330 --columns=3
 .\sg run --exported --record=1755 --ahead=72 --seconds=14 --quality=middle      facts: closed, came, returned (seconds from the start until one has control), changed, lapsed, turns
 .\sg away --built --seed=1
 .\sg strand --built --grow=72 --save=first --tell
 ```
 
-- **Before the first guardian is stilled nobody lives anywhere,** so a return is quiet, without a shot.
+- **Before the turn nobody lives anywhere,** so a return is quiet, without a shot. The turn comes once the second guardian is broken. See "Quarter, the second depth".
+- **People make the same of their ground in Quarter.** `sg turn --rain` found them in deep fluid on 3 % of lands at most, no more often than above, though weight leans there. So the numbers in `Soil` hold for both.
 - Every run with `--ahead` writes the book again unless it ends during the shot. Keep a copy of the numbered folder in `.local/stage-home/Roaming/secret-game` and put it back before the next try. **`sg export` empties that whole folder.**
 - `--near` and `--side` film the same land while the shot goes on. With `--near-from=6.6` the places come after it.
 - From the start to control without a press: 9.2 s in the exported program at middle quality, of which 3.6 to 4.3 are until the first picture. What has become of the land is known after 4.3 to 5 s (`facts.came`), and the shot takes the rest. After a press 0.4 s go by, 5.9 and 6.4 s from the start when pressed 1.3 s after the first picture. All of these count from when Windows made the process (`Report.SinceLaunch`).
@@ -700,7 +712,7 @@ Nothing on a land stands still while nobody is there. Somebody who closes the bo
 
 ## How it looks
 
-The brief's rule is that only weight is bright. Everything else keeps to a narrow, dull palette (`Palette.cs`, one record for each depth, handed to every shader as global values by `Apply`).
+The brief's rule is that only weight is bright. Everything else keeps to a narrow, dull palette (`Palette.cs`, one record for each depth, handed to every shader as global values by `Apply`; `Palette.At(Depth)`).
 
 | File | Does |
 |---|---|
@@ -719,6 +731,8 @@ The brief's rule is that only weight is bright. Everything else keeps to a narro
 | `Stream.cs` | Ropes of fluid in the air: one that is poured, one drawn into each hand, one that runs over a full sinker, and one for a script (`LandView._ropes`). They swing after the hand, cast no shadow in the engine, and stir the pool that they fall into |
 | `SinkerView.cs`, `core/Look/LoomWeight.cs`, `Tow.cs` | Sinkers: their shape, what is left of their line (`Tow`, drawn like the cord of a figure), and how each darkens what is below it (`under.gdshader`), so that one sees how high it hangs. The clay is dark with damp as far up as it is full, like a body |
 | `game/src/Play/Clods.cs` | Pieces of ground that fly when something heavy comes down, with drops of silver among them if it was full |
+| `Filings.cs`, `filings.gdshader` | The iron dust of Quarter, 52,000 slivers near the eye and 34,000 all over, in four meshes of which low quality shows two. Where they point and how far they stand up is worked out in the shader, from the 16 heaviest things about and the shape of the ground. Nothing of it is drawn above |
+| `outcrop.gdshader` | The lands below as one falls to them, in three colours that come from the palette of their own depth: soft rock, hard rock, and what lies where it is level |
 | `Quality.cs` | Three levels. First sharpness goes, then the mirror, then glow and shadows. The land runs the same at all of them |
 
 None of it changes the simulation, and none of it is saved.
@@ -796,7 +810,8 @@ One rule for everybody, whoever is played included. What a blow does goes by how
 | `Fray.cs` | Everybody on a land, one step after the other, and what they do to each other. `News` (`Tale`, `What`) says what happened in the last step, for whoever shows it. Number -1 is whoever is played, -2 is nobody or a sinker, and foes count from 0. With no foe on the land it does nothing of its own |
 | `Swing.cs` | The bob on its line, when somebody strikes with it: `Sweep` says which way, `Stage` how far. Where the bob is decides whom it finds |
 | `Foe.cs` | What all foes have in common: `Mood`, getting up, being struck, hanging helplessly, falling off. `Think` is what one kind does, `Hold` where that is with which it strikes (`Tip`) |
-| `Ewer.cs`, `Toller.cs`, `Moult.cs` | The three ordinary kinds. Each says in its first lines what it teaches |
+| `Ewer.cs`, `Toller.cs`, `Moult.cs` | The three ordinary kinds of Half. Each says in its first lines what it teaches |
+| `Swarf.cs`, `Gemel.cs`, `Ladle.cs`, `Quern.cs` | The four of Quarter, the same way. Each is an answer to who is heaviest. Swarf goes to whatever that is, and sticks to a full vessel. Gemel runs along its own line, and has nothing in either end meanwhile. Ladle gives instead of taking. Quern draws everything to it, and stops if something hard gets between its stones |
 | `Toller.Loose` | Draw from this one within 4.1 m as the bell comes up (the last 28% of the high wind-up). Pull at least 0.65 and leave room for 8 m³. It falls open. The rush goes through `Exchange.Lose` and its ordinary waiting orders. A low sweep still needs another answer. See the four `Bell` settings in `FightTuning`. |
 | `Bulk.cs` | How a foe moves. Foes neither jump nor slip, so they are no `Body` and no `Somebody`, but they share `Exchange`, `Footing` and all rules |
 | `Other.cs` | All that `Aim` and a strike have to know of somebody |
@@ -809,11 +824,12 @@ One rule for everybody, whoever is played included. What a blow does goes by how
 - **They want weight, not blood.** Whoever carries under 5% is let be, unless they strike. When whoever is played is cast off, all is forgotten, so whoever comes back empty has a chance.
 - Not more than two wind up at once, and 0.3 s apart. Their blows find each other too.
 - **Whoever is beyond the edge falls,** foes as well (`Foe.Drops`): they go on wanting, but can do nothing until they are gone, with whatever they carried.
+- **What a kind may say about itself** (`Foe`, all with a harmless answer of their own): `Bare` a blow finds nothing that holds it up now, `Opens` how much a blow that finds the right place knocks out at least, `Yields` how much of it is there to be knocked out, `Minds` whether a blow stops it, `Found` what follows, `Fooled` whether a slip cheats it, `Hits` whether what it strikes with touches somebody, `Blow` what is behind that, `Lands` that it has come down, `Slack` how readily one can draw from it, `Draws` how much harder than by its weight it draws, `Firm` that nothing draws it away, `Flying` how long its blow takes, `Break` how it ends.
 - **What is seen is what is so.** What strikes is worked out in `core` and drawn there. Do not add a movement for the eye that is not in `Tip` or `Swing.Bob`.
 
 ### What they look like
 
-`core/Look/Guise.cs` turns what a foe says about itself into joints, 120 times a second, without the engine. `Mould` is what a kind is made in: pose at rest, bones, shape, and how far from its feet any part of it may ever be (`Around`). That is the box for the engine, and `GuiseTests` holds the shapes to it. `EwerGuise`, `TollerGuise` and `MoultGuise` are the three. `FoeView` draws all of them with `figure.gdshader`, from one picture with three numbers for each bone of everybody.
+`core/Look/Guise.cs` turns what a foe says about itself into joints, 120 times a second, without the engine. `Mould` is what a kind is made in: pose at rest, bones, shape, and how far from its feet any part of it may ever be (`Around`). That is the box for the engine, and `GuiseTests` holds the shapes to it. `EwerGuise`, `TollerGuise` and `MoultGuise` are the three of Half, `SwarfGuise`, `GemelGuise`, `LadleGuise` and `QuernGuise` the four of Quarter. `FoeView` draws all of them with `figure.gdshader`, from one picture with three numbers for each bone of everybody.
 
 | In `game/src/Play` | Shows |
 |---|---|
@@ -823,6 +839,8 @@ One rule for everybody, whoever is played included. What a blow does goes by how
 | `Traces.cs` | everything else that follows from `Fray.News`: shaking, rumbling, dust, prints |
 | `Player.cs` | `Minds` tells the eye whom to have in the picture, and how much goes on. `_husk` is what a slip leaves behind |
 
+- `Turnings.cs` makes what comes off a wheel or runs along a line: thin ribbons, hoops, stones with an edge. `Solid` would need far too many small cells for those.
+- `Gleams` are weight itself, to be seen in a foe or on its way from it: up to so many drops, each with a place, a length and a width, all drawn at once with `bead.gdshader`. `Fullness` is how far up its clay is dark if that is not simply how full it is, `Shades` is false for one that is in many places, and `Anew` says that parts which look the same have just changed places, so that nothing glides across.
 - Whoever is played has darker edges than all others (`inked`), or a pale body would be lost among pale ones and before bright fluid.
 - **Nothing marks a foe,** and there is no bar. How full one is shows in its clay, as on whoever is played. What is about to happen shows in its posture for 0.5 to 1.1 s, and in the silver that stirs in its cracks.
 - The eye stays further away and looks down more, the more goes on (`Onlooker.Throng`). If somebody has turned to one foe, it goes round until both are in the picture (`Holds`).
@@ -831,7 +849,8 @@ One rule for everybody, whoever is played included. What a blow does goes by how
 
 1. A `Kind`, a `FoeTuning`, a class with `Think` and `Hold`, and its entry in `Fray.Add`.
 2. A `Guise` with its `Mould`, and entries in `Guise.Of`, `Mould.Of` and `Ahead`. Its shape is made once while loading, 0.1 s on another thread. Dress it in `figure`.
-3. Rows in `GuiseTests`, `FrayTests` (everybody can see its blow coming for half a second) and `Bout.Encounters`. Then `sg spar`.
+3. Rows in `GuiseTests`, `FrayTests` (everybody can see its blow coming for half a second) and `Bout.Encounters`, or `Bout.Below` if it lives further down. Then `sg spar`. 8 fights each only brush the limits, 16 give a verdict that stays.
+   In `Lairs`, where it belongs (`Own`) and how far from fluid it sleeps (`Shuns`).
 4. Look at every way in which it strikes, at the distance of play. See "Taking pictures".
 
 It should teach one idea about weight, have one thing about it that is wrong, and there should be something that does not work on it.
@@ -849,6 +868,7 @@ It should teach one idea about weight, have one thing about it that is wrong, an
 | `Tinker.cs`, `Handiwork.cs` | Changing a land: the toy land with one list of things to do, a land that was made with what each of its machines is for. `sg tinker` |
 | `Fighter.cs` | Fighting, and with a `Scout` going from one place to the next until nobody is left, or leaving the land (`Leaves`). `sg spar`, and `--bot` in the engine |
 | `Diver.cs` | `Leave` heads for an open rim on foot. `Decide` steers for the selected land, goes round stones and can draw. They go through `Wish` just as the hands do |
+| `Traveller.cs` | Playing all of it, from the first fall on. It has the others do what they can, and only decides when: wake, pour and draw as the first land asks for it, fight, leave, break the guardians, look at people |
 
 ## The Sounder
 
@@ -980,3 +1000,9 @@ The engine's C# layer passes on where a thing is, and then forgets the thing. It
 - A MultiMesh whose matrices hold plain numbers and not a place needs `skip_vertex_transform`, and then the shader has to end with `VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;`.
 - A bot that is washed over an edge goes on thinking, far below and on no land at all. Ask whether it still stands on something before counting what it did.
 - What compares bots is fixed before the first comparison, and judged on numbers that none of them has seen. In Session 16 the three sets used for tuning came out 1 short of what was asked, and the first twelve that nobody had seen 9 short.
+- A spring of a guise goes at 120 Hz and is worked out half ahead. Above 13 or 14 Hz with a damping of 0.8 it flies apart. For something faster hand it the speed of what it follows along with the place.
+- In `Turnings`, going on along a surface, round it and out of it have to lie to each other as y, x and z do, or all of it is inside out and shows its dark side.
+- In shaders a `uvec4` takes no plain number: write `uvec4(7u)`, on both sides of an operation.
+- A comparison with the newest number of a format (`Fray.Layout`) is right today and wrong at the next one. Give each addition a constant of its own.
+- **Something heavy that sleeps near fluid gets up by itself, minutes later,** because its own weight draws the fluid to it. The ground beside it is dry when the land is made, and stays dry without it. Only `--deep` shows that.
+- A bot starts to think afresh whenever a book is opened. To compare a run that was closed and opened again with one that was not, take a stretch in which nobody steers.

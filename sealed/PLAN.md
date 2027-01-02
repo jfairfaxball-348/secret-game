@@ -371,6 +371,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Prototype joining twelve saved lands into one country, to retire the biggest risk early.
 - *From Session 16,* which nobody has played either: the many may begin too rarely (a bot that wanted them could not on 16 of 48 lands) and then go too fast (on 9 of the other 32 one spill had taken eight to ten banks after 100 s). Asking three times may read as a quiz. If so, take the count away first. The second view is found by an entry that blinks and by a hint nobody has seen come up yet. And nothing shows beforehand where a cut in a rim pays off.
 - *From Session 17,* which nobody has played: does the shot on coming back make one want to go there, or does one press it away? On lands that have been aged many times there is little left to show in it. Are the mounds and fields read as something that people have made, or as hills and puddles? Larger figures look better and make the lands more alike (decision 157). The first return of all comes after the first guardian at the earliest, and until then nothing shows that the game goes on without the player.
+- *From Session 18,* which nobody has played: does anybody notice that they are drawn before they see it in the filings, and do they ever use it? People now come only after the second guardian, so everything that Sessions 15 to 17 made of them lies ten lands or more away from the start. Measure when that is for somebody who plays, and whether the way there has enough in it. Draining alone beats the guardian with the moons in three fights of four, at ten times the cost. Is that a way to play or a way round it? The first guardian lets go after 13 s with the skilled bot that plays all of it, and after 19 s with the average one. And there are only seven forms in Quarter against thirteen in Half.
 - *From Session 07:* a land ends anywhere now, as distances to its edge (`Brink`). Two that meet are the larger of the two distances at each place, so joining them needs no other rule. What does not exist yet is a picture of more than one grid.
 
 **Done when**
@@ -386,6 +387,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The third depth, where weight can run upward and up trades places with down.
 - Camera, movement and fluid that stay comfortable and readable in both directions.
 - New land forms and behaviours that use the reversal, and its guardian.
+- *From Session 18.* "Quarter, the second depth" in `TECH.md` says where a depth shows: `Progress.Depth` and `Turns` (after the turn the lands below are those of Quarter, and have to become those of Eighth at some time), `LandMaker.In` and `DepthOf`, `Palette.At`, `Voyage.Lower`, `Great`, `Lairs.Own` and `Shuns`, `Guise.Kinds`, `Nowhere`, and `Destinations.Back`, which only ever leads to Half. Save fixtures of version 9 before anything else. Hang the new rule on one number of the land that is 0 everywhere above, and have a test that proves to the bit that nothing above has changed (`LeanTests` does that for this one). The very first start has hardly any room left for another material.
 
 **Done when**
 
@@ -398,6 +400,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The fourth depth, where time thins and each step takes longer than the last.
 - Selective slowness: the player, droplets, threats and sound at different rates.
 - Fights you move through like sculpture, and its guardian.
+- *From Session 18.* Fights in Quarter take 37, 19 and 15 s for the careless, the average and the skilled bot, and its guardian 73 s for the average and 38 s for the skilled one. `Bout.Below` and `sg orbits` measure them.
 
 **Done when**
 
@@ -415,6 +418,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - *From Session 05:* `Sinkers.News` and `Flights.News` say what came down where and how hard, and `Exchange.Came` how much is being drawn.
 - *From Session 06:* `Fray.News` says everything that happens in a fight, with how hard it was. The brief wants every blow that is coming to be heard as well: `Foe.Mood` becomes `Gathers` when one begins, and `Foe.Tell` says how far it is.
 - *From Session 17:* while the days go by in the shot on coming back, air rushes (`Greeting.Rush`) and one hears from where one looks (`Player.Ears`). Only measured. What grows on the beds makes no sound when somebody walks through it, and neither does any of their work.
+- *From Session 18:* the guardian with the moons hums, higher the closer everything goes round it, and rings when it is stopped (`Air.Listen`). Only measured. The four foes of Quarter have no sound of their own, the filings none when they turn, and nothing is heard when a whole house looks up, which may be just right.
 - *From Session 16:* the many have a voice (`core/Sound/Many.cs`, mixed in by `Air`), and nobody has ever listened to it. Its samples were measured (`ManyTests`), nothing more. What falls from above and the whole second view are silent. The voice breaks off at once when somebody silences them (`Breath.Hear`), which may need a sound of its own.
 
 **Done when**

@@ -15,6 +15,8 @@ public static class Moons
     /// <summary>How many there are, how far out they go round at first, and how wide the floor is.</summary>
     public const int Many = 6;
     public const float Out = 11.5f, Floor = 25f;
+    /// <summary>How deep the way out is where a slab is missing, and by how much it falls for every metre. And what wells up in each of two places in the ditch, in m³ a second.</summary>
+    private const float Cut = 1.3f, Falls = 0.12f, Flow = 1.7f;
 
     public static Shard Make(ulong seed)
     {
@@ -36,7 +38,8 @@ public static class Moons
             // The wall is broken into slabs that lean outwards, and one of them is missing.
             float slab = 0.5f + 0.5f * MathF.Cos(9f * a + twist), wall = Ease(Floor + 5.5f, Floor + 9f, r) * (1f - 0.35f * Ease(Floor + 11f, Floor + 15f, r));
             h += (2.2f + 4.4f * Ease(0.12f, 0.42f, slab) + 1.1f * Rough(x, z, 6f, noise + 2, 2)) * wall * Ease(2.2f, 5.5f, Off(x, z));
-            return h - 0.9f * Ease(Floor + 4f, Floor + 9f, r) * (1f - Ease(2.2f, 5.5f, Off(x, z)));
+            // What wells up in the ditch runs out there. Otherwise it would stand on the floor after ten minutes, and where one comes down first of all.
+            return r < Floor + 2f ? h : MathF.Min(h, low - Cut - Falls * MathF.Max(0f, r - Floor - 5f) + 5f * Ease(3f, 7f, Off(x, z)) + 0.1f * Rough(x, z, 3f, noise + 4, 2));
         });
         var land = new Land(grid) { Leans = 1f };
         for (int j = 0; j < n; j++)
@@ -52,7 +55,7 @@ public static class Moons
         grid.Settled();
         land.PouredUnits += grid.FluidUnits();
         foreach (float a in (ReadOnlySpan<float>)[notch + 2.1f, notch - 2.1f])
-            land.Springs.Add(new((Floor + 3.6f) * MathF.Sin(a), (Floor + 3.6f) * MathF.Cos(a), 1.2f, land.PerStep(1.7)));
+            land.Springs.Add(new((Floor + 3.6f) * MathF.Sin(a), (Floor + 3.6f) * MathF.Cos(a), 1.2f, land.PerStep(Flow)));
         // They lie about where they were put down, all of them in one furrow. Whoever owns them takes them up.
         for (int k = 0; k < Many; k++)
         {

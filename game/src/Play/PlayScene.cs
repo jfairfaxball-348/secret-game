@@ -39,7 +39,8 @@ public sealed partial class PlayScene : Node3D
     private Fighter? _bot;
     private Stranger? _stranger;
     /// <summary>On which lands a bot has been that goes the whole way, and how it went there.</summary>
-    private readonly System.Collections.Generic.List<(string Land, Traveller Goes)> _diary = [];
+    private readonly System.Collections.Generic.List<string> _diary = [];
+    private (string Land, Traveller Goes)? _goes;
 
     /// <summary>Goes from land to land, if there is more than one.</summary>
     public Crossing? Crossing { get; private set; }
@@ -304,7 +305,9 @@ public sealed partial class PlayScene : Node3D
             var novice = _stranger ??= new Stranger(_options.Whole("taste", 0));
             if (_shard == null) return;
             var goes = new Traveller(skill.EndsWith("careless") ? Skill.Careless : skill.EndsWith("average") ? Skill.Average : Skill.Skilled, _options.Seed + (ulong)(Crossing?.Which ?? 0) + 1, _shard.Land, _options.Number("stay", 75f));
-            _diary.Add((FormattableString.Invariant($"{(Crossing?.Which ?? 0) + 1} {LandMaker.DepthOf(_shard.Form)} {_shard.Form}"), goes));
+            // Only what it came to is kept. Whoever holds on to them holds on to every land that they have looked at, 10 MB each.
+            if (Diary() is { } last) _diary.Add(last);
+            _goes = (FormattableString.Invariant($"{(Crossing?.Which ?? 0) + 1} {LandMaker.DepthOf(_shard.Form)} {_shard.Form}"), goes);
             Player!.Steer = novice.Steer;
             Player.Led = fray => fray.Origin.Alone ? Player.Follow(novice) : goes.Decide(fray);
             return;
@@ -371,6 +374,9 @@ public sealed partial class PlayScene : Node3D
         }
     }
 
+    /// <summary>What has come so far of the land that a bot is on which goes the whole way.</summary>
+    private string? Diary() => _goes is var (land, goes) ? $"{land}: {goes}" : null;
+
     /// <summary>For the report: on which land a picture is taken, or which was the last if there is none underfoot.</summary>
     public string Where() => _shard == null ? Named : $"{LandMaker.DepthOf(_shard.Form)} {_shard.Form}{(Player is { } p && (p.Away || p.Fray.Origin.Aloft) ? ", falling" : "")}";
 
@@ -379,7 +385,7 @@ public sealed partial class PlayScene : Node3D
     {
         var facts = new Godot.Collections.Dictionary { ["done"] = string.Join(" ", Controls.Preferences.Known.Order()), ["paused"] = GetTree().Paused };
         if (_shard != null) facts["land"] = $"{_shard.Form} {_shard.Seed}";
-        if (_diary.Count > 0) facts["diary"] = new Godot.Collections.Array<string>(_diary.Select(d => $"{d.Land}: {d.Goes}"));
+        if (Diary() is { } now) facts["diary"] = new Godot.Collections.Array<string>(_diary.Append(now));
         if (Crossing != null) facts["lands"] = new Godot.Collections.Array<string>(Crossing.Told);
         if (Crossing != null) facts["dives"] = new Godot.Collections.Array<string>(Crossing.Dives);
         if (Player == null) return facts;
