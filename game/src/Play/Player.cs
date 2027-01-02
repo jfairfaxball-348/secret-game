@@ -322,6 +322,7 @@ public sealed partial class Player : Node3D
         {
             // The wake follows the point, not the whole width of the cup.
             float width = foe.Kind switch { Kind.Ewer => 0.13f, Kind.Toller => 0.42f, Kind.Sounder => 0.16f * foe.Size, Kind.Gemel => 0.38f, Kind.Ladle => 0.20f, _ => 0f };
+            if (foe is Orrery great) Circles(great);
             _wakes.Step(1 + foe.Which, foe.Tip, foe.Mood == Mood.Strikes || foe.Fell ? width : 0f);
         }
         if ((Body.Tidings & Tidings.Slipped) != 0 && Body.Weight > 0.02f)
@@ -331,6 +332,19 @@ public sealed partial class Player : Node3D
             (_shed, _shedAt) = (0f, _now.At);
         }
         else if (_who.Halts <= 0f) _shed += Body.StepSeconds;
+    }
+
+    /// <summary>What goes round that one strikes by itself. It has nobody with it, so there is room for the wakes of them all.</summary>
+    private void Circles(Orrery great)
+    {
+        for (int i = 0; i < Orrery.Many; i++)
+        {
+            if (i >= great.Moons.Length) { _wakes.Step(Fray.Most - i, default, 0f); continue; }
+            Orrery.Moon moon = great.Moons[i];
+            var s = great.Ground.Land.SinkerAt(moon.Which);
+            bool flies = moon.Bound == Bound.Back || great.Mood == Mood.Strikes && (moon.Bound == Bound.Slung || moon.Bound == Bound.Its && great.Round is Round.Bursts or Round.Shuts);
+            _wakes.Step(Fray.Most - i, s.At + new Num3(0f, 0.5f * s.Tall, 0f), flies && !s.Gone ? 0.42f * s.Radius : 0f);
+        }
     }
 
     /// <summary>What the eye should have in the picture besides, as seen from the body, and how much goes on there, 0 to 1.</summary>
@@ -349,6 +363,12 @@ public sealed partial class Player : Node3D
             all += near;
         }
         throng = MathF.Min(0.55f * all, 1f);
+        if (_fray.Great is Orrery { Engaged: true } o)
+        {
+            // All that goes round it has to be in the picture, and what it throws behind it.
+            throng = 1f;
+            return new(o.At.X - at.X, o.At.Z - at.Z);
+        }
         if (_fray.Guardian is { Engaged: true } g)
         {
             Num2 off = new(g.At.X - at.X, g.At.Z - at.Z);
@@ -433,7 +453,7 @@ public sealed partial class Player : Node3D
                 if (Travels)
                 {
                     if (!_who.Slope.Returning && !_fray.Tackle.Returning) does = _fray.Origin.Hands(does, Body,
-                        _fray.Guardian?.Engaged == true ? 0 : _fray.Nearest);
+                        _fray.Great?.Engaged == true ? 0 : _fray.Nearest);
                     if (_fray.Origin.Aloft)
                     {
                         BeginForms();
@@ -461,8 +481,8 @@ public sealed partial class Player : Node3D
                 Swings();
                 _traces.Step();
                 Eye.Heeds = Minds(out float throng);
-                bool tall = _fray.Guardian?.Engaged == true;
-                (Eye.Throng, Eye.Holds, Eye.Raise) = (throng, tall || _who.Heeds >= 0, tall ? 1.9f : 0f);
+                bool great = _fray.Great?.Engaged == true, tall = great && _fray.Guardian != null;
+                (Eye.Throng, Eye.Holds, Eye.Raise) = (throng, great || _who.Heeds >= 0, tall ? 1.9f : 0f);
                 Eye.Step(Body, _view.Seen, nudge, QuietBank());
                 Remember();
                 Fall();

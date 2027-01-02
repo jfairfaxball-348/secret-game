@@ -30,7 +30,7 @@ public sealed class Air(ulong seed)
     /// <summary>Those who are one, if there are any on this land.</summary>
     public Many Many { get; } = new(seed);
 
-    private Sounder? _last;
+    private Great? _last;
     private Measure _phase;
     private Mood _mood;
     private float _rub, _tight, _pitch, _ring, _pan, _hush = 1;
@@ -39,9 +39,10 @@ public sealed class Air(ulong seed)
 
     /// <summary>Read once per picture. The two edges of the vessel rasp at
     /// different rates. The falling tone keeps its place through the silence.</summary>
-    public void Listen(Sounder? g, float across)
+    public void Listen(Great? great, float across)
     {
-        if (g == null) { _last = null; _tight = 0; return; }
+        if (great is Orrery o) { Listen(o, across); return; }
+        if (great is not Sounder g) { _last = null; _tight = 0; return; }
         if (_last != g)
         {
             // Reopening the place does not strike it a second time.
@@ -62,6 +63,23 @@ public sealed class Air(ulong seed)
         _tight = g.Mood == Mood.Rises ? g.Up : g.Tell;
         _pitch = g.Cut switch { Cut.Score => 211, Cut.Stitch => 132, _ => 74 };
         _pitch *= 1.23f - 0.38f * g.Weight;
+        _pan = Math.Clamp(across / 9, -1, 1);
+    }
+
+    /// <summary>Hoops that go round hum, and the higher the closer together everything is that goes round with them. When something stops them they ring.</summary>
+    private void Listen(Orrery o, float across)
+    {
+        if (_last != o) (_last, _mood) = (o, o.Mood);
+        if (_mood != o.Mood && o.Mood is Mood.Rises or Mood.Strikes or Mood.Open or Mood.Gone)
+        {
+            if (o.Mood != Mood.Strikes) Blow(o.Mood == Mood.Open ? 0.7f : 0.5f);
+            _ring = o.Mood switch { Mood.Open => 1f, Mood.Gone => 1.6f, Mood.Rises => 0.5f, _ => 0.35f };
+            if (o.Mood == Mood.Gone) _quiet = Rate / 2;
+        }
+        _mood = o.Mood;
+        _tight = o.Mood switch { Mood.Rises => 0.6f * o.Up, Mood.Gathers => 0.25f + 0.75f * o.Tell, Mood.Strikes => 0.8f, Mood.Seeks or Mood.Rests => 0.16f, _ => 0f };
+        _pitch = o.Mood is Mood.Gathers or Mood.Strikes ? o.Round switch { Round.Slings => 196, Round.Bursts => 165, Round.Shuts => 110, _ => 82 } : 98;
+        _pitch *= 1.2f - 0.3f * o.Weight;
         _pan = Math.Clamp(across / 9, -1, 1);
     }
 

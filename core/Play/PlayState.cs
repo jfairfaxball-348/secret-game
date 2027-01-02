@@ -136,7 +136,7 @@ public sealed partial class Somebody
         s.List(Others, o =>
         {
             int i = s.Value(o.Which);
-            return new Other(i, s.Value(o.At), s.Value(o.Speed), s.Value(o.Wide), s.Value(o.Tall), s.Value(o.Awake), fray.Foes[i].Exchange);
+            return new Other(i, s.Value(o.At), s.Value(o.Speed), s.Value(o.Wide), s.Value(o.Tall), s.Value(o.Awake), fray.Foes[i].Exchange, fray.Head <= Fray.Layout ? s.Value(o.Slack) : 1f);
         });
         if (s.Reading) Ground.Look(Body.At);
     }
@@ -178,6 +178,8 @@ public abstract partial class Foe
         Pinned = s.Value(Pinned); Calm = s.Value(Calm); Other = s.Value(Other); Tip = s.Value(Tip); Before = s.Value(Before);
         Size = s.Value(Size); Aimed = s.Value(Aimed); Drinking = s.Value(Drinking); Fell = s.Value(Fell); FellOff = s.Value(FellOff);
         Gathering = s.Value(Gathering);
+        if (fray.Head <= Fray.Layout) Bruised = s.Value(Bruised);
+        else if (s.Reading) Bruised = 0f;
         KeepOwn(s);
         if (s.Reading) Ground.Look(At);
     }
@@ -250,6 +252,24 @@ public sealed partial class Quern
     internal override void KeepOwn(Fields s)
     {
         _idle = s.Value(_idle); _spin = s.Value(_spin); _turn = s.Value(_turn); _jam = s.Value(_jam);
+    }
+}
+
+public sealed partial class Orrery
+{
+    internal override void KeepOwn(Fields s)
+    {
+        _many = s.Count(_many, Many);
+        for (int i = 0; i < _many; i++)
+        {
+            ref Moon m = ref _moons[i];
+            m.Which = s.Count(m.Which, Sinkers.Most); m.Bound = s.Value(m.Bound); m.Angle = s.Value(m.Angle); m.Free = s.Value(m.Free);
+            if (!Enum.IsDefined(m.Bound)) throw new InvalidDataException("Invalid moon.");
+        }
+        Round = s.Value(Round); _slung = s.Value(_slung); _again = s.Value(_again); _row = s.Value(_row); _last = s.Value(_last); _yields = s.Value(_yields); _engaged = s.Value(_engaged); _way = s.Value(_way); _between = s.Value(_between);
+        _out = s.Value(_out); _high = s.Value(_high); _pace = s.Value(_pace); _calls = s.Value(_calls); _flight = s.Value(_flight); _far = s.Value(_far);
+        _roll = s.Value(_roll); _idle = s.Value(_idle); _time = s.Value(_time); _flees = s.Value(_flees); _was = s.Value(_was); _grows = s.Value(_grows); _drawn = s.Value(_drawn); _broke = s.Value(_broke);
+        if (!Enum.IsDefined(Round) || _slung < -1 || _slung >= _many) throw new InvalidDataException("Invalid moon.");
     }
 }
 

@@ -523,7 +523,7 @@ public sealed partial class Somebody
             Hand = hand, Stage = stage,
             Pour = Pouring * (1f + 0.17f * Practice.Ease(Use.Pour) + (Slope.Has(Gift.Pour) ? 0.21f : 0)),
             From = right, Speed = _aim.Speed, Seconds = _aim.Seconds, Bent = _aim.Bent, At = Body.At, Tall = Tall,
-            Draw = (_aim.Out >= 0 ? Drawing * _fight.Drains * (Slope.Has(Gift.Siphon) ? 1.22f : 1f) : Drawing)
+            Draw = (_aim.Out >= 0 ? Drawing * _fight.Drains * (Known(_aim.Out, out Other lets) ? lets.Slack : 1f) * (Slope.Has(Gift.Siphon) ? 1.22f : 1f) : Drawing)
                 * (1f + 0.18f * Practice.Ease(Use.Draw) + (Slope.Has(Gift.Draw) ? 0.15f : 0)),
             Source = _aim.Source, Of = _aim.Of, HandL = left, HandR = right,
             Out = Known(_aim.Out, out Other one) ? one.Exchange : null,

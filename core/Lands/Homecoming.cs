@@ -24,7 +24,7 @@ public sealed record Homecoming(Journey Journey, Sight[] Sights, Greeting? Greet
     public const float Stands = 2.5f;
 
     /// <summary>Whether everything stays exactly as it was. Nobody misses the beginning, or is taken out of a fight that only ends one way, or out of a fall that leads away from there.</summary>
-    private static bool Waits(Fray fray) => fray.Origin.Aloft || fray.Origin.Alone || fray.Guardian?.Engaged == true || fray.Lost || fray.Who.Body.Lost > 0f;
+    private static bool Waits(Fray fray) => fray.Origin.Aloft || fray.Origin.Alone || fray.Great?.Engaged == true || fray.Lost || fray.Who.Body.Lost > 0f;
 
     /// <summary>Whether somebody can stand there who has stood there before. That need not be a place where anybody would want to come down.</summary>
     private static bool Holds(Land land, Vector2 p)

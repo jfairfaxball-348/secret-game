@@ -13,14 +13,14 @@ namespace SecretGame.Core.Look;
 /// <param name="Around">From where its feet are to any part of it, with its cord, it is never further than that, in metres: to the sides, down and up.</param>
 public sealed record Mould(Pose Rest, (int From, int To)[] Between, Func<Solid.Mesh> Shape, float Empty, float Brimful, float Shoulders, int First, int Last, float Coarse, Vector3 Around)
 {
-    public const int Kinds = 8;
+    public const int Kinds = 9;
 
     public static Mould Of(Kind kind) => kind switch
     {
         Kind.Ewer => EwerGuise.Cast, Kind.Toller => TollerGuise.Cast,
         Kind.Moult => MoultGuise.Cast, Kind.Sounder => SounderGuise.Cast,
         Kind.Swarf => SwarfGuise.Cast, Kind.Gemel => GemelGuise.Cast,
-        Kind.Ladle => LadleGuise.Cast, Kind.Quern => QuernGuise.Cast,
+        Kind.Ladle => LadleGuise.Cast, Kind.Quern => QuernGuise.Cast, Kind.Orrery => OrreryGuise.Cast,
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -58,7 +58,7 @@ public abstract class Guise
     public float[] Wide { get; }
     public Vector3[] Line { get; } = new Vector3[Cord.Points];
     /// <summary>As many lumps as any of them has, and those of this one. One that is not there has no width.</summary>
-    public const int MostGleams = 2;
+    public const int MostGleams = 1 + Orrery.Many * (1 + OrreryGuise.Drops);
     public Gleam[] Gleams { get; } = new Gleam[MostGleams];
     /// <summary>Up to where its shape is full, 0 to 1. Nearly always that is as full as it is.</summary>
     public virtual float Fullness => Foe.Weight;
@@ -75,7 +75,7 @@ public abstract class Guise
     /// <summary>Parts of it that look the same have just changed places. There is no way between how it was and how it is.</summary>
     public bool Anew { get; protected set; }
     /// <summary>Whether there is anything of it to be seen.</summary>
-    public bool Shows => Foe.Mood != Mood.Gone || Foe is Sounder;
+    public bool Shows => Foe.Mood != Mood.Gone || Foe is Sounder or Orrery { Lies: true };
 
     protected Guise(Foe foe, Mould mould)
     {
@@ -95,6 +95,7 @@ public abstract class Guise
         Gemel gemel => new GemelGuise(gemel),
         Ladle ladle => new LadleGuise(ladle),
         Quern quern => new QuernGuise(quern),
+        Orrery orrery => new OrreryGuise(orrery),
         _ => throw new ArgumentException($"Nobody knows how a {foe.Kind} looks."),
     };
 

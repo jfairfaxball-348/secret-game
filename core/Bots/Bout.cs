@@ -111,12 +111,12 @@ public static class Bout
     public readonly record struct Journey(int Beaten, int Of, float Seconds, float First, float Calm, int Together, int Largest, int Cast, int Dropped, float Lost, string Left);
 
     /// <param name="each">Called once in a second, with what the bot is about.</param>
-    public static Journey Tour(Shard shard, Skill skill, ulong seed, float longest = 300f, Action<float, string, Fray>? each = null)
+    public static Journey Tour(Shard shard, Skill skill, ulong seed, float longest = 300f, Action<float, string, Fray>? each = null, Habit habit = Habit.None)
     {
         var play = new Playing(shard.Land, shard.Start.X, shard.Start.Y, above: 6f, weight: 0.5f, facing: shard.Facing, seed: seed);
         Fray fray = play.Fray;
         foreach (Haunts.Haunt haunt in shard.Haunts) Haunts.Fill(fray, haunt, shard.Start);
-        var bot = new Fighter(skill, Habit.None, seed) { Scout = new Scout(shard.Land) };
+        var bot = new Fighter(skill, habit, seed) { Scout = new Scout(shard.Land) };
         Vector3 safe = play.Who.Body.At;
         float first = -1f, calm = 0f, lost = 0f, back = 0f;
         int cast = 0, dropped = 0, together = 0;

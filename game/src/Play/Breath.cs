@@ -44,7 +44,7 @@ public sealed partial class Breath : AudioStreamPlayer
             _playback = (AudioStreamGeneratorPlayback)GetStreamPlayback();
         }
         var dive = _player.Air?.Flight;
-        var guardian = _player.Away ? null : _player.Fray.Guardian;
+        var guardian = _player.Away ? null : _player.Fray.Great;
         float across = 0;
         if (guardian != null) across = System.Numerics.Vector3.Dot(guardian.Tip - _player.Body.At,
             new(_player.Eye.Right.X, 0f, _player.Eye.Right.Y));

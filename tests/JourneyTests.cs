@@ -103,6 +103,40 @@ public class JourneyTests
         Assert.True(had.Count > 9, string.Join(", ", had));
     }
 
+    /// <summary>And for the great one of Quarter with everything that goes round it, whoever has that just now.</summary>
+    [Theory, InlineData(1, 0.72f), InlineData(2, 0.34f), InlineData(3, 0.45f)]
+    public void A_fight_in_the_middle_of_moons_continues_to_the_bit(int seed, float full)
+    {
+        Shard shard = Moons.Make((ulong)seed);
+        Playing live = new(shard.Land, 0f, -7f, 0.01f, 0.8f, seed: (ulong)seed);
+        Haunts.Fill(live.Fray, shard.Haunts[0], shard.Start);
+        var great = (Orrery)live.Fray.Great!;
+        great.Exchange.Carry(full);
+        Playing? other = null;
+        Rng rng = Rng.For((ulong)seed, "moons");
+        var had = new HashSet<string>();
+        for (int i = 0; i < 800; i++)
+        {
+            if (i % 41 == 23)
+            {
+                other = Open(JourneyFile.Read(JourneyFile.Write(Take(shard, live, i), 23)));
+                had.Add($"{great.Mood} {great.Round}");
+                Same(live, other);
+                Assert.Equal(great.Moons.ToArray(), ((Orrery)other.Fray.Great!).Moons.ToArray());
+            }
+            Vector2 to = new(great.At.X - live.Who.Body.At.X, great.At.Z - live.Who.Body.At.Z);
+            to /= MathF.Max(to.Length(), 0.1f);
+            Wish wish = i % 9 == 0 ? BelowTests.Anything(rng) : new Wish(to * 0.4f, Draw: i % 90 < 40 ? 1f : 0f);
+            live.Step(wish);
+            if (other == null) continue;
+            other.Step(wish);
+            if (i % 8 == 0 || i == 799) Same(live, other);
+            if (live.Fray.Lost && live.Who.Body.Since > 0.4f)
+                foreach (Playing p in new[] { live, other }) p.Who.Begin(new(0, 15, -8f));
+        }
+        Assert.True(had.Count > 4, string.Join(", ", had));
+    }
+
     [Theory, InlineData(1), InlineData(2), InlineData(3)]
     public void The_first_two_invitations_work_from_where_you_land_even_after_a_quit(int seed)
     {

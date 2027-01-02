@@ -1,0 +1,179 @@
+using System.Numerics;
+using SecretGame.Core.Bots;
+using SecretGame.Core.Figure;
+using SecretGame.Core.Flow;
+using SecretGame.Core.Lands;
+using SecretGame.Core.Look;
+using SecretGame.Core.Play;
+using Xunit;
+
+namespace SecretGame.Tests;
+
+/// <summary>The great one of Quarter: whoever holds more has what goes round it, and everything else about it follows from that.</summary>
+public class OrreryTests
+{
+    /// <summary>Somebody on its land who has come near enough to wake it, and is so far away from it then, and it with so much in it.</summary>
+    private static Playing Before(ulong seed, float weight, float away = 9f, float? full = null)
+    {
+        Shard shard = Moons.Make(seed);
+        var play = new Playing(shard.Land, 0f, -8f, 0.01f, weight, seed: seed);
+        Haunts.Fill(play.Fray, shard.Haunts[0], shard.Start);
+        if (full is { } f) play.Fray.Great!.Exchange.Carry(f);
+        for (int i = 0; i < 90 && play.Fray.Great!.Mood == Mood.Sleeps; i++) play.Step(default);
+        Assert.NotEqual(Mood.Sleeps, play.Fray.Great!.Mood);
+        play.Who.Begin(new Vector3(0f, play.Seen.GroundAt(0f, -away) + 0.02f, -away));
+        return play;
+    }
+
+    private static Orrery It(Playing play) => (Orrery)play.Fray.Great!;
+
+    /// <summary>Goes on until that is so. How long it took, or a number that is too large.</summary>
+    private static float Until(Playing play, Func<bool> so, float longest, Func<Wish>? wish = null, List<Tale>? tales = null)
+    {
+        float began = play.Seconds;
+        while (play.Seconds - began < longest)
+        {
+            if (so()) return play.Seconds - began;
+            play.Let(() => { tales?.AddRange(play.Fray.News); return wish?.Invoke() ?? default; });
+        }
+        return so() ? longest : 99f;
+    }
+
+    [Theory, InlineData(1), InlineData(2), InlineData(3)]
+    public void Whoever_holds_more_has_what_goes_round(int seed)
+    {
+        Playing play = Before((ulong)seed, 0.3f, 13f);
+        Orrery it = It(play);
+        Assert.True(Until(play, () => it.Count(Bound.Its) >= 5, 9f) < 9f);
+        Assert.Equal(0, it.Count(Bound.Yours));
+        // Little in it, and more in somebody else.
+        play.Exchange.Carry(0.85f);
+        it.Exchange.Carry(0.16f);
+        var tales = new List<Tale>();
+        int most = 0;
+        Until(play, () => { most = Math.Max(most, it.Count(Bound.Yours)); return most >= 4; }, 12f, tales: tales);
+        Assert.True(most >= 4 && it.Gives, $"{most} of {it.Moons.Length} at most, it has {it.Exchange.Content:F0} and somebody {play.Exchange.Content:F0}");
+        Assert.Contains(tales, t => t.What == What.Turned && t.Who == Fray.Player);
+        // What goes round somebody does nothing to them.
+        Assert.DoesNotContain(tales, t => t.Who == Fray.Player && t.By == Fray.Nobody);
+        play.Exchange.Carry(0.1f);
+        it.Exchange.Carry(0.5f);
+        Assert.True(Until(play, () => it.Count(Bound.Its) >= 4 && it.Count(Bound.Yours) == 0, 14f) < 14f, $"{it.Count(Bound.Its)} and {it.Count(Bound.Yours)}");
+    }
+
+    [Theory, InlineData(1), InlineData(2), InlineData(3)]
+    public void What_it_is_about_to_throw_falls_if_it_is_filled_and_then_it_stands_still(int seed)
+    {
+        Playing play = Before((ulong)seed, 0.5f, 12f);
+        Orrery it = It(play);
+        // It is the one thing that it does to somebody who stays far away.
+        Vector2 Off() => new(play.Who.Body.At.X - it.At.X, play.Who.Body.At.Z - it.At.Z);
+        Wish Keeps() => Off() is var off && off.Length() < 13f ? new Wish(off / MathF.Max(off.Length(), 0.1f)) : default;
+        Assert.True(Until(play, () => it.Mood == Mood.Gathers && it.Round == Round.Slings && it.Slings >= 0 && it.Since > 0.35f, 40f, Keeps) < 40f);
+        int which = it.Moons[it.Slings].Which;
+        Sinker moon = play.Land.Sinkers.All[which];
+        float high = moon.At.Y;
+        play.Land.Sinkers.Fill(which, moon.Most / 4);
+        Assert.True(Until(play, () => it.Mood == Mood.Open, 0.3f) < 0.3f, $"{it.Mood} {it.Round}, {moon.Full:F2} full");
+        play.For(0.7f);
+        Assert.True(moon.At.Y < high - 0.8f && it.Mood == Mood.Open, $"from {high:F1} to {moon.At.Y:F1}, {it.Mood}");
+    }
+
+    /// <summary>For that somebody has to sweep at the right moment, but there has to be one, and not too short a one.</summary>
+    [Fact]
+    public void What_it_has_thrown_can_be_struck_back_into_it()
+    {
+        int back = 0, still = 0, tried = 0;
+        object both = new();
+        Parallel.For(0, 24, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, i =>
+        {
+            Playing play = Before((ulong)(1 + i / 8), 0.5f, 12f);
+            Orrery it = It(play);
+            float at = 2.4f + 0.45f * (i % 8);
+            bool pressed = false, batted = false, stood = false;
+            Vector2 Off() => new(play.Who.Body.At.X - it.At.X, play.Who.Body.At.Z - it.At.Z);
+            while (play.Seconds < 45f && !stood && !(pressed && it.Mood is Mood.Seeks && it.Since > 1f))
+                play.Let(() =>
+                {
+                    batted |= play.Fray.News.Any(t => t.What == What.Batted);
+                    stood |= batted && it.Mood == Mood.Open && it.Count(Bound.Its) == 0;
+                    Vector2 off = Off();
+                    if (it.Mood == Mood.Strikes && it.Round == Round.Slings && it.Slings >= 0 && !pressed)
+                    {
+                        Vector3 to = play.Land.Sinkers.All[it.Moons[it.Slings].Which].At - play.Who.Body.At;
+                        Vector2 level = new(to.X, to.Z);
+                        if (level.Length() > at) return new Wish(level / level.Length() * 0.05f);
+                        pressed = true;
+                        return new Wish(level / level.Length() * 0.05f, Deeds.Strike, Deeds.Strike);
+                    }
+                    return off.Length() < 10f ? new Wish(off / MathF.Max(off.Length(), 0.1f)) : new Wish(-off / off.Length() * 0.02f);
+                });
+            lock (both) { tried += pressed ? 1 : 0; back += batted ? 1 : 0; still += stood ? 1 : 0; }
+        });
+        Assert.True(tried >= 18 && back >= tried / 4 && still >= back / 2 && still >= 4, $"{tried} tried it, {back} met it, and {still} of those went home");
+    }
+
+    /// <summary>A whole fight, and a look at how it carries itself after each step.</summary>
+    [Theory, InlineData(3, 0.72f), InlineData(4, 0.3f), InlineData(6, 0.2f)]
+    public void It_breaks_lies_there_and_nothing_is_lost(int seed, float full)
+    {
+        Playing play = Before((ulong)seed, 0.5f, 9f, full);
+        Orrery it = It(play);
+        var bot = new Fighter(Skill.Skilled, Habit.None, (ulong)seed);
+        Guise guise = Guise.Of(it);
+        long all = play.Everything;
+        var rounds = new HashSet<Round>();
+        var before = new Vector3[guise.Pose.Joints.Length];
+        float furthest = 0f, after = 0f;
+        int steps = 0;
+        string where = "";
+        while (play.Seconds < 100f && after < 3f && !play.Fray.Lost)
+        {
+            play.Let(() =>
+            {
+                Wish wish = bot.Decide(play.Fray);
+                guise.Step();
+                if (it.Mood == Mood.Strikes) rounds.Add(it.Round);
+                Assert.Equal(it.Mood != Mood.Gone || it.Lies, guise.Shows);
+                if (!guise.Shows) return wish;
+                foreach (Vector3 j in guise.Pose.Joints)
+                {
+                    Assert.True(float.IsFinite(j.X + j.Y + j.Z));
+                    Vector3 off = j - it.At;
+                    Assert.True(new Vector2(off.X, off.Z).Length() < guise.Mould.Around.X && off.Y > -guise.Mould.Around.Y && off.Y < guise.Mould.Around.Z, $"{off} away in {it.Mood} {it.Round}");
+                }
+                foreach (Vector3 f in guise.Pose.Fronts) Assert.InRange(f.Length(), 0.99f, 1.01f);
+                foreach (Gleam g in guise.Gleams) Assert.True(g.Wide is >= 0f and < 1.5f && float.IsFinite(g.At.X + g.At.Y + g.At.Z + g.Way.X + g.Way.Y + g.Way.Z) && (g.Wide == 0f || g.Way.Length() > 0.005f));
+                if (steps++ > 8)
+                    for (int i = 0; i < before.Length; i++)
+                        if ((guise.Pose.Joints[i] - before[i]).Length() is var far && far > furthest) (furthest, where) = (far, $"joint {i}, {it.Mood} {it.Round} for {it.Since:0.000} s");
+                guise.Pose.Joints.CopyTo(before, 0);
+                return wish;
+            });
+            if (it.Done) after += 1f / 30f;
+        }
+        Assert.True(it.Done && it.Lies || it.Mood == Mood.Cast || it.Mood == Mood.Gone, $"{it.Mood} with {it.Exchange.Content:F1} after {play.Seconds:F0} s");
+        Assert.Equal(all, play.Everything);
+        Assert.Equal(0, it.Count(Bound.Its) + it.Count(Bound.Yours) + it.Count(Bound.Slung));
+        Assert.True(furthest is > 0.02f and < 0.6f, $"{furthest} m: {where}");
+        if (!it.Lies) return;
+        // What is left of it lies where it broke, and on the land.
+        Vector3 there = it.At;
+        play.For(1f);
+        Assert.True(Vector3.Distance(there, it.At) < 0.1f);
+        Assert.InRange(there.Y - play.Seen.GroundAt(there.X, there.Z), -0.1f, 0.1f);
+    }
+
+    [Fact]
+    public void It_lets_be_whoever_carries_nothing_and_lies_down_when_they_are_gone()
+    {
+        Playing play = Before(2, 0.5f, 9f);
+        Orrery it = It(play);
+        Assert.True(Until(play, () => it.Engaged, 6f) < 6f);
+        // Far away, and it has nobody to do with.
+        play.Who.Begin(new Vector3(0f, 90f, -60f));
+        Assert.True(Until(play, () => it.Mood == Mood.Sleeps, 30f, () => default) < 30f, $"{it.Mood}, engaged: {it.Engaged}");
+        Assert.Equal(0, it.Count(Bound.Its));
+        Assert.True(new Vector2(it.At.X - it.Home.X, it.At.Z - it.Home.Z).Length() < 1f);
+    }
+}

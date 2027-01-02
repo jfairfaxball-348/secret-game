@@ -57,7 +57,7 @@ public static class Moons
         for (int k = 0; k < Many; k++)
         {
             float a = twist + k * MathF.Tau / Many;
-            land.Sinkers.Add(Out * MathF.Sin(a), Out * MathF.Cos(a), 1.25f, 1.7f, 13f, 0.16f, a);
+            land.Sinkers.Add(Out * MathF.Sin(a), Out * MathF.Cos(a), 0.95f, 1.3f, 16f, 0.16f, a);
         }
         for (int i = 0; i < 180; i++) land.Step();
         float face = notch + MathF.PI;
@@ -65,7 +65,7 @@ public static class Moons
         {
             Start = (Floor - 3.2f) * new Vector2(MathF.Sin(notch), MathF.Cos(notch)), Facing = face,
             Landmark = (Vector2.Zero, Floor + 12f), MostWet = 0.3f,
-            Haunts = [new("in the middle of them", [(Kind.Sounder, 0, 0)])],
+            Haunts = [new("in the middle of them", [(Kind.Orrery, 0, 0)])],
         };
         shard.Verdict = shard.Look();
         return shard;

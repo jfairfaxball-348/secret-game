@@ -62,7 +62,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
     private Vector2 _slipWay;
     private Plan _plan;
 
-    private enum Plan { Wait, Strike, Heavy, Slam, Drain, Drench, Fetch, Shed }
+    private enum Plan { Wait, Strike, Heavy, Slam, Drain, Drench, Fetch, Shed, Fell }
 
     /// <summary>What it is about, for whoever wants to know why it does what it does.</summary>
     public string Now => Leaves ? $"leaves by {_brim}" : _target < 0 ? "nobody" : _bound is { } to ? $"goes to {(_plan == Plan.Fetch ? "drink" : _target)} at {to.X:F0}, {to.Y:F0}" : $"{_plan} at {_target}";
@@ -147,8 +147,12 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
     {
         Ewer => 0.10f, Toller => foe.Other ? 0.22f : 0.18f,
         Swarf => 0.20f, Gemel => foe.Other ? 0.33f : 0.17f, Quern => 0.14f, Ladle slings => 0.95f * slings.Flight,
+        Orrery o => o.Round switch { Round.Slings => o.Mood == Mood.Strikes ? o.Flight : far / 15f, Round.Bursts => 0.85f * MathF.Max(far - 3f, 0f) / 13.5f, Round.Shuts => 0.22f, _ => MathF.Max(far - 1.5f, 0f) / 13.5f },
         _ => Math.Clamp(0.05f * far, 0.08f, 0.24f),
     };
+
+    /// <summary>Whether somebody so far off has anything to do with it.</summary>
+    private static bool Reaches(Foe foe, float far) => foe is Orrery o ? o.Round switch { Round.Shuts => far < 5f, Round.Bursts => far < 15f, _ => true } : far < foe.Tuning.Reach + 2.6f;
 
     private void Watch(Fray fray)
     {
@@ -173,7 +177,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         {
             if (foe.Mood is not (Mood.Gathers or Mood.Strikes) || !_seen.TryGetValue(foe.Which, out var seen) || !seen.Reads || seen.Done || _time < seen.Noticed) continue;
             float far = To(fray.Who.Body, foe).Length(), due = foe.Until + Flies(foe, far) + seen.Off - (foe.Mood == Mood.Strikes ? foe.Since : 0f);
-            if (far > foe.Tuning.Reach + 2.6f || due >= soonest) continue;
+            if (!Reaches(foe, far) || due >= soonest) continue;
             (soonest, whose) = (due, foe);
         }
         return soonest;
@@ -191,7 +195,7 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         // To the side on which there is more land.
         if (Room(fray, side) < Room(fray, -side)) side = -side;
         // Out of the ring, away from the stones, and only aside of what flies.
-        _slipWay = Vector2.Normalize(side + (foe.Kind switch { Kind.Toller => 0.5f, Kind.Quern => 2.5f, Kind.Ladle => 0f, _ => 0.1f }) * from);
+        _slipWay = Vector2.Normalize(side + (foe.Kind switch { Kind.Toller => 0.5f, Kind.Quern => 2.5f, Kind.Ladle => 0f, Kind.Orrery => foe is Orrery o ? o.Round switch { Round.Shuts => 2.5f, Round.Bursts => -1.5f, _ => 0f } : 0f, _ => 0.1f }) * from);
         if (!fray.Who.Ground.Has(body.At.X + 6f * _slipWay.X, body.At.Z + 6f * _slipWay.Y)) _slipWay = fray.Who.Ground.Inwards(body.At.X + 6f * _slipWay.X, body.At.Z + 6f * _slipWay.Y);
         _slipFor = 14;
         return new Wish(_slipWay, Deeds.Slip, Deeds.Slip);
@@ -228,7 +232,8 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         float full = one.Weight, content = full * one.Tuning.Holds;
         bool soft = one.Mood is Mood.Open or Mood.Adrift;
         // Somebody with nothing in them goes and gets some, if there is any.
-        bool dry = habit == Habit.None && _time - _gaveUp > 5f && w < (_plan == Plan.Fetch ? skill.Fetches + 0.25f : skill.Fetches) && Fills(fray) != null && !(soft && best < 4f);
+        // Whoever knows a great one gets it from there.
+        bool dry = habit == Habit.None && _time - _gaveUp > 5f && w < (_plan == Plan.Fetch ? skill.Fetches + 0.25f : skill.Fetches) && Fills(fray) != null && !(soft && best < 4f) && !(knows && one is Orrery { Engaged: true });
         _plan = habit switch
         {
             Habit.Strikes or Habit.StrikesAndSlips => Plan.Strike,
@@ -249,6 +254,8 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
                 Kind.Swarf or Kind.Gemel or Kind.Ladle => Plan.Strike,
                 // It is open at the top, and draws one there.
                 Kind.Quern => soft && one.Mood == Mood.Adrift ? Plan.Strike : Plan.Slam,
+                // What it has can be had, and then what goes round it as well.
+                Kind.Orrery => soft || one is Orrery { Gives: true } ? w > 0.5f ? Plan.Heavy : Plan.Strike : w > 0.25f && Hangs(one) ? Plan.Fell : w > (_plan == Plan.Heavy ? 0.6f : 0.92f) ? Plan.Heavy : Plan.Drain,
                 _ => content < (_plan == Plan.Drench ? 5f : 1.8f) && w > 0.06f ? Plan.Drench : Plan.Strike,
             },
         };
@@ -280,6 +287,27 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
     {
         var at = new Vector2(body.At.X, body.At.Z);
         return at.Length() > 3f ? new Wish(Vector2.Normalize(-at) * 0.7f) : default;
+    }
+
+    /// <summary>It is about to throw one, and there that one hangs.</summary>
+    private static bool Hangs(Foe foe) => foe is Orrery { Mood: Mood.Gathers, Round: Round.Slings, Slings: >= 0 } && foe.Since > 0.15f;
+
+    /// <summary>Where one of its moons is that is easily filled from here, if there is one.</summary>
+    private static Vector2? Moon(Orrery? great, Vector2 at, Vector2 ahead)
+    {
+        if (great == null) return null;
+        Vector2? best = null;
+        float least = 99f;
+        foreach (ref readonly Orrery.Moon m in great.Moons)
+        {
+            if (m.Bound != Bound.Slung) continue;
+            SeenSinker s = great.Ground.Land.SinkerAt(m.Which);
+            // A little ahead of it, for it moves.
+            Vector2 there = new(s.At.X + 0.25f * s.Speed.X, s.At.Z + 0.25f * s.Speed.Z), to = there - at;
+            float cost = to.Length() - 2f * Vector2.Dot(to, ahead) / MathF.Max(to.Length(), 0.1f);
+            if (cost < least) (least, best) = (cost, there);
+        }
+        return best;
     }
 
     private bool Presses()
@@ -317,10 +345,14 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
                 if (_airborne > 0.22f && body.Stance == Stance.Air && Presses()) return new Wish(way, Deeds.Heavy, Deeds.Heavy);
                 return new Wish(way * MathF.Min(1f, far), _jumpFor > 0 ? Deeds.Jump : Deeds.None);
             case Plan.Drain:
-                float keeps = foe.Wide + 0.8f * fray.Tuning.DrainsFrom;
+                float keeps = foe.Kind == Kind.Orrery ? 3.3f : foe.Wide + 0.8f * fray.Tuning.DrainsFrom;
                 if (w > 0.97f) goto case Plan.Shed;
                 if (far > keeps) return new Wish(way);
                 return new Wish(way * 0.13f, Draw: 1f);
+            case Plan.Fell:
+                // A moon that is filled falls.
+                if (Moon(foe as Orrery, at, body.Ahead) is not { } up) goto case Plan.Heavy;
+                return new Wish(Vector2.Normalize(up - at) * 0.12f, Pour: 1f);
             case Plan.Shed:
                 // Not at it, but to the other side.
                 return new Wish(-way * 0.15f, Pour: 1f);

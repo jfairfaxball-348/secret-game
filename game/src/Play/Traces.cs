@@ -81,7 +81,7 @@ public sealed partial class Traces : Node3D
         _brim = full;
         foreach (Tale tale in _fray.News) Told(tale, now);
         foreach (Gout gout in _who.Exchange.Gouts) _drops.Fly(gout, now);
-        foreach (Foe foe in _fray.Foes) if (foe.Mood != Mood.Gone || foe.Exchange.Gouts.Count > 0) Others(foe, _foes[foe.Which], now);
+        foreach (Foe foe in _fray.Foes) if (foe.Mood != Mood.Gone || foe.Exchange.Gouts.Count > 0 || foe is Orrery) Others(foe, _foes[foe.Which], now);
         if (_who.Halts <= 0f) Swings(_who.Swing, now);
         if (bearing.Stepped >= 0) Tread(bearing.SteppedAt.Out(), bearing.SteppedHard, w, body.Speed.Out(), now);
         Tidings news = body.Tidings;
@@ -270,6 +270,18 @@ public sealed partial class Traces : Node3D
                 _eye.Shake(0.30f * near);
                 _controls.Rumble(0.1f * near, 0.35f * near, 0.25f);
                 break;
+            case What.Batted:
+                // It was light, and it goes. A little of it stays here.
+                _clods.Chip(at, way, 0.25f, 0.25f, 7, 7f, 0.06f, now);
+                _puffs.Raise(at, way * 3f, 0.4f, 0.24f, 0.5f, now);
+                _eye.Shake((0.18f + 0.25f * hard) * near);
+                if (t.By == Fray.Player) _controls.Rumble(0.35f + 0.2f * hard, 0.3f, 0.08f);
+                break;
+            case What.Turned:
+                // The thread has torn, and what was in it falls down.
+                _drops.Burst(at, 0.35f, 9, 3.2f, 0.06f, now);
+                if (mine) _controls.Rumble(0.18f, 0f, 0.05f);
+                break;
             case What.Fell:
                 Falls(at, 0.75f * hard, foe?.Weight ?? 0f, true, now);
                 _eye.Shake((0.3f + 0.6f * hard) * near);
@@ -282,7 +294,7 @@ public sealed partial class Traces : Node3D
     private void Others(Foe foe, Guise guise, float now)
     {
         foreach (Gout gout in foe.Exchange.Gouts) _drops.Fly(gout, now);
-        if (!foe.There || foe.Mood == Mood.Sleeps) return;
+        if (!foe.There && guise.Trod.Count == 0 || foe.Mood == Mood.Sleeps) return;
         float w = foe.Weight, near = Near(foe.At.Out());
         foreach (var (place, hard) in guise.Trod)
         {

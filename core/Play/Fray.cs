@@ -22,6 +22,8 @@ public enum What
     Fell,
     /// <summary>Weight was thrown at somebody and stayed with them, or they took it out of the air.</summary>
     Given, Caught,
+    /// <summary>A vessel was struck and flies, or it has gone over to somebody who has more in them.</summary>
+    Batted, Turned,
 }
 
 /// <param name="Who">Whom it happened to, by number, and through whom. See <see cref="Fray.Player"/>.</param>
@@ -93,6 +95,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             Kind.Gemel => new Gemel(which, land, seen, _t, seed),
             Kind.Ladle => new Ladle(which, land, seen, _t, seed),
             Kind.Quern => new Quern(which, land, seen, _t, seed),
+            Kind.Orrery => new Orrery(which, land, seen, _t, seed),
             _ => throw new ArgumentOutOfRangeException(nameof(kind)),
         };
         foe.Begin(x, z, full ?? foe.Tuning.Full, facing, awake);
@@ -195,7 +198,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         {
             who.Others.Clear();
             foreach (Foe foe in Foes)
-                if (foe.There && foe.Mood != Mood.Sleeps) who.Others.Add(new Other(foe.Which, foe.At, foe.Bulk.Speed, foe.Wide, foe.Tall, foe.Awake, foe.Exchange));
+                if (foe.There && foe.Mood != Mood.Sleeps) who.Others.Add(new Other(foe.Which, foe.At, foe.Bulk.Speed, foe.Wide, foe.Tall, foe.Awake, foe.Exchange, foe.Slack));
         }
         // The last halted step clears the timer but keeps the preceding order.
         bool freshOrder = who.Halts <= 0;
@@ -212,6 +215,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         Sweeps();
         Blows();
         Falls();
+        if (Lodes.Any) Flung();
         foreach (Foe foe in Foes) Soak(foe);
         if (Ease > 0f) Recall();
     }
@@ -320,7 +324,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
                 var off = new Vector2(who.Body.At.X - a.At.X, who.Body.At.Z - a.At.Z);
                 float away = off.Length(), room = 0.8f * a.Wide + Somebody.Wide - away;
                 // A slip gets through between two of them.
-                if (room > 0f && who.Body.Stance != Stance.Slip)
+                if (room > 0f && who.Body.Stance != Stance.Slip && a is not Orrery { Rolls: true })
                 {
                     Vector2 way = away > 1e-3f ? off / away : a.Bulk.Ahead;
                     float mine = a is Great ? 1f : a.Mass / (a.Mass + who.Mass), by = MathF.Min(room, 0.05f);
@@ -393,6 +397,7 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
                     stops = MathF.Max(stops, blow.Stops * (bites < 0f ? 0f : bites < _t.Rings ? 0.7f : 1f));
                     rings |= bites >= 0f && bites < _t.Rings;
                 }
+            if (Lodes.Any && who.Halts <= 0f) rings |= Bats(swing, w);
             if (stops > 0f) who.Halt(stops);
             if (rings && !swing.Upright && swing.Now != Sweep.Round) swing.Ring();
         }
@@ -411,6 +416,37 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             }
             if (stops > 0f) who.Halt(stops);
         }
+    }
+
+    /// <summary>Where weight draws weight a vessel that is struck goes on, for there it has somewhere to go to. The lighter it is the faster.</summary>
+    /// <returns>Whether the sweep rang off one that somebody else has.</returns>
+    private bool Bats(Swing swing, float w)
+    {
+        bool rings = false;
+        Vector3 at = who.Body.At;
+        foreach (var (k, s) in who.Ground.Around)
+        {
+            if (k == who.Rides || s.Hung != null || _swept.Contains(Lodes.Vessels + k) || Great?.Spares(k, Player) == true) continue;
+            var to = new Vector2(s.At.X - at.X, s.At.Z - at.Z);
+            if (to.Length() > 7f || !swing.Finds(to, s.Radius, s.At.Y - at.Y, s.Top - at.Y, who.Body.Facing)) continue;
+            _swept.Add(Lodes.Vessels + k);
+            Vector3 way = Unit(new Vector3(to.X, 0f, to.Y));
+            float fast = (6f + 1.1f * swing.Tuning.Push.At(w)) * MathF.Min(1f, 0.75f / s.Mass);
+            bool back = Great?.Batted(k) == true;
+            if (!back && Great?.Grasps(k) == true)
+            {
+                // It has hold of that one. All one gets from it is the blow back.
+                who.Exchange.Push(k, way * (3f * s.Mass));
+                who.Halt(swing.Tuning.Stops.At(w));
+                Tell(What.Rang, Nobody, Player, s.At + new Vector3(0f, 0.5f * s.Tall, 0f) - way * s.Radius, way, 0.5f, 0f);
+                rings = true;
+                continue;
+            }
+            who.Exchange.Push(k, (way * fast + new Vector3(0f, 1.5f, 0f) - (back ? s.Speed : default)) * s.Mass);
+            who.Halt(0.6f * swing.Tuning.Stops.At(w));
+            Tell(What.Batted, Nobody, Player, s.At + new Vector3(0f, 0.5f * s.Tall, 0f) - way * s.Radius, way, MathF.Min(fast / 14f, 1f), 0f);
+        }
+        return rings;
     }
 
     private static Vector3 Unit(Vector3 v) => v.Length() is var far && far > 1e-4f ? v / far : Vector3.UnitZ;
@@ -474,6 +510,48 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         return true;
     }
 
+    /// <summary>Lower down vessels fly about, to whatever is heavy. One that runs into somebody is a blow as well.</summary>
+    private void Flung()
+    {
+        if (_fallen <= 0f && !Lost)
+            foreach (var (k, s) in who.Ground.Around)
+                if (k != who.Rides && Great?.Spares(k, Player) != true && Flies(s, who.Body.Speed, who.Body.At, Somebody.Wide, Somebody.Tall, out Blow blow))
+                {
+                    _fallen = 0.5f;
+                    Strike(Great?.Spares(k, Great.Which) == true ? Great : null, blow);
+                    break;
+                }
+        foreach (Foe foe in Foes)
+        {
+            if (!foe.There || foe.Mood == Mood.Sleeps || foe.Bruised > 0f) continue;
+            foreach (var (k, s) in foe.Ground.Around)
+            {
+                if (Great?.Spares(k, foe.Which) == true || !Flies(s, foe.Bulk.Speed, foe.At, foe.Wide, foe.Tall, out Blow blow)) continue;
+                foe.Bruised = 0.3f;
+                Strike(foe, blow, Great?.Spares(k, Player) == true ? Player : Nobody, Near(foe, s.At + new Vector3(0f, 0.5f * s.Tall, 0f)));
+                foe.Exchange.Push(k, blow.Way * (-6f * s.Mass));
+                if (foe is Great great) great.Flung(k);
+                break;
+            }
+        }
+    }
+
+    private bool Flies(in SeenSinker s, Vector3 speed, Vector3 feet, float wide, float tall, out Blow blow)
+    {
+        blow = default;
+        var off = new Vector2(feet.X - s.At.X, feet.Z - s.At.Z);
+        float near = s.Radius + 0.85f * wide;
+        if (s.Hung != null || off.LengthSquared() > near * near || s.At.Y > feet.Y + tall || s.Top < feet.Y + 0.25f) return false;
+        var goes = new Vector2(s.Speed.X, s.Speed.Z);
+        Vector2 closing = goes - new Vector2(speed.X, speed.Z);
+        float fast = MathF.Min(closing.Length(), goes.Length());
+        if (fast < _t.Flies || Vector2.Dot(closing, off) <= 0f) return false;
+        // Fired clay counts for something even if there is nothing in it.
+        float behind = Vessel.Most * s.Mass / 3.2f + 10f;
+        blow = new Blow(Unit(new Vector3(off.X, 0f, off.Y) + 0.06f * new Vector3(goes.X, 0f, goes.Y)), _t.FliesLoss * fast * (0.7f + 0.3f * s.Mass), 2f + 0.4f * fast, 1.2f, behind, 0.03f, false);
+        return true;
+    }
+
     public bool Buried(Foe foe) => Origin.Alone && foe.Mood == Mood.Sleeps;
 
     /// <summary>A blow finds one of the others. Returns how much of it went in, 0 to 1, or less than 0 if there was nothing to go into.</summary>
@@ -526,7 +604,19 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
             return 1f;
         }
         bool minds = foe.Minds;
-        float loss = foe.Yields(MathF.Max(blow.Loss * bites, least) * force);
+        float whole = MathF.Max(blow.Loss * bites, least) * force, loss = foe.Yields(whole);
+        // One hears it if something keeps a blow from getting at what is in there.
+        if (foe is Great) bites *= loss / MathF.Max(whole, 0.01f);
+        if (foe is Orrery && loss >= content - _t.Spent)
+        {
+            // Nothing holds it up any more, and nothing holds them together.
+            Burst(foe.Exchange, foe.Middle, blow.Way, content, 6, 4f, foe.Wide);
+            foe.Exchange.LoseAll(foe.Middle, blow.Way * 2f, 1f);
+            foe.Halt(blow.Stops * 2f);
+            foe.Break();
+            Tell(What.Broke, foe.Which, by, foe.Middle, blow.Way, 1f, content);
+            return 1f;
+        }
         if (loss >= content - _t.Nothing)
         {
             // That was all there was.

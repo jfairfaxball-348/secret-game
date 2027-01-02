@@ -356,6 +356,11 @@ switch ($command) {
         Build-Kit
         & $KitExe sounding @rest; exit $LASTEXITCODE
     }
+    'orbits' {
+        # .\sg orbits [--fights=6] [--seed=1] [--only=skilled|Strikes|...] [--tell]
+        Build-Kit
+        & $KitExe orbits @rest; exit $LASTEXITCODE
+    }
     'banks' {
         Build-Kit
         & $KitExe banks @rest; exit $LASTEXITCODE
@@ -456,6 +461,7 @@ switch ($command) {
   .\sg hands      keys and controller do the same
   .\sg slope      compare different habits with the same hands
   .\sg sounding   test the three strokes and what a bot learned on each attempt
+  .\sg orbits     the same for whoever is further down  --fights=6 --only=skilled --tell
   .\sg banks      compare the same land in four hands
   .\sg react      how soon a press is answered       --react=20 --rates=60,30
   .\sg lab        compare many settings at once       NAME --ways="A=1|A=2" --times=20,60,180

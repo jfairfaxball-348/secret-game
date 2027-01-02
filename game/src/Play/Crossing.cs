@@ -316,7 +316,7 @@ public sealed partial class Crossing : Node
     private Visit? Leads => Destinations.Choose(_voyage, There(_book?.Past ?? []), _from, Which, _went, Player?.Fray.Strand.Way ?? 0).Left;
 
     /// <summary>How far they will have got if they leave as things are now.</summary>
-    private Progress Expects => _phase == Phase.Stays && _current is { Sounding: true } here && (int)here.Depth == _went.Broken && Player?.Fray.Guardian?.Phase == Measure.Still ? _went.Break(Which) : _went;
+    private Progress Expects => _phase == Phase.Stays && _current is { Sounding: true } here && (int)here.Depth == _went.Broken && Player?.Fray.Great?.Done == true ? _went.Break(Which) : _went;
 
     private Visit[] There(Visit[] past) => _gone.Count == 0 ? past : Array.FindAll(past, p => !_gone.Contains(p.Seed));
 

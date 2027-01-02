@@ -271,8 +271,10 @@ public sealed partial class PlayScene : Node3D
         {
             var hand = new SoundingHand(skill is "heavy" or "pass", Hearing.Practised(), _options.Seed, skill == "hasty");
             var leave = Diver.Leave(_options.Number("stay", 1.8f));
-            Player!.Led = fray => skill == "pass" && (fray.Guardian == null || fray.Guardian.Phase == Measure.Still)
-                ? leave(fray) : hand.Decide(fray);
+            // The second of them wants somebody who fights, and not somebody who listens.
+            var fighter = new Fighter(Skill.Skilled, Habit.None, _options.Seed);
+            Player!.Led = fray => skill == "pass" && fray.Great is not { Done: false }
+                ? leave(fray) : fray.Great is Orrery ? fighter.Decide(fray) : hand.Decide(fray);
             return;
         }
         if (skill == "new")
@@ -334,7 +336,7 @@ public sealed partial class PlayScene : Node3D
             if (Toys) Haunts.Fill(fray);
             else if (_shard != null) foreach (Haunts.Haunt haunt in _shard.Haunts) Haunts.Fill(fray, haunt, _shard.Start);
             // Before there is any land, one of each, so that whatever draws them has done it once.
-            else if (Travels) Haunts.Fill(fray, new Haunts.Haunt("nowhere", [(Kind.Ewer, -3f, 2f), (Kind.Toller, 0f, 4f), (Kind.Moult, -3f, -2f), (Kind.Sounder, 3f, 2f), (Kind.Swarf, 5f, -2f), (Kind.Gemel, -6f, 2f), (Kind.Ladle, 6f, 5f), (Kind.Quern, -6f, -4f)]), default);
+            else if (Travels) Haunts.Fill(fray, new Haunts.Haunt("nowhere", [(Kind.Ewer, -3f, 2f), (Kind.Toller, 0f, 4f), (Kind.Moult, -3f, -2f), (Kind.Sounder, 3f, 2f), (Kind.Swarf, 5f, -2f), (Kind.Gemel, -6f, 2f), (Kind.Ladle, 6f, 5f), (Kind.Quern, -6f, -4f), (Kind.Orrery, 0f, 9f)]), default);
         }
         foreach (string one in asked.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -365,6 +367,8 @@ public sealed partial class PlayScene : Node3D
             FormattableString.Invariant($"{b.Life} {b.Home.X:F2},{b.Home.Y:F2} {b.Count} {b.Built} {b.Repeats}x{b.Lesson}")));
         if (Player.Fray.Guardian is { } g)
             facts["sounding"] = FormattableString.Invariant($"{g.Phase} {g.Mood} {g.Cut} {g.Strokes} {g.Exchange.Content:F2}");
+        if (Player.Fray.Great is Orrery o)
+            facts["sounding"] = FormattableString.Invariant($"{(o.Done ? "done" : o.Engaged ? "engaged" : "alone")} {o.Mood} {o.Round} {o.Count(Bound.Its)}/{o.Count(Bound.Yours)}/{o.Moons.Length} {o.Exchange.Content:F2}");
         var who = Player.Fray.Who;
         var worn = who.Practice;
         var strand = Player.Fray.Strand;

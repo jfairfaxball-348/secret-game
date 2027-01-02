@@ -148,6 +148,7 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
         Vector2 ahead = body.Ahead;
         float far = Nearest + (Farthest - Nearest) * MathF.Pow(Strength, 1.25f) + MathF.Max(Vector2.Dot(body.Level, ahead), 0f) * 0.4f;
         Onto = Toward(at, ahead, 0.4f, far + 2.5f, heeds, Onto, false, out Other one);
+        if (Onto >= 0 && Lodes is { Any: true } && Passes(at, ahead, far, rides, hand.Y, one)) Onto = -1;
         if (Onto >= 0)
         {
             Into = -1;
@@ -160,7 +161,9 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
         {
             // Where it will be by the time.
             Vector3 top = best.At + new Vector3(0f, best.Tall, 0f), speed = Launch(hand, top, _arc = Clears(hand, top));
-            Place = top + best.Speed * MathF.Min(Falls(hand.Y, speed.Y, top.Y), 1.5f);
+            float takes = MathF.Min(Falls(hand.Y, speed.Y, top.Y), 1.5f);
+            Place = top + best.Speed * takes;
+            if (Lodes is { Any: true }) Place += Swerves(Into) * (0.5f * takes * takes);
             return;
         }
         float to = Beyond(at, ahead, far, body.At.Y);
@@ -168,6 +171,18 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
         Place = new Vector3(place.X, ground.Land.Has(place.X, place.Y) ? Surface(place) : body.At.Y - 6f, place.Y);
         _arc = Clears(hand, Place);
     }
+
+    /// <summary>Lower down much of what moves goes round something.</summary>
+    private Vector3 Swerves(int k)
+    {
+        Vector3 how = ground.Land.SwervesAt(k) with { Y = 0f };
+        return how.Length() is var hard && hard > 11f ? how * (11f / hard) : how;
+    }
+
+    /// <summary>Something flies by between them and whoever they have before them, and whatever they pour would get no further than that. Or it hangs up there and is about to be thrown.</summary>
+    private bool Passes(Vector2 at, Vector2 ahead, float far, int rides, float hand, in Other one) =>
+        Faced(at, ahead, 0.45f, far + 2.5f, rides, Into, hand, false, out SeenSinker s) >= 0 &&
+        (s.Speed.Length() > 2.5f && new Vector2(s.At.X - at.X, s.At.Z - at.Y).Length() < new Vector2(one.At.X - at.X, one.At.Z - at.Y).Length() || ground.Land.Has(s.At.X, s.At.Z) && s.At.Y - ground.Land.GroundAt(s.At.X, s.At.Z) > 2f);
 
     /// <summary>How high the arc has to be to come over all ground between two places. As flat as it may, or it looks lame, and if nothing helps as flat as ever.</summary>
     private float Clears(Vector3 from, Vector3 to)

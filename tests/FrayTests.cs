@@ -230,7 +230,7 @@ public class FrayTests
         return (tales, flew, tells);
     }
 
-    [Theory, InlineData(Kind.Ewer), InlineData(Kind.Toller), InlineData(Kind.Moult), InlineData(Kind.Sounder), InlineData(Kind.Swarf), InlineData(Kind.Gemel), InlineData(Kind.Ladle), InlineData(Kind.Quern)]
+    [Theory, InlineData(Kind.Ewer), InlineData(Kind.Toller), InlineData(Kind.Moult), InlineData(Kind.Sounder), InlineData(Kind.Swarf), InlineData(Kind.Gemel), InlineData(Kind.Ladle), InlineData(Kind.Quern), InlineData(Kind.Orrery)]
     public void Everybody_can_see_a_blow_coming_for_half_a_second_and_it_finds_whoever_does_nothing(Kind kind)
     {
         var (tales, _, least) = Struck(kind, 0.5f);

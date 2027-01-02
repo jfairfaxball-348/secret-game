@@ -54,7 +54,7 @@ public abstract partial class Foe
     public Footing Ground { get; }
     public Bulk Bulk { get; } = new();
     /// <summary>Where it lay.</summary>
-    public Vector3 Home { get; private set; }
+    public Vector3 Home { get; protected set; }
 
     public Mood Mood { get; private set; }
     /// <summary>For how long, in seconds.</summary>
@@ -65,6 +65,8 @@ public abstract partial class Foe
     public float Halts { get; private set; }
     public float Steady { get; private set; }
     public float Angry { get; private set; }
+    /// <summary>For how much longer nothing that flies about can find it again.</summary>
+    internal float Bruised { get; set; }
     public float Pinned { get; private set; }
     /// <summary>For how much longer it leaves others alone.</summary>
     protected float Calm;
@@ -110,6 +112,8 @@ public abstract partial class Foe
     public virtual float Draws => 1f;
     /// <summary>How much such a blow knocks out of it at the least, in m³, because it finds the place where it is open.</summary>
     internal virtual float Opens(Somebody who, in Blow blow, float content) => 0f;
+    /// <summary>How readily what is in it can be drawn out of it, as a share of how it is with most.</summary>
+    public virtual float Slack => 1f;
     /// <summary>How much of what a blow would knock out of it can be found there now, in m³.</summary>
     internal virtual float Yields(float loss) => loss;
     /// <summary>A blow can stop it in what it is about, and push it.</summary>
@@ -162,6 +166,8 @@ public abstract partial class Foe
 
     /// <summary>Whether this blow finds somebody now for the first time.</summary>
     internal bool Finds(int whom) => _found.Add(whom);
+    /// <summary>It has found whoever is played.</summary>
+    protected bool Landed => _found.Contains(Fray.Player);
 
     // ---- one step --------------------------------------------------------------------------------------
 
@@ -185,7 +191,7 @@ public abstract partial class Foe
         Ground.Look(Bulk.At);
         if (Halts > 0f) { Halts -= Dt; Before = Tip; return; }
         Since += Dt;
-        (Steady, Angry, Pinned, Calm) = (MathF.Max(Steady - Dt, 0f), MathF.Max(Angry - Dt, 0f), MathF.Max(Pinned - Dt, 0f), MathF.Max(Calm - Dt, 0f));
+        (Steady, Angry, Pinned, Calm, Bruised) = (MathF.Max(Steady - Dt, 0f), MathF.Max(Angry - Dt, 0f), MathF.Max(Pinned - Dt, 0f), MathF.Max(Calm - Dt, 0f), MathF.Max(Bruised - Dt, 0f));
         Weight += (Exchange.Weight - Weight) * 0.12f;
         Before = Tip;
         Drinking = 0f;
@@ -394,10 +400,10 @@ public abstract partial class Foe
         Become(Mood.Cast);
     }
 
-    internal void Break() => Become(Mood.Gone);
+    internal virtual void Break() => Become(Mood.Gone);
 
     /// <summary>What it strikes with, and what is behind it.</summary>
-    internal Blow Blow(Vector3 way)
+    internal virtual Blow Blow(Vector3 way)
     {
         float w = Weight;
         return new Blow(way, Tuning.Loss.At(w) * (1f - 0.4f * _ease), Tuning.Push.At(w) * (1f - 0.3f * _ease), Tuning.Lift, Tuning.Iron + Exchange.Content, 0.06f + 0.05f * w, Tuning.Heavy && Exchange.Weight > 0.4f);

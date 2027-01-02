@@ -241,6 +241,9 @@ public sealed class SeenLand : IGround
         return now with { At = Vector3.Lerp(before.At, now.At, Blend), Tilt = Vector2.Lerp(before.Tilt, now.Tilt, Blend), Full = before.Full + (now.Full - before.Full) * Blend };
     }
 
+    /// <summary>How one of them changes its way just now, in m/s², as it can be told from two pictures. What goes round something does not go on straight.</summary>
+    public Vector3 SwervesAt(int k) => k < _sinkers[_before].Length && k < _sinkers[_now].Length ? (_sinkers[_now][k].Speed - _sinkers[_before][k].Speed) * 30f : Vector3.Zero;
+
     /// <summary>How much the ground rises towards x and towards z, metre for metre.</summary>
     public (float X, float Z) SlopeAt(float x, float z)
     {

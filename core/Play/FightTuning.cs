@@ -149,6 +149,11 @@ public sealed record FightTuning
     public float Shy { get; init; } = 4.2f;
     public float Vaults { get; init; } = 4.5f;
 
+    /// <summary>With no more than that left in it after a blow, in m³, a great one of hoops falls in on itself.</summary>
+    public float Spent { get; init; } = 2f;
+    /// <summary>Hoops about all the weight they could get. Light things go round it.</summary>
+    public FoeTuning Orrery { get; init; } = new(125f, 0.72f, 0f, 1.25f, 2.9f, new(3.6f, 2.8f, 1.9f), new(5f, 4f, 3f), new(0.88f, 0.96f, 1.05f), 0.8f, new(0.5f, 0.7f, 0.9f), 24f, new(11f, 15f, 20f), new(6f, 7.5f, 9f), 2.0f, 14f, Heavy: true);
+
     /// <summary>The Sounder has one buried foot. The hollow part of it can still be lifted.</summary>
     public FoeTuning Sounder { get; init; } = new(68f, 0.89f, 0f, 2.15f, 5.4f, new(0, 0, 0), new(4, 4, 4), new(1, 1, 1), 0.28f, new(0.72f, 0.72f, 0.72f), 16f, new(22, 28, 36), new(7, 8, 10), 2.1f, 52f, Heavy: true);
     // The three strokes. Wind up, time to cross the mark and time to draw back.
@@ -165,7 +170,7 @@ public sealed record FightTuning
     public FoeTuning Of(Kind kind) => kind switch
     {
         Kind.Ewer => Ewer, Kind.Toller => Toller, Kind.Moult => Moult, Kind.Sounder => Sounder,
-        Kind.Swarf => Swarf, Kind.Gemel => Gemel, Kind.Ladle => Ladle, Kind.Quern => Quern,
+        Kind.Swarf => Swarf, Kind.Gemel => Gemel, Kind.Ladle => Ladle, Kind.Quern => Quern, Kind.Orrery => Orrery,
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -198,6 +203,9 @@ public sealed record FightTuning
     /// <summary>What comes down on somebody: how fast it has to be, and how much of what it weighs it knocks out of them.</summary>
     public float Falls { get; init; } = 5f;
     public float FallsLoss { get; init; } = 0.55f;
+    /// <summary>The same for what flies at somebody, where vessels do that: how fast, in m/s, and how much it knocks out of them for every m/s, in m³.</summary>
+    public float Flies { get; init; } = 4.8f;
+    public float FliesLoss { get; init; } = 0.52f;
 
     public static readonly FightTuning Default = new();
 }
