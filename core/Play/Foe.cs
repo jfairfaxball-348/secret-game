@@ -104,6 +104,30 @@ public abstract partial class Foe
     public float Mass => 0.15f + 3.2f * Exchange.Content / Vessel.Most;
     /// <summary>There is so little of it that a blow only moves the air it hangs in.</summary>
     public bool Slight => Kind == Kind.Moult && Exchange.Content < Fight.Feather;
+    /// <summary>A blow finds nothing now that would hold it up, and all of it goes in.</summary>
+    public virtual bool Bare => false;
+    /// <summary>How many times as hard as by what is in it it draws others just now, where weight draws weight.</summary>
+    public virtual float Draws => 1f;
+    /// <summary>How much such a blow knocks out of it at the least, in m³, because it finds the place where it is open.</summary>
+    internal virtual float Opens(Somebody who, in Blow blow, float content) => 0f;
+    /// <summary>How much of what a blow would knock out of it can be found there now, in m³.</summary>
+    internal virtual float Yields(float loss) => loss;
+    /// <summary>A blow can stop it in what it is about, and push it.</summary>
+    internal virtual bool Minds => true;
+    /// <summary>A blow has gone in that it could not hold up.</summary>
+    /// <param name="bare">It was <see cref="Bare"/> then.</param>
+    internal virtual void Found(bool bare) { }
+    /// <summary>Its blow went into what somebody left there. Returns whether it is <see cref="Cheated"/> by that.</summary>
+    internal virtual bool Fooled(Vector3 there) => true;
+
+    /// <summary>Whether what it strikes with touches somebody who stands there.</summary>
+    internal virtual bool Hits(Vector3 tip, float size, Vector3 feet, float wide, float tall)
+    {
+        Vector3 off = tip - feet;
+        off.Y -= Math.Clamp(off.Y, 0f, tall);
+        float level = MathF.Max(new Vector2(off.X, off.Z).Length() - wide, 0f);
+        return level * level + off.Y * off.Y < size * size;
+    }
 
     protected Foe(Kind kind, int which, Land land, SeenLand seen, FightTuning fight, ulong seed)
     {
@@ -147,7 +171,7 @@ public abstract partial class Foe
         if (Mood == Mood.Gone)
         {
             // Only a foot remains. The channel below it still wears away.
-            if (this is Sounder)
+            if (this is Great)
             {
                 Ground.Look(Home);
                 Bulk.Drop(Home with { Y = Floor(Home) }, Bulk.Facing);
@@ -271,7 +295,7 @@ public abstract partial class Foe
     /// <summary>Hours have gone by, and nobody was there. Whatever it was about is forgotten, and it lies where it lay before, but not too near to whoever comes back.</summary>
     internal void Rest(Vector2 guest, float apart)
     {
-        if (this is Sounder || Mood == Mood.Gone) return;
+        if (this is Great || Mood == Mood.Gone) return;
         if (Mood == Mood.Cast) { Become(Mood.Gone); return; }
         Vector2 Place(Vector3 p) => new(p.X, p.Z);
         bool Good(Vector2 p)
@@ -339,7 +363,7 @@ public abstract partial class Foe
     /// <summary>It loses its footing, and whatever it was about to do, unless it has only just got over the last time.</summary>
     internal bool Reel(float seconds)
     {
-        if (Steady > 0f || !There) return false;
+        if (Steady > 0f || !There || !Minds) return false;
         _reels = seconds;
         Steady = seconds + Fight.Steady;
         Become(Mood.Reels);
@@ -347,10 +371,13 @@ public abstract partial class Foe
     }
 
     /// <summary>Its blow went into nothing, and it stands there open.</summary>
-    internal void Cheated()
+    internal void Cheated() => Opened(Fight.Open);
+
+    /// <param name="steady">For how long after that nothing can do the same to it.</param>
+    protected void Opened(float seconds, float steady = 0f)
     {
-        _reels = Fight.Open;
-        Steady = 0f;
+        _reels = seconds;
+        Steady = steady > 0f ? seconds + steady : 0f;
         Become(Mood.Open);
     }
 

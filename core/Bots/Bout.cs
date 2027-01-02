@@ -30,8 +30,19 @@ public static class Bout
         ("two of each", [Kind.Ewer, Kind.Toller, Kind.Moult, Kind.Ewer, Kind.Toller, Kind.Moult]),
     ];
 
+    /// <summary>The same further down, where weight draws weight.</summary>
+    public static readonly (string Name, Kind[] Who)[] Below =
+    [
+        ("three rings", [Kind.Swarf, Kind.Swarf, Kind.Swarf]),
+        ("on one line", [Kind.Gemel, Kind.Gemel]),
+        ("two that sling", [Kind.Ladle, Kind.Ladle]),
+        ("a mill, and no vessel", [Kind.Quern]),
+        ("all of them there", [Kind.Quern, Kind.Swarf, Kind.Gemel, Kind.Ladle, Kind.Swarf, Kind.Gemel]),
+    ];
+
     /// <summary>About forty metres wide, with the cells that every land has, two hollows and a raised rim.</summary>
-    public static Land Yard(ulong seed, int size = 112)
+    /// <param name="leans">Whether weight draws weight there. Then two "vessels" stand about as well, one of them nearly full.</param>
+    public static Land Yard(ulong seed, int size = 112, bool leans = false, bool vessels = true)
     {
         var grid = new FlowGrid(size, size, new FlowSettings());
         Rng rng = Rng.For(seed, "yard");
@@ -46,7 +57,13 @@ public static class Bout
             return 12f + 2.2f * Noise.Fractal(px * 0.05f + 3f, pz * 0.05f - 8f, noise, 3) + 0.3f * Noise.Fractal(px * 0.3f, pz * 0.3f, noise ^ 0x99u, 3)
                 - 1.6f * Hollow(px, pz, a, 4.2f) - 1.3f * Hollow(px, pz, b, 3.6f) + 1.6f * TestLand.Smooth(0.82f, 0.98f, edge);
         });
-        var land = new Land(grid);
+        var land = new Land(grid) { Leans = leans ? 1f : 0f };
+        if (leans && vessels)
+        {
+            Vector2 c = new Vector2(MathF.Sin(turn - 1.5f), MathF.Cos(turn - 1.5f)) * (0.32f * half);
+            land.Sinkers.Add(c.X, c.Y, 1.25f, 1.9f, 22f, 0.85f, turn);
+            land.Sinkers.Add(-c.X, -c.Y, 0.95f, 1.3f, 9f, 0.15f, turn);
+        }
         land.Pour(a.X, a.Y, 2.5f, grid.UnitsOf(26));
         land.Pour(b.X, b.Y, 2.2f, grid.UnitsOf(16));
         for (int i = 0; i < 90; i++) land.Step();
@@ -56,7 +73,7 @@ public static class Bout
     /// <summary>Puts them round about, so far away.</summary>
     public static Playing Set(Kind[] who, ulong seed, FightTuning? tuning = null, float weight = 0.5f, float away = 8.5f)
     {
-        var play = new Playing(Yard(seed), 0f, 0f, weight: weight, fight: tuning, seed: seed);
+        var play = new Playing(Yard(seed, leans: who.Any(k => k > Kind.Sounder), vessels: who is not [Kind.Quern]), 0f, 0f, weight: weight, fight: tuning, seed: seed);
         Rng rng = Rng.For(seed, "bout");
         float turn = rng.Range(0f, MathF.Tau);
         for (int i = 0; i < who.Length; i++)

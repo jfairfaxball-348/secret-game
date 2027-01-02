@@ -15,6 +15,7 @@ namespace SecretGame.Core.Lands;
 /// <item>Between two places there is so much room that nobody has to do with both at once, and the machine nearest to the beginning can be tried out in peace.</item>
 /// <item>They lie on dry and fairly level ground, not too near to an edge, and where one can get to.</item>
 /// </list>
+/// Lower down all of that holds as well. There each form of land has one kind that belongs to it, and that one is the first. And whoever is heavy lies far from fluid, or it would come to them.
 /// </summary>
 public static class Lairs
 {
@@ -30,10 +31,26 @@ public static class Lairs
     /// <param name="Way">How far it is there on foot from where one comes down.</param>
     /// <param name="Fluid">How much there is within nine metres, in m³.</param>
     /// <param name="Weights">How many things that hold weight stand or hang about there.</param>
-    private readonly record struct Spot(Vector2 At, float Way, float Fluid, int Weights, float High);
+    /// <param name="Off">How far it is to the next fluid, in metres, where weight leans towards weight. Anywhere else that does not matter.</param>
+    private readonly record struct Spot(Vector2 At, float Way, float Fluid, int Weights, float High, float Off);
+
+    /// <summary>Who belongs to lands of that form, and is the first that one meets there.</summary>
+    public static Kind Own(Form form) => form switch
+    {
+        Form.Rings or Form.Knolls => Kind.Swarf,
+        Form.Whorl or Form.Poles => Kind.Gemel,
+        Form.Pocks or Form.Rift => Kind.Ladle,
+        Form.Anvil => Kind.Quern,
+        _ => Kind.Ewer,
+    };
+
+    /// <summary>How far fluid has to be from somebody who lies asleep, so that it does not come and wake them, in metres. What they have in them draws it.</summary>
+    private static float Shuns(Kind kind) => kind switch { Kind.Quern => 10.5f, Kind.Toller => 10f, Kind.Gemel => 8f, Kind.Ladle => 5.5f, _ => 4.5f };
 
     internal static List<Haunts.Haunt> Of(Shard shard, Rng rng)
     {
+        bool below = shard.Depth == Depth.Quarter;
+        Kind own = Own(shard.Form);
         var all = new List<Haunts.Haunt>();
         List<Spot> spots = Spots(shard);
         if (spots.Count == 0) return all;
@@ -46,7 +63,7 @@ public static class Lairs
             float most = 0f, room = Apart + (who.Length > 1 ? 5f : 0f);
             foreach (Spot s in spots)
             {
-                float score = likes(s);
+                float score = s.Off < Shuns(who[0]) ? 0f : likes(s);
                 if (score <= most || taken.Any(t => Vector2.Distance(t, s.At) < room)) continue;
                 (most, best) = (score, s);
             }
@@ -59,7 +76,7 @@ public static class Lairs
                 foreach (Spot s in spots)
                 {
                     float far = Vector2.Distance(s.At, first.At), near = places.Min(p => Vector2.Distance(p, s.At));
-                    if (near < 3.6f || far > 7f || MathF.Abs(s.High - first.High) > 3f || taken.Any(t => Vector2.Distance(t, s.At) < Apart)) continue;
+                    if (near < 3.6f || far > 7f || s.Off < Shuns(who[k]) || MathF.Abs(s.High - first.High) > 3f || taken.Any(t => Vector2.Distance(t, s.At) < Apart)) continue;
                     float cost = MathF.Abs(near - 4.8f) + 0.3f * far;
                     if (cost < good) (good, next) = (cost, s.At);
                 }
@@ -77,10 +94,10 @@ public static class Lairs
 
         // Not before one has had time to look about.
         float wished = MathF.Min(38f, 0.45f * farthest);
-        if (!Put("the first", s => s.Way < Late ? 0f : 40f / (40f + MathF.Abs(s.Way - wished)) + 0.12f * MathF.Min(s.Fluid / 10f, 1f), [Kind.Ewer])) return all;
+        if (!Put("the first", s => s.Way < Late ? 0f : 40f / (40f + MathF.Abs(s.Way - wished)) + 0.12f * MathF.Min(s.Fluid / 10f, 1f), [own])) return all;
         float from = all[0].Middle is var one ? spots.Where(s => Vector2.Distance(s.At, one) < 0.1f).Min(s => s.Way) : 0f;
         bool Later(Spot s) => s.Way > from;
-        foreach (Kind[] last in (Kind[][])[[Kind.Toller, Kind.Ewer, Kind.Moult], [Kind.Toller, Kind.Moult]])
+        foreach (Kind[] last in below ? LastBelow(own) : [[Kind.Toller, Kind.Ewer, Kind.Moult], [Kind.Toller, Kind.Moult]])
             if (Put("the last", s => s.Way < 0.7f * farthest || !Later(s) ? 0f : s.Way / farthest + 0.2f * Lone(s), last)) break;
         // The rest in between, each kind of place at most twice, and never one of them right after another.
         (string Name, Func<Spot, float> Likes, Kind[][] Who)[] ideas =
@@ -89,14 +106,51 @@ public static class Lairs
             ("where nothing lies about", s => !Later(s) || s.Fluid > 2.5f ? 0f : 0.35f * Ease(-6f, 9f, s.High - middle) + Lone(s), [[Kind.Moult, Kind.Moult], [Kind.Moult]]),
             ("where weight is", s => !Later(s) || s.Weights == 0 ? 0f : 0.15f * MathF.Min(s.Weights, 3) + Lone(s), [[Kind.Toller]]),
         ];
+        if (below)
+        {
+            // Two others besides the one that belongs there, so that no two lands have the same in the same order.
+            Kind[] others = [.. Below.Where(k => k != own)];
+            Kind near = others[rng.Next(3)], other = others[rng.Next(3)];
+            ideas =
+            [
+                ("more of them", s => !Later(s) ? 0f : Lone(s), More(own)),
+                // Whatever goes round something, or comes down over something, finds it there.
+                ("where weight is", s => !Later(s) || s.Weights == 0 ? 0f : 0.15f * MathF.Min(s.Weights, 3) + Lone(s), More(near)),
+                // Some came down with everything else. They have learned nothing.
+                ("where they drink", s => !Later(s) || s.Fluid < 7f ? 0f : 0.35f * MathF.Min(s.Fluid / 30f, 1f) + Lone(s), [[Kind.Ewer, Kind.Ewer, Kind.Swarf], [Kind.Ewer, Kind.Ewer], [Kind.Ewer]]),
+                // Here somebody gives them what they lack.
+                ("where nothing lies about", s => !Later(s) || s.Fluid > 4f ? 0f : 0.35f * Ease(-6f, 9f, s.High - middle) + Lone(s), [[Kind.Ladle, Kind.Moult, Kind.Moult], [Kind.Ladle, Kind.Moult], [Kind.Moult, Kind.Moult]]),
+                ("alone with what it has", s => !Later(s) ? 0f : 0.3f * Ease(8f, 13f, s.Off) + Lone(s), other == near ? [[Kind.Quern], [Kind.Toller]] : More(other)),
+            ];
+        }
         int turn = rng.Next(ideas.Length), wanted = 4 + rng.Next(3), way = rng.Chance(0.5f) ? 1 : 2;
-        for (int k = 0; k < 6 && all.Count < wanted; k++)
+        for (int k = 0; k < (below ? 9 : 6) && all.Count < wanted; k++)
         {
             var (name, likes, groups) = ideas[(turn + k * way) % ideas.Length];
             foreach (Kind[] who in groups) if (Put(name, likes, who)) break;
         }
         return all;
     }
+
+    private static readonly Kind[] Below = [Kind.Swarf, Kind.Gemel, Kind.Ladle, Kind.Quern];
+
+    /// <summary>Several of a kind, or fewer if there is no room.</summary>
+    private static Kind[][] More(Kind kind) => kind switch
+    {
+        Kind.Swarf => [[Kind.Swarf, Kind.Swarf, Kind.Swarf], [Kind.Swarf, Kind.Swarf], [Kind.Swarf]],
+        Kind.Quern => [[Kind.Quern, Kind.Swarf], [Kind.Quern]],
+        _ => [[kind, kind], [kind]],
+    };
+
+    /// <summary>Who is at the far end, lower down: all kinds if there is room, and the one that belongs there at any rate.</summary>
+    private static Kind[][] LastBelow(Kind own) =>
+    [
+        [Kind.Quern, Kind.Gemel, Kind.Ladle, Kind.Swarf],
+        own == Kind.Quern ? [Kind.Quern, Kind.Ladle, Kind.Swarf] : [own, Kind.Toller, Kind.Swarf],
+        own == Kind.Gemel ? [Kind.Gemel, Kind.Ladle, Kind.Swarf] : [Kind.Gemel, Kind.Swarf, own],
+        [Kind.Ladle, Kind.Swarf, Kind.Swarf],
+        [Kind.Swarf, Kind.Swarf],
+    ];
 
     /// <summary>All places where somebody could lie, by what is about them.</summary>
     private static List<Spot> Spots(Shard shard)
@@ -124,9 +178,24 @@ public static class Lairs
                 if (land.Inside(at.X + r * cos, at.Y + r * sin) > 0f) fluid += land.DepthAt(at.X + r * cos, at.Y + r * sin);
             }
             int weights = land.Sinkers.All.Count(s => Vector2.Distance(new Vector2(s.At.X, s.At.Z), at) < 11f);
-            spots.Add(new Spot(at, ways[i], fluid / 60f * MathF.PI * 81f, weights, land.GroundAt(at.X, at.Y)));
+            spots.Add(new Spot(at, ways[i], fluid / 60f * MathF.PI * 81f, weights, land.GroundAt(at.X, at.Y), land.Leans > 0f ? Off(land, at) : float.PositiveInfinity));
         }
         return spots;
+    }
+
+    /// <summary>How far it is from a place to fluid that could come there, up to twelve metres.</summary>
+    private static float Off(Land land, Vector2 at)
+    {
+        for (float r = 2f; r < 12f; r += 1f)
+        {
+            int many = 6 + (int)(2f * r);
+            for (int n = 0; n < many; n++)
+            {
+                var (sin, cos) = MathF.SinCos((n + 0.5f * (r % 2f)) * MathF.Tau / many);
+                if (land.Inside(at.X + r * cos, at.Y + r * sin) > 0f && land.DepthAt(at.X + r * cos, at.Y + r * sin) > 0.12f) return r;
+            }
+        }
+        return 12f;
     }
 
     /// <summary>The machine that one comes to first, if there is one within reach.</summary>
@@ -171,7 +240,7 @@ public static class Lairs
         IReadOnlyList<Haunts.Haunt> all = shard.Haunts;
         if (all.Count < 3) return "hardly anybody there";
         if (all.Sum(h => h.Who.Count()) > Fray.Most) return "too many of them";
-        if (all[0].Who is not [(Kind.Ewer, _, _)]) return "the first is not alone";
+        if (all[0].Who is not [var (alone, _, _)] || alone != Own(shard.Form)) return "the first is not alone";
         var reach = new Reach(shard.Land.Grid, 0.5f);
         float[] ways = reach.Ways(reach.Near(shard.Start), false, out _);
         float Way(Haunts.Haunt h) => h.Who.Min(w => reach.Near(new Vector2(w.X, w.Z)) is var i and >= 0 ? ways[i] : float.PositiveInfinity);

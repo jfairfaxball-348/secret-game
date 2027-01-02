@@ -13,7 +13,7 @@ public enum Cut { Bore, Score, Stitch }
 /// same weight holds the broken halves together. There is no other account.
 /// </summary>
 public sealed class Sounder(int which, Land land, SeenLand seen, FightTuning fight, ulong seed)
-    : Foe(Kind.Sounder, which, land, seen, fight, seed)
+    : Great(Kind.Sounder, which, land, seen, fight, seed)
 {
     private Vector3 _from, _across;
     private float _change, _lift, _reach;
@@ -24,7 +24,8 @@ public sealed class Sounder(int which, Land land, SeenLand seen, FightTuning fig
     public Cut Cut { get; private set; }
     public float Lift => _lift;
     public float Changed => _change;
-    public bool Engaged => _engaged && There;
+    public override bool Engaged => _engaged && There;
+    public override bool Done => Phase == Measure.Still;
     public float Flight => Fight.Stroke(Cut).Fly;
     public float Travel => Mood == Mood.Strikes ? MathF.Min(Since / Flight, 1f) : 0f;
     public float Foot => Phase == Measure.Still ? 0.35f : 0.76f;

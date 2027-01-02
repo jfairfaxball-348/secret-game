@@ -53,7 +53,7 @@ public sealed class Lodes
         Somebody who = fray.Who;
         if (!fray.Lost && !fray.Dropped) Add(new Lode(Fray.Player, who.Body.At + new Vector3(0f, 0.9f, 0f), who.Body.Speed, Somebody.Wide, who.Exchange.Content));
         // Those who lie in the ground as well. Iron knows where they are.
-        foreach (Foe foe in fray.Foes) if (foe.There && !foe.Drops) Add(new Lode(foe.Which, foe.Middle, foe.Bulk.Speed, foe.Wide, foe.Exchange.Content));
+        foreach (Foe foe in fray.Foes) if (foe.There && !foe.Drops) Add(new Lode(foe.Which, foe.Middle, foe.Bulk.Speed, foe.Wide, foe.Exchange.Content * foe.Draws));
         Vessel(seen);
     }
 

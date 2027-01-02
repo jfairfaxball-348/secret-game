@@ -218,6 +218,41 @@ public sealed partial class Moult
     }
 }
 
+public sealed partial class Swarf
+{
+    internal override void KeepOwn(Fields s)
+    {
+        _round = s.Value(_round); _goal = s.Value(_goal); _past = s.Value(_past); _wide = s.Value(_wide); _from = s.Value(_from); _turn = s.Value(_turn);
+        _looks = s.Value(_looks); _idle = s.Value(_idle); _girth = s.Value(_girth); _mark = s.Value(_mark);
+    }
+}
+
+public sealed partial class Gemel
+{
+    internal override void KeepOwn(Fields s)
+    {
+        _end = s.Value(_end); _from = s.Value(_from); _to = s.Value(_to); _began = s.Value(_began);
+        _flies = s.Value(_flies); _runs = s.Value(_runs); _idle = s.Value(_idle); _placed = s.Value(_placed); _caught = s.Value(_caught);
+    }
+}
+
+public sealed partial class Ladle
+{
+    internal override void KeepOwn(Fields s)
+    {
+        _pool = s.Value(_pool); _shot = s.Value(_shot); _speed = s.Value(_speed); _looks = s.Value(_looks); _dry = s.Value(_dry);
+        _idle = s.Value(_idle); _load = s.Value(_load); _for = s.Value(_for); _flies = s.Value(_flies); _vaults = s.Value(_vaults);
+    }
+}
+
+public sealed partial class Quern
+{
+    internal override void KeepOwn(Fields s)
+    {
+        _idle = s.Value(_idle); _spin = s.Value(_spin); _turn = s.Value(_turn); _jam = s.Value(_jam);
+    }
+}
+
 public sealed partial class Exchange
 {
     internal void KeepRush(Fields s) => _rush = s.Value(_rush);

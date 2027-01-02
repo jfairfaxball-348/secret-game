@@ -45,20 +45,21 @@ internal static class Sparring
             Form? form = o.TryGetValue("form", out string? named) ? Enum.Parse<Form>(named, true) : null;
             return o.ContainsKey("tell") ? Tell(LandMaker.Make(first, form), one) : Made(LandMaker.In(Enum.Parse<Depth>(o.GetValueOrDefault("depth", "half"), true)), made.Length > 0 ? int.Parse(made) : 26, first, one, form, o.ContainsKey("each"));
         }
-        if (o.TryGetValue("tell", out string? tell)) return Tell(bots[0], int.Parse(tell), seed, o.ContainsKey("toys"));
+        var encounters = o.GetValueOrDefault("depth", "half").Equals("quarter", StringComparison.OrdinalIgnoreCase) ? Bout.Below : Bout.Encounters;
+        if (o.TryGetValue("tell", out string? tell)) return Tell(bots[0], int.Parse(tell), seed, o.ContainsKey("toys"), encounters);
         if (o.ContainsKey("toys")) return Toys(o.ContainsKey("fights") ? fights : 4, seed, o.ContainsKey("each"));
 
-        int n = Bout.Encounters.Length;
+        int n = encounters.Length;
         var all = new Outcome[bots.Length * n * fights];
         var watch = System.Diagnostics.Stopwatch.StartNew();
         Parallel.For(0, all.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 2) }, i =>
         {
             Bot bot = bots[i / (n * fights)];
-            all[i] = Bout.Fight(Bout.Encounters[i / fights % n].Who, bot.Skill, bot.Habit, seed + (ulong)(i % fights));
+            all[i] = Bout.Fight(encounters[i / fights % n].Who, bot.Skill, bot.Habit, seed + (ulong)(i % fights));
         });
         Console.WriteLine($"{all.Length} fights in {watch.Elapsed.TotalSeconds:F0} s, {fights} for each number. Won: of all. s: seconds, of those won. A minute: how many blows came, how many found the bot, and how many cubic metres that cost. Slip: how many went into what it had left behind.");
         Console.WriteLine();
-        Console.WriteLine($"{"",-24}" + string.Concat(Bout.Encounters.Select(e => $"{e.Name,-36}")));
+        Console.WriteLine($"{"",-24}" + string.Concat(encounters.Select(e => $"{e.Name,-36}")));
         Console.WriteLine($"{"",-24}" + string.Concat(Enumerable.Repeat($"{"won",5}{"cast",5}{"s",4} |{"came",5}{"found",6}{"cost",5}{"slip",5} ", n)));
         var share = new float[bots.Length, n];
         for (int b = 0; b < bots.Length; b++)
@@ -76,7 +77,7 @@ internal static class Sparring
         Console.WriteLine();
         Console.WriteLine($"How the others went: {all.Sum(x => x.CastOff)} cast off, {all.Sum(x => x.Broke)} broke, {all.Sum(x => x.Fell)} fell off the land, and {all.Count(x => x.Dropped)} bots did ({string.Join(", ", string.Concat(all.Select(x => x.Fallen)).GroupBy(c => c).Select(g => $"{g.Key}: {g.Count()}"))}).");
         if (o.ContainsKey("each"))
-            for (int i = 0; i < all.Length; i++) if (!all[i].Won) Console.WriteLine($"  {bots[i / (n * fights)].Name}, {Bout.Encounters[i / fights % n].Name}, seed {seed + (ulong)(i % fights)}: {all[i]}");
+            for (int i = 0; i < all.Length; i++) if (!all[i].Won) Console.WriteLine($"  {bots[i / (n * fights)].Name}, {encounters[i / fights % n].Name}, seed {seed + (ulong)(i % fights)}: {all[i]}");
         if (only != null) return 0;
 
         bool good = true;
@@ -163,7 +164,7 @@ internal static class Sparring
         return 0;
     }
 
-    private static int Tell(Bot bot, int which, ulong seed, bool toys)
+    private static int Tell(Bot bot, int which, ulong seed, bool toys, (string Name, Kind[] Who)[] encounters)
     {
         void Say(float time, Tale? tale, Fray fray)
         {
@@ -176,7 +177,7 @@ internal static class Sparring
             string Name(int k) => k == Fray.Player ? "bot" : k < 0 ? "the sky" : $"{fray.Foes[k].Kind} {k}";
             Console.WriteLine($"{time,6:F2} s  {Name(t.Who),-10}{t.What,-9} by {Name(t.By),-10}{t.Much,6:F1} m³   bot {fray.Who.Exchange.Weight:F2} full {fray.Who.Body.Stance}, " + string.Join(", ", fray.Foes.Select(f => $"{f.Kind} {f.Exchange.Weight:F2} {f.Mood}")));
         }
-        Console.WriteLine(toys ? Bout.Visit(Haunts.All[which], bot.Skill, seed, Say) : Bout.Fight(Bout.Encounters[which].Who, bot.Skill, bot.Habit, seed, null, Say));
+        Console.WriteLine(toys ? Bout.Visit(Haunts.All[which], bot.Skill, seed, Say) : Bout.Fight(encounters[which].Who, bot.Skill, bot.Habit, seed, null, Say));
         return 0;
     }
 }

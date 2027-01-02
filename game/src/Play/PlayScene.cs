@@ -334,7 +334,7 @@ public sealed partial class PlayScene : Node3D
             if (Toys) Haunts.Fill(fray);
             else if (_shard != null) foreach (Haunts.Haunt haunt in _shard.Haunts) Haunts.Fill(fray, haunt, _shard.Start);
             // Before there is any land, one of each, so that whatever draws them has done it once.
-            else if (Travels) Haunts.Fill(fray, new Haunts.Haunt("nowhere", [(Kind.Ewer, -3f, 2f), (Kind.Toller, 0f, 4f), (Kind.Moult, -3f, -2f), (Kind.Sounder, 3f, 2f)]), default);
+            else if (Travels) Haunts.Fill(fray, new Haunts.Haunt("nowhere", [(Kind.Ewer, -3f, 2f), (Kind.Toller, 0f, 4f), (Kind.Moult, -3f, -2f), (Kind.Sounder, 3f, 2f), (Kind.Swarf, 5f, -2f), (Kind.Gemel, -6f, 2f), (Kind.Ladle, 6f, 5f), (Kind.Quern, -6f, -4f)]), default);
         }
         foreach (string one in asked.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {

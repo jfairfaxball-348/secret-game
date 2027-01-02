@@ -143,7 +143,12 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
     // ---- what comes at them ----------------------------------------------------------------------------
 
     /// <summary>How long after its tell each blow lands.</summary>
-    private static float Flies(Foe foe, float far) => foe.Kind switch { Kind.Ewer => 0.10f, Kind.Toller => foe.Other ? 0.22f : 0.18f, _ => Math.Clamp(0.05f * far, 0.08f, 0.24f) };
+    private static float Flies(Foe foe, float far) => foe switch
+    {
+        Ewer => 0.10f, Toller => foe.Other ? 0.22f : 0.18f,
+        Swarf => 0.20f, Gemel => foe.Other ? 0.33f : 0.17f, Quern => 0.14f, Ladle slings => 0.95f * slings.Flight,
+        _ => Math.Clamp(0.05f * far, 0.08f, 0.24f),
+    };
 
     private void Watch(Fray fray)
     {
@@ -185,7 +190,8 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
         Vector2 from = -To(body, foe) / MathF.Max(To(body, foe).Length(), 0.1f), side = new(from.Y, -from.X);
         // To the side on which there is more land.
         if (Room(fray, side) < Room(fray, -side)) side = -side;
-        _slipWay = Vector2.Normalize(side + (foe.Kind == Kind.Toller ? 0.5f : 0.1f) * from);
+        // Out of the ring, away from the stones, and only aside of what flies.
+        _slipWay = Vector2.Normalize(side + (foe.Kind switch { Kind.Toller => 0.5f, Kind.Quern => 2.5f, Kind.Ladle => 0f, _ => 0.1f }) * from);
         if (!fray.Who.Ground.Has(body.At.X + 6f * _slipWay.X, body.At.Z + 6f * _slipWay.Y)) _slipWay = fray.Who.Ground.Inwards(body.At.X + 6f * _slipWay.X, body.At.Z + 6f * _slipWay.Y);
         _slipFor = 14;
         return new Wish(_slipWay, Deeds.Slip, Deeds.Slip);
@@ -239,6 +245,10 @@ public sealed class Fighter(Skill skill, Habit habit, ulong seed)
                 Kind.Ewer => full > fray.Tuning.Brimful - 0.02f ? Plan.Heavy : Plan.Strike,
                 Kind.Toller when soft => w > 0.6f && one.Mood == Mood.Open ? Plan.Heavy : Plan.Strike,
                 Kind.Toller => w > (_plan == Plan.Heavy ? 0.6f : 0.94f) ? Plan.Heavy : Plan.Drain,
+                // Those of Quarter. Blades are struck as they come by, hoops out of the line, and whoever slings has to be got at.
+                Kind.Swarf or Kind.Gemel or Kind.Ladle => Plan.Strike,
+                // It is open at the top, and draws one there.
+                Kind.Quern => soft && one.Mood == Mood.Adrift ? Plan.Strike : Plan.Slam,
                 _ => content < (_plan == Plan.Drench ? 5f : 1.8f) && w > 0.06f ? Plan.Drench : Plan.Strike,
             },
         };

@@ -221,6 +221,14 @@ public sealed partial class Traces : Node3D
                 if (mine) _controls.Rumble(0.5f + 0.4f * hard, 0.5f + 0.5f * hard, 0.16f + 0.12f * hard);
                 else if (t.By == Fray.Player) _controls.Rumble(0.25f + 0.4f * hard, 0.2f + 0.6f * hard, 0.06f + 0.07f * hard);
                 break;
+            case What.Given or What.Caught:
+                // All of it has come over them, and a good part has gone in.
+                guise?.Flash(0.8f);
+                _drops.Burst(at, 0.35f, 22 + (int)(20f * hard), 5f, 0.10f, now);
+                _puffs.Ring(at, 5, 2f, 0.25f, 0.24f, 0.5f, now);
+                _eye.Shake(t.What == What.Caught ? 0.14f : 0.30f * near);
+                if (mine) _controls.Rumble(0.2f, t.What == What.Caught ? 0.35f : 0.75f, 0.18f);
+                break;
             case What.Rang:
                 // Nothing went in, and a little of the clay flies back.
                 guise?.Flash(0.25f);

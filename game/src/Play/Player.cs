@@ -321,7 +321,7 @@ public sealed partial class Player : Node3D
         foreach (Foe foe in _fray.Foes)
         {
             // The wake follows the point, not the whole width of the cup.
-            float width = foe.Kind switch { Kind.Ewer => 0.13f, Kind.Toller => 0.42f, Kind.Sounder => 0.16f * foe.Size, _ => 0f };
+            float width = foe.Kind switch { Kind.Ewer => 0.13f, Kind.Toller => 0.42f, Kind.Sounder => 0.16f * foe.Size, Kind.Gemel => 0.38f, Kind.Ladle => 0.20f, _ => 0f };
             _wakes.Step(1 + foe.Which, foe.Tip, foe.Mood == Mood.Strikes || foe.Fell ? width : 0f);
         }
         if ((Body.Tidings & Tidings.Slipped) != 0 && Body.Weight > 0.02f)

@@ -55,7 +55,7 @@ public sealed partial class Somebody
     /// <summary>For how much longer they stand still because a blow has found somebody, for how much longer they reel from one, and for how much longer none can find them.</summary>
     public float Halts { get; private set; }
     public float Reels { get; private set; }
-    public float Mercy { get; private set; }
+    public float Mercy { get; internal set; }
     /// <summary>Where they left some of their weight behind when they last slipped, and for how much longer it stands there in their place.</summary>
     public Vector3 Left { get; private set; }
     public float Stays { get; private set; }

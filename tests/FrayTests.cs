@@ -230,11 +230,11 @@ public class FrayTests
         return (tales, flew, tells);
     }
 
-    [Theory, InlineData(Kind.Ewer), InlineData(Kind.Toller), InlineData(Kind.Moult), InlineData(Kind.Sounder)]
+    [Theory, InlineData(Kind.Ewer), InlineData(Kind.Toller), InlineData(Kind.Moult), InlineData(Kind.Sounder), InlineData(Kind.Swarf), InlineData(Kind.Gemel), InlineData(Kind.Ladle), InlineData(Kind.Quern)]
     public void Everybody_can_see_a_blow_coming_for_half_a_second_and_it_finds_whoever_does_nothing(Kind kind)
     {
         var (tales, _, least) = Struck(kind, 0.5f);
-        Assert.Contains(tales, t => t.Who == Fray.Player && t.What is What.Struck or What.Robbed);
+        Assert.Contains(tales, t => t.Who == Fray.Player && t.What is What.Struck or What.Robbed or What.Given);
         Assert.InRange(least, 0.45f, 1.5f);
     }
 
@@ -386,7 +386,7 @@ public class FrayTests
     [Fact]
     public void Whoever_slips_in_time_lets_the_blow_go_into_what_they_leave()
     {
-        foreach (Kind kind in Enum.GetValues<Kind>())
+        foreach (Kind kind in Enum.GetValues<Kind>().Where(k => k != Kind.Orrery))
         {
             Playing play = On(0.5f);
             Foe foe = play.Fray.Add(kind, 0f, 3f, awake: true, facing: MathF.PI);
@@ -396,11 +396,18 @@ public class FrayTests
                 play.Let(() =>
                 {
                     tales.AddRange(play.Fray.News.Where(t => t.What != What.Fell));
-                    if (slipped || foe.Mood != Mood.Strikes || foe.Since < 0.4f * foe.Tuning.Flies) return default;
+                    if (slipped || foe.Mood != Mood.Strikes || foe.Since < (foe is Ladle slings ? 0.75f * slings.Flight : foe is Quern ? 0.05f : 0.4f * foe.Tuning.Flies)) return default;
                     slipped = true;
                     return Press(Deeds.Slip, Vector2.UnitX);
                 });
-            Assert.Equal(What.Cheated, tales[0].What);
+            if (kind == Kind.Quern)
+            {
+                // Whoever slips out from under it is gone, but it grinds what they left there as well.
+                Assert.True(slipped && tales.Count == 0, $"{string.Join(", ", tales)}");
+                Assert.NotEqual(Mood.Open, foe.Mood);
+                continue;
+            }
+            Assert.True(tales[0].What == What.Cheated, $"{kind}: {string.Join(", ", tales)}");
             play.For(0.2f);
             Assert.Equal(Mood.Open, foe.Mood);
             Assert.True(play.Exchange.Weight > 0.45f);

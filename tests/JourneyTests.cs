@@ -74,6 +74,35 @@ public class JourneyTests
         }
     }
 
+    /// <summary>The same for those further down, each of whom keeps more of its own than the ones above: rings, lines, something in the air, something between two stones.</summary>
+    [Theory, InlineData(1), InlineData(2), InlineData(3)]
+    public void A_fight_further_down_continues_to_the_bit_as_well(int seed)
+    {
+        Playing live = BelowTests.Brawl((ulong)seed);
+        Shard shard = new(live.Land, (ulong)seed, Form.Rings, 1);
+        Playing? other = null;
+        Rng rng = Rng.For((ulong)seed, "further down");
+        var had = new HashSet<string>();
+        for (int i = 0; i < 700; i++)
+        {
+            if (i % 47 == 23)
+            {
+                other = Open(JourneyFile.Read(JourneyFile.Write(Take(shard, live, i), 23)));
+                Assert.Equal(1f, other.Land.Leans);
+                foreach (Foe foe in live.Fray.Foes) had.Add($"{foe.Kind} {foe.Mood}");
+                Same(live, other);
+            }
+            Wish wish = i % 9 == 0 ? BelowTests.Anything(rng) : default;
+            live.Step(wish);
+            if (other == null) continue;
+            other.Step(wish);
+            if (i % 8 == 0 || i == 699) Same(live, other);
+            if (live.Fray.Lost && live.Who.Body.Since > 0.4f)
+                foreach (Playing p in new[] { live, other }) p.Who.Begin(new(0, 15, 0));
+        }
+        Assert.True(had.Count > 9, string.Join(", ", had));
+    }
+
     [Theory, InlineData(1), InlineData(2), InlineData(3)]
     public void The_first_two_invitations_work_from_where_you_land_even_after_a_quit(int seed)
     {

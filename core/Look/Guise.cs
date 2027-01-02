@@ -13,12 +13,14 @@ namespace SecretGame.Core.Look;
 /// <param name="Around">From where its feet are to any part of it, with its cord, it is never further than that, in metres: to the sides, down and up.</param>
 public sealed record Mould(Pose Rest, (int From, int To)[] Between, Func<Solid.Mesh> Shape, float Empty, float Brimful, float Shoulders, int First, int Last, float Coarse, Vector3 Around)
 {
-    public const int Kinds = 4;
+    public const int Kinds = 8;
 
     public static Mould Of(Kind kind) => kind switch
     {
         Kind.Ewer => EwerGuise.Cast, Kind.Toller => TollerGuise.Cast,
         Kind.Moult => MoultGuise.Cast, Kind.Sounder => SounderGuise.Cast,
+        Kind.Swarf => SwarfGuise.Cast, Kind.Gemel => GemelGuise.Cast,
+        Kind.Ladle => LadleGuise.Cast, Kind.Quern => QuernGuise.Cast,
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -31,6 +33,9 @@ public sealed record Mould(Pose Rest, (int From, int To)[] Between, Func<Solid.M
         return pose;
     }
 }
+
+/// <summary>Weight itself, to be seen in one of them or on its way from it: a drop so wide, and along "Way" that many times as long as it is wide, with that as its length.</summary>
+public readonly record struct Gleam(Vector3 At, Vector3 Way, float Wide);
 
 /// <summary>
 /// How one of them carries itself: from what it is about, 120 times a second, to where each of its joints is, and the rope or thread that belongs to it. It only looks. What it strikes with is
@@ -52,6 +57,11 @@ public abstract class Guise
     /// <summary>How many times as wide as usual each bone is.</summary>
     public float[] Wide { get; }
     public Vector3[] Line { get; } = new Vector3[Cord.Points];
+    /// <summary>As many lumps as any of them has, and those of this one. One that is not there has no width.</summary>
+    public const int MostGleams = 2;
+    public Gleam[] Gleams { get; } = new Gleam[MostGleams];
+    /// <summary>Up to where its shape is full, 0 to 1. Nearly always that is as full as it is.</summary>
+    public virtual float Fullness => Foe.Weight;
     /// <summary>How much the silver stirs in its cracks, 0 to 1: it is about to do something, or a blow has just gone in.</summary>
     public float Stirs => MathF.Max(_stir, _flash);
     /// <summary>How the level of what is in it slopes, to its left and to the front, as seen by somebody who stands upright in it.</summary>
@@ -60,6 +70,10 @@ public abstract class Guise
     public Vector3 Shaken { get; private set; }
     /// <summary>Where a foot of it has come down in this step, and how hard, 0 to 1.</summary>
     public List<(Vector3 At, float Hard)> Trod { get; } = [];
+    /// <summary>It is all in one place, so that there is shade below it.</summary>
+    public virtual bool Shades => true;
+    /// <summary>Parts of it that look the same have just changed places. There is no way between how it was and how it is.</summary>
+    public bool Anew { get; protected set; }
     /// <summary>Whether there is anything of it to be seen.</summary>
     public bool Shows => Foe.Mood != Mood.Gone || Foe is Sounder;
 
@@ -77,6 +91,10 @@ public abstract class Guise
         Toller toller => new TollerGuise(toller),
         Moult moult => new MoultGuise(moult),
         Sounder sounder => new SounderGuise(sounder),
+        Swarf swarf => new SwarfGuise(swarf),
+        Gemel gemel => new GemelGuise(gemel),
+        Ladle ladle => new LadleGuise(ladle),
+        Quern quern => new QuernGuise(quern),
         _ => throw new ArgumentException($"Nobody knows how a {foe.Kind} looks."),
     };
 
@@ -90,6 +108,7 @@ public abstract class Guise
         _time += Dt;
         _flash = MathF.Max(0f, _flash - Dt / 0.16f);
         Shaken = Vector3.Zero;
+        Anew = false;
         if (!Shows) return;
         if (Foe.Halts > 0f && _begun)
         {

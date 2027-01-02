@@ -16,6 +16,10 @@ public class GuiseTests
     [InlineData(Kind.Ewer)]
     [InlineData(Kind.Toller)]
     [InlineData(Kind.Moult)]
+    [InlineData(Kind.Swarf)]
+    [InlineData(Kind.Gemel)]
+    [InlineData(Kind.Ladle)]
+    [InlineData(Kind.Quern)]
     public void What_they_look_like_hangs_together(Kind kind)
     {
         for (ulong seed = 1; seed <= 3; seed++)
@@ -42,12 +46,14 @@ public class GuiseTests
                         Assert.All(g.Pose.Joints, j => Assert.True(Fine(j)));
                         Assert.All(g.Pose.Fronts, f => Assert.True(Fine(f) && f.Length() > 1e-5f));
                         Assert.All(g.Wide, w => Assert.InRange(w, 0.3f, 2.5f));
+                        Assert.InRange(g.Fullness, 0f, 1f);
+                        foreach (Gleam lump in g.Gleams) Assert.True(Fine(lump.At) && Fine(lump.Way) && lump.Wide is >= 0f and < 1.5f && (lump.Wide == 0f || lump.Way.Length() is > 0.005f and < 3f));
                         Vector3 around = g.Mould.Around;
                         foreach (Vector3 j in g.Pose.Joints) Assert.InRange(new Vector2(j.X - foe.At.X, j.Z - foe.At.Z).Length(), 0f, around.X);
                         if (g.Mould.Coarse > 0f)
                             foreach (Vector3 p in g.Line)
                                 Assert.True(Fine(p) && MathF.Abs(p.X - foe.At.X) < around.X && MathF.Abs(p.Z - foe.At.Z) < around.X && p.Y > foe.At.Y - around.Y && p.Y < foe.At.Y + around.Z, $"its rope is at {p}, and it at {foe.At}, {foe.Mood} for {foe.Since:0.00} s, seed {seed}");
-                        if (steps > 8)
+                        if (steps > 8 && !g.Anew)
                             for (int i = 0; i < before[k].Length; i++)
                                 if ((g.Pose.Joints[i] - before[k][i]).Length() is var far && far > furthest) (furthest, where) = (far, $"joint {i}, {foe.Mood} for {foe.Since:0.000} s, {(foe.Other ? "other" : "usual")}, body {foe.Bulk.Speed.Length():0.0} m/s, seed {seed}");
                         g.Pose.Joints.CopyTo(before[k], 0);
@@ -66,12 +72,13 @@ public class GuiseTests
     [Theory]
     [InlineData(Kind.Ewer)]
     [InlineData(Kind.Toller)]
+    [InlineData(Kind.Ladle)]
     public void Feet_stand_still(Kind kind)
     {
         var play = new Playing(Bout.Yard(3), 0f, 9f, weight: 0.5f);
         Foe foe = play.Fray.Add(kind, 0f, -4f, awake: true);
         Guise guise = Guise.Of(foe);
-        int[] feet = kind == Kind.Ewer ? [13, 16, 19, 22] : [14, 15];
+        int[] feet = kind switch { Kind.Ewer => [13, 16, 19, 22], Kind.Ladle => [14, 17, 20], _ => [14, 15] };
         var last = new Vector3[feet.Length];
         int stood = 0, went = 0, off = 0, steps = 0;
         play.Seen.Blend = 1f;
@@ -103,6 +110,10 @@ public class GuiseTests
     [InlineData(Kind.Toller)]
     [InlineData(Kind.Moult)]
     [InlineData(Kind.Sounder)]
+    [InlineData(Kind.Swarf)]
+    [InlineData(Kind.Gemel)]
+    [InlineData(Kind.Ladle)]
+    [InlineData(Kind.Quern)]
     public void Their_shapes_are_whole(Kind kind)
     {
         Mould mould = Mould.Of(kind);
@@ -120,6 +131,16 @@ public class GuiseTests
         }
         int all = mesh.Triangles.Length / 3;
         Assert.True(wrong < all / 100 || wrong > all - all / 100, $"{wrong} of {all}");
+        // And out is where it is not clay: each piece has something inside it.
+        var inside = new double[mould.Between.Length];
+        for (int t = 0; t < mesh.Triangles.Length; t += 3)
+        {
+            var (a, b, c) = (mesh.Triangles[t], mesh.Triangles[t + 1], mesh.Triangles[t + 2]);
+            Vector3 middle = mould.Rest.Joints[mould.Between[(int)mesh.Bones[4 * a]].From];
+            inside[(int)mesh.Bones[4 * a]] += Vector3.Dot(mesh.Corners[a] - middle, Vector3.Cross(mesh.Corners[b] - middle, mesh.Corners[c] - middle)) / 6.0;
+        }
+        if (kind >= Kind.Swarf) Assert.All(inside, v => Assert.True(v < -1e-5, $"{string.Join(", ", inside.Select(x => x.ToString("0.0000")))}"));
+        else Assert.True(inside.Sum() < 0);
         int bones = mould.Between.Length;
         foreach (float bone in mesh.Bones) Assert.InRange(bone, 0f, bones - 1f);
     }

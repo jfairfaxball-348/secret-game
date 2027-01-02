@@ -130,6 +130,25 @@ public sealed record FightTuning
     /// <summary>Almost not there. An empty skin on a thread.</summary>
     public FoeTuning Moult { get; init; } = new(12f, 0f, 0f, 0.42f, 1.75f, new(5.2f, 1.6f, 0.8f), new(6f, 3f, 2f), new(0.70f, 0.75f, 0.9f), 0.26f, new(0.8f, 1.0f, 1.2f), 3.2f, new(4.5f, 5.5f, 6.5f), new(2f, 4f, 5f), 0f, 5f);
 
+    // ---- those of Quarter, where the lighter one comes ----
+
+    /// <summary>Blades that go round whatever is heaviest. Quick, and hardly anything in them.</summary>
+    public FoeTuning Swarf { get; init; } = new(20f, 0.60f, 0.05f, 0.70f, 1.35f, new(8.6f, 7.4f, 2.2f), new(9f, 7f, 3f), new(0.72f, 0.80f, 1.1f), 0.25f, new(0.85f, 1.05f, 1.5f), 3.0f, new(4.5f, 6f, 8f), new(2f, 3f, 4f), 1f, 8f);
+    /// <summary>Two hoops on a line. What it has runs from the one to the other.</summary>
+    public FoeTuning Gemel { get; init; } = new(58f, 0.64f, 0.09f, 0.72f, 1.25f, new(5f, 4f, 2f), new(7f, 5f, 3f), new(0.92f, 1.02f, 1.25f), 0.17f, new(0.55f, 0.75f, 1.1f), 5.2f, new(6f, 10f, 14f), new(5f, 7f, 9f), 3.2f, 9f, Heavy: true);
+    /// <summary>Slings what it has, and gives it to whoever that finds.</summary>
+    public FoeTuning Ladle { get; init; } = new(30f, 0.55f, 0.05f, 0.60f, 2.7f, new(4.6f, 3.8f, 1.6f), new(4.5f, 3.6f, 1.8f), new(0.78f, 0.86f, 1.1f), 0.8f, new(0.6f, 0.8f, 1.2f), 17f, new(4f, 6f, 8f), new(4.5f, 5.5f, 7f), 1.8f, 16f, Heavy: true);
+    /// <summary>Two stones with more in them than anybody can carry. It draws everything in, and grinds.</summary>
+    public FoeTuning Quern { get; init; } = new(110f, 0.74f, 0.13f, 1.35f, 1.55f, new(3.0f, 2.1f, 1.2f), new(2.5f, 1.8f, 1.0f), new(1.25f, 1.35f, 1.5f), 0.55f, new(1.1f, 1.4f, 1.8f), 2.9f, new(8f, 13f, 18f), new(7f, 9f, 11f), 3.5f, 10f, Heavy: true);
+    /// <summary>A blow from above goes in where a Quern is open, and knocks out so much of all it has, 0 to 1. Something between its stones costs it so much, in m³.</summary>
+    public float Eye { get; init; } = 0.30f;
+    public float Jam { get; init; } = 14f;
+    /// <summary>As much as a blow can knock out of a ring of blades while it flies, in m³.</summary>
+    public float Parts { get; init; } = 1.3f;
+    /// <summary>How near somebody may come to one that slings before it vaults away over its own pole, and how often it can do that, in metres and seconds.</summary>
+    public float Shy { get; init; } = 4.2f;
+    public float Vaults { get; init; } = 4.5f;
+
     /// <summary>The Sounder has one buried foot. The hollow part of it can still be lifted.</summary>
     public FoeTuning Sounder { get; init; } = new(68f, 0.89f, 0f, 2.15f, 5.4f, new(0, 0, 0), new(4, 4, 4), new(1, 1, 1), 0.28f, new(0.72f, 0.72f, 0.72f), 16f, new(22, 28, 36), new(7, 8, 10), 2.1f, 52f, Heavy: true);
     // The three strokes. Wind up, time to cross the mark and time to draw back.
@@ -146,6 +165,7 @@ public sealed record FightTuning
     public FoeTuning Of(Kind kind) => kind switch
     {
         Kind.Ewer => Ewer, Kind.Toller => Toller, Kind.Moult => Moult, Kind.Sounder => Sounder,
+        Kind.Swarf => Swarf, Kind.Gemel => Gemel, Kind.Ladle => Ladle, Kind.Quern => Quern,
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 

@@ -31,6 +31,7 @@ public sealed partial class FoeView : Node3D
         public Pose Drawn = null!, Before = null!, Now = null!;
         public Num3[] LineBefore = new Num3[Cord.Points], LineNow = new Num3[Cord.Points];
         public (Num3 At, Num2 Slosh, float Weight, float Stirs) WasThen, IsNow;
+        public Gleam[] GleamsBefore = new Gleam[Guise.MostGleams], GleamsNow = new Gleam[Guise.MostGleams];
         public bool Roped => Guise.Mould.Coarse > 0f;
 
         public void Shows(bool body, bool rope)
@@ -54,6 +55,9 @@ public sealed partial class FoeView : Node3D
     private readonly Fray _fray;
     private readonly One[] _all = new One[Fray.Most];
     private readonly MeshInstance3D _shadow;
+    /// <summary>The weight that is to be seen in them or on its way from them.</summary>
+    private readonly MultiMesh _gleams;
+    private readonly float[] _gleamsAt;
     /// <summary>For each kind its shape and what that is drawn with.</summary>
     private readonly (ArrayMesh Mesh, ShaderMaterial Look)[] _shapes = new (ArrayMesh, ShaderMaterial)[Mould.Kinds];
     private int _many;
@@ -100,6 +104,10 @@ public sealed partial class FoeView : Node3D
             AddChild(part);
             return part;
         }
+        // A sphere with few corners: all of them are small, and nobody looks at their edge.
+        _gleams = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 28, Rings = 13 }, InstanceCount = _all.Length * Guise.MostGleams };
+        _gleamsAt = new float[_gleams.InstanceCount * 12];
+        AddChild(new MultiMeshInstance3D { Multimesh = _gleams, MaterialOverride = Look("bead"), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new Aabb(-400f, -200f, -400f, 800f, 500f, 800f) });
         _shadow = Part(patch, under, false);
         _shadow.CustomAabb = new Aabb(-200f, -80f, -200f, 400f, 300f, 400f);
         for (int k = 0; k < _all.Length; k++)
@@ -149,15 +157,18 @@ public sealed partial class FoeView : Node3D
             if (!guise.Shows) continue;
             (one.Before, one.Now) = (one.Now, one.Before);
             (one.LineBefore, one.LineNow) = (one.LineNow, one.LineBefore);
+            (one.GleamsBefore, one.GleamsNow) = (one.GleamsNow, one.GleamsBefore);
             guise.Pose.CopyTo(one.Now);
             guise.Line.CopyTo(one.LineNow, 0);
+            guise.Gleams.CopyTo(one.GleamsNow, 0);
             one.WasThen = one.IsNow;
-            one.IsNow = (one.Foe.At + guise.Shaken, guise.Slosh, one.Foe.Weight, guise.Stirs);
+            one.IsNow = (one.Foe.At + guise.Shaken, guise.Slosh, guise.Fullness, guise.Stirs);
             // There is no path from a buried sleeper's old home into view.
-            if (one.Foe.Mood == Mood.Rises && one.Foe.Since < 1.5f * Body.StepSeconds)
+            if (one.Foe.Mood == Mood.Rises && one.Foe.Since < 1.5f * Body.StepSeconds || guise.Anew)
             {
                 one.Now.CopyTo(one.Before);
                 one.LineNow.CopyTo(one.LineBefore, 0);
+                one.GleamsNow.CopyTo(one.GleamsBefore, 0);
                 one.WasThen = one.IsNow;
             }
             if (guise.Shaken == Num3.Zero) continue;
@@ -183,13 +194,15 @@ public sealed partial class FoeView : Node3D
                 contact = g.Cut == Cut.Score ? g.SweepAt(g.Tell * 0.5f) : g.Aimed;
             _shadow.SetInstanceShaderParameter(Where, new Vector4(contact.X, contact.Z, 1.75f * g.Size, 0.22f + 0.65f * g.Tell));
         }
-        if (_many == 0) return;
+        if (_many == 0) { _gleams.VisibleInstanceCount = rehearses ? 1 : 0; return; }
+        int gleams = 0;
         Span<Num4> all = MemoryMarshal.Cast<byte, Num4>(_bytes.AsSpan()), points = MemoryMarshal.Cast<byte, Num4>(_lineBytes.AsSpan());
         foreach (One one in There)
         {
             bool shows = rehearses || one.Guise.Shows && !_fray.Buried(one.Foe);
             one.Shows(shows, shows && one.Roped && one.Foe.There);
             if (!shows) continue;
+            if (!rehearses) for (int i = 0; i < one.GleamsNow.Length; i++) Gleam(one.GleamsBefore[i], one.GleamsNow[i], share, ref gleams);
             Num3 root = Num3.Lerp(one.WasThen.At, one.IsNow.At, share);
             Mould mould = one.Guise.Mould;
             one.Drawn.Between(one.Before, one.Now, share);
@@ -214,11 +227,27 @@ public sealed partial class FoeView : Node3D
                 one.Rope.Position = at;
             }
             float under = _seen.Has(at.X, at.Z) ? _seen.GroundAt(at.X, at.Z) + _seen.DepthAt(at.X, at.Z) : -99f, above = Math.Max(at.Y - under, 0f);
-            one.Patch.SetInstanceShaderParameter(Where, new Vector4(at.X, at.Z, one.Foe.Wide * (1.75f + 0.05f * above), (one.Foe.Mood == Mood.Sleeps ? 0.25f : 0.62f) / (1f + 0.25f * above)));
+            one.Patch.SetInstanceShaderParameter(Where, new Vector4(at.X, at.Z, one.Foe.Wide * (1.75f + 0.05f * above), (!one.Guise.Shades ? 0f : one.Foe.Mood == Mood.Sleeps ? 0.25f : 0.62f) / (1f + 0.25f * above)));
         }
+        if (gleams > 0) _gleams.Buffer = _gleamsAt;
+        _gleams.VisibleInstanceCount = rehearses ? 1 : gleams;
         _image.SetData(_image.GetWidth(), _image.GetHeight(), false, Image.Format.Rgbaf, _bytes);
         _joints.Update(_image);
         _lineImage.SetData(_lineImage.GetWidth(), _lineImage.GetHeight(), false, Image.Format.Rgbaf, _lineBytes);
         _points.Update(_lineImage);
+    }
+
+    /// <summary>One of them, as long as it is there: a ball, drawn out or pressed flat along one way.</summary>
+    private void Gleam(in Gleam before, in Gleam now, float share, ref int many)
+    {
+        if (now.Wide <= 0f) return;
+        // One that has just come, or that is somewhere else all at once, has not been on its way.
+        bool same = before.Wide > 0f && Num3.DistanceSquared(before.At, now.At) < 1f;
+        Num3 at = same ? Num3.Lerp(before.At, now.At, share) : now.At, way = same ? Num3.Lerp(before.Way, now.Way, share) : now.Way;
+        float wide = same ? float.Lerp(before.Wide, now.Wide, share) : now.Wide, length = MathF.Max(way.Length(), 0.02f);
+        way /= length;
+        Num3 x = Num3.Normalize(Num3.Cross(way, MathF.Abs(way.Y) < 0.9f ? Num3.UnitY : Num3.UnitX)) * wide, z = Num3.Normalize(Num3.Cross(x, way)) * wide, y = way * (length * wide);
+        ReadOnlySpan<float> matrix = [x.X, y.X, z.X, at.X, x.Y, y.Y, z.Y, at.Y, x.Z, y.Z, z.Z, at.Z];
+        matrix.CopyTo(_gleamsAt.AsSpan(12 * many++));
     }
 }
