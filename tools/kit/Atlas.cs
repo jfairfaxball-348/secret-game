@@ -9,8 +9,9 @@ namespace SecretGame.Kit;
 /// <summary>
 /// Makes many lands at once, without the engine, looks each of them over, and draws maps of them.
 ///
-///   lands [--seeds=24] [--from=1] [--form=Bowl|all] [--out=lands.png] [--columns=6] [--panel=320] [--history=14] [--tries=8] [--reach=0.5] [--list] [--deep=60]
+///   lands [--seeds=24] [--from=1] [--form=Bowl|all] [--out=lands.png] [--columns=6] [--panel=320] [--history=14] [--tries=8] [--reach=0.5] [--list] [--deep=60] [--depth=quarter]
 ///
+/// --depth   the forms of that depth, all of them in turn, unless one is asked for
 /// --list    a line for every land, and not only for those that are no good
 /// --tries   how many of each may be made until one is good
 /// --deep    looks at each of them much longer: lets it run for so many seconds more, has bots cross it at three weights before and after, and compares every land with every other
@@ -22,7 +23,7 @@ internal static class Atlas
     {
         if (args.FirstOrDefault(a => !a.StartsWith("--")) is string stray) { Console.WriteLine($"Not an option: {stray}"); return 2; }
         var o = args.Select(a => a.TrimStart('-').Split('=', 2)).ToDictionary(p => p[0], p => p.Length > 1 ? p[1] : "", StringComparer.OrdinalIgnoreCase);
-        string[] known = ["seeds", "from", "form", "out", "columns", "panel", "history", "reach", "list", "tries", "deep"];
+        string[] known = ["seeds", "from", "form", "out", "columns", "panel", "history", "reach", "list", "tries", "deep", "depth"];
         if (o.Keys.FirstOrDefault(k => !known.Contains(k, StringComparer.OrdinalIgnoreCase)) is string odd) { Console.WriteLine($"There is no option called {odd}."); return 2; }
         string Text(string name, string fallback) => o.TryGetValue(name, out string? v) && v.Length > 0 ? v : fallback;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -33,7 +34,8 @@ internal static class Atlas
         bool lists = o.ContainsKey("list"), deep = o.ContainsKey("deep");
         float longer = float.Parse(Text("deep", "60"));
         var after = new Trial[deep ? many : 0];
-        Form? FormOf(int k) => asked == "all" ? (Form)(k % LandMaker.Forms) : asked.Length > 0 ? Enum.Parse<Form>(asked, true) : null;
+        Form[] forms = LandMaker.In(Enum.Parse<Depth>(Text("depth", "half"), true));
+        Form? FormOf(int k) => asked == "all" || asked == "" && forms != LandMaker.Half ? forms[k % forms.Length] : asked.Length > 0 ? Enum.Parse<Form>(asked, true) : null;
 
         int rows = (many + columns - 1) / columns, wide = columns * panel;
         byte[] picture = file.Length > 0 ? new byte[wide * rows * panel * 3] : [];

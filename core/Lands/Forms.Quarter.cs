@@ -73,7 +73,7 @@ internal static partial class Forms
 
     private static Plan Poles(ref Rng rng, uint noise)
     {
-        float apart = rng.Range(20f, 23.5f), low = 9f, half = rng.Range(44f, 46.5f), wide = rng.Range(32f, 36f), tall = rng.Range(8f, 11f), other = rng.Range(6.5f, 9f), ridge = rng.Range(3.2f, 4.4f);
+        float apart = rng.Range(20f, 23.5f), low = 15f, half = rng.Range(44f, 46.5f), wide = rng.Range(32f, 36f), tall = rng.Range(8f, 11f), other = rng.Range(6.5f, 9f), ridge = rng.Range(3.2f, 4.4f);
         int lines = 4 + rng.Next(2);
         float phase = rng.Range(-0.35f, 0.35f);
         // Every line from one to the other is part of a circle. This goes around from one of them to the next.

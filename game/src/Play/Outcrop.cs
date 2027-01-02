@@ -14,7 +14,7 @@ internal sealed partial class Outcrop : MeshInstance3D
     private readonly byte[] _data = new byte[Size * Size * 16];
     private readonly ImageTexture _map;
     private readonly ShaderMaterial _look = new() { Shader = Shaders.Load("res://shaders/outcrop.gdshader") };
-    private static readonly StringName Shade = "tint", Comes = "comes";
+    private static readonly StringName Soft = "tint", Hard = "ink", Powder = "powder", Comes = "comes";
     public float Yaw { get; private set; }
     public Vector3 Start { get; private set; }
     public Vector3? Cut { get; private set; }
@@ -39,11 +39,15 @@ internal sealed partial class Outcrop : MeshInstance3D
             for (int x = 0; x < Size; x++)
             {
                 int k = grid.At(2 * x, 2 * y);
-                data[y * Size + x] = new Vector4(grid.Ground[k] + grid.Depth[k], grid.Depth[k], grid.Brink!.Inside[2 * y * grid.Width + 2 * x], 0f);
+                data[y * Size + x] = new Vector4(grid.Ground[k] + grid.Depth[k], grid.Depth[k], grid.Brink!.Inside[2 * y * grid.Width + 2 * x],
+                    Math.Clamp((grid.Layers.Hardness[grid.Layers.BandAt(k, grid.Ground[k] - grid.Loose[k])] - 1.5f) / 3.5f, 0f, 1f));
             }
         _image.SetData(Size, Size, false, Image.Format.Rgbaf, _data);
         _map.Update(_image);
-        _look.SetShaderParameter(Shade, palette.Shade(shard.Seed).Bone);
+        var (bone, slate, dust) = palette.Shade(shard.Seed);
+        _look.SetShaderParameter(Soft, bone);
+        _look.SetShaderParameter(Hard, slate);
+        _look.SetShaderParameter(Powder, dust);
         Cut = null;
         if (land.Remains.Count > 0)
         {

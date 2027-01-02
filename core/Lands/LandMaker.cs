@@ -17,6 +17,7 @@ public static class LandMaker
     public static readonly Form[] Half = [.. Enumerable.Range(0, (int)Form.Fen + 1).Select(i => (Form)i)];
     public static readonly Form[] Quarter = [Form.Rings, Form.Poles, Form.Pocks, Form.Anvil, Form.Rift, Form.Knolls, Form.Whorl];
     public static int Forms => Half.Length;
+    public static Form[] In(Depth depth) => depth == Depth.Half ? Half : Quarter;
     public static Depth DepthOf(Form form) => form <= Form.Fen ? Depth.Half : Depth.Quarter;
 
     /// <summary>"made" for whatever a number makes, or the name of a form for one of that. Nothing for any other name.</summary>

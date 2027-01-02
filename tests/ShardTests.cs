@@ -13,13 +13,14 @@ namespace SecretGame.Tests;
 /// </summary>
 public class ShardTests
 {
-    private static Form[] All => Enum.GetValues<Form>();
+    private static Form[] All => LandMaker.Half;
+    private static readonly Form[] Every = [.. LandMaker.Half, .. LandMaker.Quarter];
 
     /// <summary>One of each form, all at once, for they take a while.</summary>
     private static Shard[] OfEach(ulong seed)
     {
-        var shards = new Shard[All.Length];
-        Parallel.For(0, shards.Length, k => shards[k] = LandMaker.Make(seed + (ulong)k, All[k]));
+        var shards = new Shard[Every.Length];
+        Parallel.For(0, shards.Length, k => shards[k] = LandMaker.Make(seed + (ulong)k, Every[k]));
         return shards;
     }
 
@@ -28,7 +29,7 @@ public class ShardTests
     [Fact]
     public void A_number_always_makes_the_same_land()
     {
-        Form[] forms = [Form.Stair, Form.Cracks, Form.Fen];
+        Form[] forms = [Form.Stair, Form.Cracks, Form.Fen, Form.Knolls, Form.Whorl];
         var wrong = new System.Collections.Concurrent.ConcurrentQueue<string>();
         Parallel.For(0, forms.Length, k =>
         {
@@ -76,7 +77,7 @@ public class ShardTests
         foreach (Shard shard in shards)
             for (int k = 0; k < shard.Works.Count; k++)
                 if (had.Add(shard.Works[k].Work)) tries.Add((shard, k));
-        Assert.True(had.Count >= 7, string.Join(", ", had));
+        Assert.True(had.Count >= 9 && had.Contains(Work.Anchor), string.Join(", ", had));
         var wrong = new System.Collections.Concurrent.ConcurrentQueue<string>();
         Parallel.ForEach(tries, t =>
         {

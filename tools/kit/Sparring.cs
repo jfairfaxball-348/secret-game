@@ -43,7 +43,7 @@ internal static class Sparring
             Bot one = Bots.First(b => b.Name.Equals(o.GetValueOrDefault("only", "average"), StringComparison.OrdinalIgnoreCase));
             ulong first = o.TryGetValue("from", out string? starts) ? ulong.Parse(starts) : 1;
             Form? form = o.TryGetValue("form", out string? named) ? Enum.Parse<Form>(named, true) : null;
-            return o.ContainsKey("tell") ? Tell(LandMaker.Make(first, form), one) : Made(made.Length > 0 ? int.Parse(made) : 26, first, one, form, o.ContainsKey("each"));
+            return o.ContainsKey("tell") ? Tell(LandMaker.Make(first, form), one) : Made(LandMaker.In(Enum.Parse<Depth>(o.GetValueOrDefault("depth", "half"), true)), made.Length > 0 ? int.Parse(made) : 26, first, one, form, o.ContainsKey("each"));
         }
         if (o.TryGetValue("tell", out string? tell)) return Tell(bots[0], int.Parse(tell), seed, o.ContainsKey("toys"));
         if (o.ContainsKey("toys")) return Toys(o.ContainsKey("fights") ? fights : 4, seed, o.ContainsKey("each"));
@@ -131,14 +131,14 @@ internal static class Sparring
         return good ? 0 : 1;
     }
 
-    private static int Made(int many, ulong from, Bot bot, Form? form, bool each)
+    private static int Made(Form[] forms, int many, ulong from, Bot bot, Form? form, bool each)
     {
         var all = new (ulong Seed, Form Form, Bout.Journey Journey)[many];
         var watch = System.Diagnostics.Stopwatch.StartNew();
         Parallel.For(0, many, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount * 3 / 4) }, k =>
         {
             ulong seed = from + (ulong)k;
-            Shard shard = LandMaker.Make(seed, form ?? (Form)(k % LandMaker.Forms));
+            Shard shard = LandMaker.Make(seed, form ?? forms[k % forms.Length]);
             all[k] = (seed, shard.Form, Bout.Tour(shard, bot.Skill, seed));
         });
         Console.WriteLine($"{many} lands in {watch.Elapsed.TotalSeconds:F0} s. The {bot.Name} one comes down on each and goes to everybody who lies there.");

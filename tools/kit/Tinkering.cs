@@ -14,6 +14,7 @@ namespace SecretGame.Kit;
 ///   tinker --made=40 [--from=1] [--only=Tank] [--each]
 ///
 /// --each    every change on a land of its own, to see what goes wrong
+/// --depth=quarter takes the forms of that depth with --made
 /// --made    not on the toy land, but on so many that are made from numbers: every small machine that stands there, each on a land as it was. Whoever fails gets two more goes, from anywhere on the
 ///           land, for a bot slips and misses now and then, and that is no fault of the place. Fails if one kind of them still cannot be used in more than a tenth of all places. --each tells what the
 ///           bot did wherever it failed in the end
@@ -31,7 +32,7 @@ internal static class Tinkering
         var o = args.Select(a => a.TrimStart('-').Split('=', 2)).ToDictionary(p => p[0], p => p.Length > 1 ? p[1] : "", StringComparer.OrdinalIgnoreCase);
         ulong seed = o.TryGetValue("seed", out string? s) ? ulong.Parse(s) : 1;
         bool each = o.ContainsKey("each");
-        if (o.TryGetValue("made", out string? made)) return Made(made.Length > 0 ? int.Parse(made) : 40, o.TryGetValue("from", out string? from) ? ulong.Parse(from) : 1, o.GetValueOrDefault("only"), each);
+        if (o.TryGetValue("made", out string? made)) return Made(LandMaker.In(Enum.Parse<Depth>(o.GetValueOrDefault("depth", "half"), true)), made.Length > 0 ? int.Parse(made) : 40, o.TryGetValue("from", out string? from) ? ulong.Parse(from) : 1, o.GetValueOrDefault("only"), each);
         Tinker.Change[][] rounds = each ? Tinker.Changes.Select(c => new[] { c }).ToArray() : [Tinker.Changes];
         var (rows, same, story) = (new List<Row>[rounds.Length], new bool[rounds.Length], new string[rounds.Length]);
         Parallel.For(0, rounds.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, r => (rows[r], same[r], story[r]) = Round(rounds[r], seed));
@@ -43,7 +44,7 @@ internal static class Tinkering
         return same.All(x => x) && rows.SelectMany(x => x).All(r => r.Changed) ? 0 : 1;
     }
 
-    private static int Made(int many, ulong from, string? only, bool each)
+    private static int Made(Form[] forms, int many, ulong from, string? only, bool each)
     {
         const int most = 3;
         var found = new List<(ulong Seed, Form Form, int Goes, Handiwork.Result Result)>[many];
@@ -51,7 +52,7 @@ internal static class Tinkering
         {
             found[k] = [];
             ulong seed = from + (ulong)k;
-            Shard shard = LandMaker.Make(seed, (Form)(k % LandMaker.Forms));
+            Shard shard = LandMaker.Make(seed, forms[k % forms.Length]);
             byte[] as_ = LandFile.Write(shard.Land);
             int before = -1;
             for (int which = 0; which < shard.Works.Count; which++)

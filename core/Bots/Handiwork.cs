@@ -38,6 +38,8 @@ public static class Handiwork
             Work.Sand => hand.DigsInIt(),
             Work.Stopper => hand.StopsTheRiver(),
             Work.Rafts => hand.GetsOntoIt(),
+            Work.Anchor => hand.MakesItLight(),
+            Work.Held => hand.LetsThePoolGo(),
             // Something that floats in a narrow place.
             _ => hand.SinksIt(),
         };
@@ -240,6 +242,40 @@ public static class Handiwork
                 on = bot.Leap(Of(), work.First);
             }
             return Told("gets onto it", "on it", 0, on ? 1 : 0, on);
+        }
+
+        /// <summary>Takes out of the heaviest thing there what makes everything go to it.</summary>
+        public Result MakesItLight()
+        {
+            Empty(work.At);
+            double before = Thing().Full;
+            for (int tries = 0; tries < 3 && Thing().Full > before - 0.25; tries++)
+            {
+                if (!Near(Of(), work.Size + 2.6f)) break;
+                bot.Draw(Of(), 1f, 4f);
+                bot.Look(work.First);
+            }
+            return Told("makes it light", "full", before, Thing().Full, Thing().Full < before - 0.25);
+        }
+
+        /// <summary>A lake that only stays where it is because something heavy stands above it. Without that it runs off, unless whoever took it stays there instead.</summary>
+        public Result LetsThePoolGo()
+        {
+            Empty(work.At);
+            double before = Tinker.Fluid(land, work.At, work.Size + 1f);
+            Vector2 down = Vector2.Normalize(work.At - work.To);
+            for (int tries = 0; tries < 4 && Thing().Full > 0.12f; tries++)
+            {
+                if (!Near(Of(), 5.4f, -down)) break;
+                bot.Draw(Of(), 1f, 4f);
+                bot.Look(work.First);
+                if (Thing().Full > 0.12f) bot.Pour(At - 6f * down, 4f);
+            }
+            // With all of that in them, they are what everything goes to. So far off it does not matter.
+            Near(work.At, 19f, down, 14f);
+            bot.Wait(16f);
+            double after = Tinker.Fluid(land, work.At, work.Size + 1f);
+            return Told("lets the pool go", "m3 in the pool", before, after, after < 0.6 * before);
         }
 
         public Result SinksIt()

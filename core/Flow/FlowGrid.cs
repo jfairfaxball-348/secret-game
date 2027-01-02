@@ -341,7 +341,7 @@ public sealed partial class FlowGrid
                 if (want <= 0f || Void(x, y)) continue;
                 int i = At(x, y);
                 float lying = Loose[i], first = MathF.Min(lying, want);
-                long loose = (long)(first * PerUnit), rock = breaks ? (long)(MathF.Min((want - first) * Gives(x, y) / Hardness[i], Ground[i] - lying) * PerUnit) : 0;
+                long loose = (long)(first * PerUnit), rock = breaks ? (long)(MathF.Min((want - first) * Gives(x, y) / Hardness[i], MathF.Max(Ground[i] - lying, 0f)) * PerUnit) : 0;
                 Loose[i] -= loose * Unit;
                 Ground[i] -= (loose + rock) * Unit;
                 dug += loose + rock;
