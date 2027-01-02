@@ -359,9 +359,9 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 
 **Done when**
 
-- [ ] A capture from Quarter is never mistaken for Half.
-- [ ] A bot plays from a new game through Quarter without help from debugging tools.
-- [ ] The turn happens in play, not in a cutscene.
+- [x] A capture from Quarter is never mistaken for Half. 145 pictures of whole voyages, one a minute: none by eye, and one number tells all of them apart but two that show nothing but silver.
+- [x] A bot plays from a new game through Quarter without help from debugging tools. Two seeds, two bots, other choices: 16 and 20 landings, both guardians, and on beyond the turn.
+- [x] The turn happens in play, not in a cutscene. The hands stay free, and the book can be closed in the middle of it.
 
 ### Session 19: Second critique
 
@@ -371,7 +371,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - Prototype joining twelve saved lands into one country, to retire the biggest risk early.
 - *From Session 16,* which nobody has played either: the many may begin too rarely (a bot that wanted them could not on 16 of 48 lands) and then go too fast (on 9 of the other 32 one spill had taken eight to ten banks after 100 s). Asking three times may read as a quiz. If so, take the count away first. The second view is found by an entry that blinks and by a hint nobody has seen come up yet. And nothing shows beforehand where a cut in a rim pays off.
 - *From Session 17,* which nobody has played: does the shot on coming back make one want to go there, or does one press it away? On lands that have been aged many times there is little left to show in it. Are the mounds and fields read as something that people have made, or as hills and puddles? Larger figures look better and make the lands more alike (decision 157). The first return of all comes after the first guardian at the earliest, and until then nothing shows that the game goes on without the player.
-- *From Session 18,* which nobody has played: does anybody notice that they are drawn before they see it in the filings, and do they ever use it? People now come only after the second guardian, so everything that Sessions 15 to 17 made of them lies ten lands or more away from the start. Measure when that is for somebody who plays, and whether the way there has enough in it. Whoever draws from the guardian with the moons and does not let go in time has it run back along the line: does a player understand that the first time, or does it look like bad luck? The first guardian lets go after 13 s with the skilled bot that plays all of it, and after 19 s with the average one. And there are only seven forms in Quarter against thirteen in Half.
+- *From Session 18,* which nobody has played: does anybody notice that they are drawn before they see it in the filings, and do they ever use it? People now come only after the second guardian, so everything that Sessions 15 to 17 made of them lies ten lands or more away from the start. Measure when that is for somebody who plays, and whether the way there has enough in it. Whoever draws from the guardian with the moons and does not let go in time has it run back along the line: does a player understand that the first time, or does it look like bad luck? The first guardian lets go after 13 s with the skilled bot that plays all of it, and after 19 s with the average one. And there are only seven forms in Quarter against thirteen in Half. `Voyage.Lay` keeps the same form away as long as it can on each side, but whoever changes sides can come down on two of them in turns, five times in a row (`way-b` in the log of Session 18). The cure: of the four forms that were not on offer last time leave out the one that they really came down on before that. Then exactly three are left, and none ever comes back in fewer than three landings. It has to know what was chosen, so that belongs into the journey and makes it version 10. The guardian with the moons looks for most of the fight like the great foe with balls round it that hundreds of games have: its moons go to whoever holds more, and with the bots nobody does before the last 1 to 7 seconds. Let each moon go by what pulls harder where it is just then, what somebody holds over the square of how far off they are (`Orrery`, where `_yields` decides for all six at once). Then whoever steps close can have one from the start, which is the very rule of this depth. Balance it again afterwards with the whole of `sg orbits`.
 - *From Session 07:* a land ends anywhere now, as distances to its edge (`Brink`). Two that meet are the larger of the two distances at each place, so joining them needs no other rule. What does not exist yet is a picture of more than one grid.
 
 **Done when**
@@ -400,7 +400,7 @@ Cut in this order: extra gear and events (27), land forms, one of the two middle
 - The fourth depth, where time thins and each step takes longer than the last.
 - Selective slowness: the player, droplets, threats and sound at different rates.
 - Fights you move through like sculpture, and its guardian.
-- *From Session 18.* Fights in Quarter take 37, 19 and 15 s for the careless, the average and the skilled bot, and its guardian 59 to 65 s for the average and 43 to 49 s for the skilled one. `Bout.Below` and `sg orbits` measure them.
+- *From Session 18.* Fights in Quarter take 37, 19 and 15 s for the careless, the average and the skilled bot, and its guardian 50 s for the average and 23 to 31 s for the skilled one. `Bout.Below` and `sg orbits` measure them. Whoever does nothing but draw still beats it in 4 fights of 16. And the obvious answer does not work yet: nobody can fill the moon that it is about to throw (24 tries of a bot, not one in time). It hangs there for 0.6 to 0.9 s, and a pour needs half a second to grow strong and as long again to get there. If players try that, let it hang for longer or need less, for it ought to work.
 
 **Done when**
 
