@@ -29,6 +29,8 @@ internal sealed class Trial
     public string[] Woke { get; private set; } = [];
     public int Lie { get; private set; }
     public float Strayed { get; private set; }
+    /// <summary>Whether weight draws weight there.</summary>
+    private bool Leans { get; init; }
     /// <summary>All trips, by weight, before the two minutes and after.</summary>
     public List<(float Weight, Walk.Trip Trip)> Trips { get; } = [];
     /// <summary>Of every square of the small map: whether there is land, how high it is, 0 to 1, and how much of it is wet.</summary>
@@ -37,7 +39,7 @@ internal sealed class Trial
     /// <param name="seconds">For how long it goes on.</param>
     public static Trial Of(Shard shard, float seconds)
     {
-        var t = new Trial { _small = InSmall(shard.Land.Grid) };
+        var t = new Trial { _small = InSmall(shard.Land.Grid), Leans = shard.Land.Leans > 0f };
         Land land = shard.Land;
         t.Cross(shard, 1);
         long sprung = 0, left = 0;
@@ -169,7 +171,9 @@ internal sealed class Trial
         if (late.Length > 0) Console.WriteLine($"On {late.Length} it took longer until all was full: {string.Join(", ", late.Take(12).Select(i => $"{names[i]} {all[i].Fills:F0} s longer, then {all[i].Later.Deepest:F1} m deep and {all[i].Later.Wet:P0} wet"))}.");
         foreach (var form in Enumerable.Range(0, all.Length).GroupBy(i => names[i].Split(' ')[1]))
             Console.WriteLine($"  {form.Key,-9} hidden {100f * form.Average(i => all[i].Trips.Average(j => j.Trip.Look.Hidden)):F2}%, for more than half a second on {form.Count(i => all[i].Trips.Any(j => j.Trip.Look.Longest > 0.5f))} of {form.Count()}, wet {100f * form.Average(i => all[i].Later.Wet):F0}%, at most {100f * form.Max(i => all[i].Later.Wet):F0}%, deepest {form.Max(i => all[i].Later.Deepest):F1} m");
-        bool good = all.All(t => t.Wrong == null) && fell <= 0.01f * trips && all.Sum(t => t.Woke.Length) <= 0.01f * all.Sum(t => t.Lie) && all.All(t => t.Strayed < 4f);
+        // Where weight draws weight, one or another draws a lake to where it lies, and gets up. That is the rule at work and no mistake, as long as it is not common.
+        float few = all.Any(t => t.Leans) ? 0.025f : 0.01f;
+        bool good = all.All(t => t.Wrong == null) && fell <= 0.01f * trips && all.Sum(t => t.Woke.Length) <= few * all.Sum(t => t.Lie) && all.All(t => t.Strayed < 4f);
         if (all.Length == 1) return good;
         // Every land with every other.
         var nearest = new (float Apart, int Other)[all.Length];

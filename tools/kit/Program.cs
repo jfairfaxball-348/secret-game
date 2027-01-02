@@ -23,6 +23,7 @@ return args[0] switch
     "slope" => Channels.Run(rest),
     "sounding" => Soundings.Run(rest),
     "orbits" => Orbits.Run(rest),
+    "turn" => Turns.Run(rest),
     "banks" => Banks.Run(rest),
     "strand" => Strands.Run(rest),
     "choir" => Choirs.Run(rest),

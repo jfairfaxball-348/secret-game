@@ -304,6 +304,34 @@ public sealed class Shard(Land land, ulong seed, Form form, int tries)
         (Start, Facing) = (p, to.LengthSquared() > 1f ? MathF.Atan2(to.X, to.Y) : Facing);
     }
 
+    /// <summary>
+    /// Whoever comes down where somebody lives looks to where most of that can be seen, and never with a house in front of their eye. If it is nearly as much the way they looked when they came here for the first time,
+    /// they look that way again.
+    /// </summary>
+    public void FaceMost(SeenLand seen, Hearth[] hearths)
+    {
+        float ground = seen.GroundAt(Start.X, Start.Y) + seen.DepthAt(Start.X, Start.Y);
+        float Worth(float turn)
+        {
+            Vector2 ahead = new(MathF.Sin(turn), MathF.Cos(turn));
+            Vector3 eye = new(Start.X - 5.5f * ahead.X, ground + 2.8f, Start.Y - 5.5f * ahead.Y);
+            float all = 0f;
+            foreach (Hearth h in hearths)
+            {
+                Vector2 to = h.Home - Start;
+                float far = to.Length(), along = Vector2.Dot(to, ahead);
+                if (along is > -8.5f and < 2f && MathF.Abs(to.X * ahead.Y - to.Y * ahead.X) < 2.6f) return 0f;
+                if (far > 46f || along < 0.8f * far) continue;
+                if (seen.ClearTo(eye, new(h.Home.X, seen.GroundAt(h.Home.X, h.Home.Y) + 1.1f, h.Home.Y))) all += 1f / (1f + far / 14f);
+            }
+            return all;
+        }
+        float most = 0f, best = Facing;
+        for (int k = 0; k < 36; k++)
+            if (Worth(k * MathF.Tau / 36f) is var worth && worth > most) (most, best) = (worth, k * MathF.Tau / 36f);
+        if (Worth(Facing) < 0.7f * most) Facing = best;
+    }
+
     /// <summary>The nearest place to stand on, from there on, if there is any.</summary>
     public Vector2? Foot(SeenLand seen, Vector2 from)
     {

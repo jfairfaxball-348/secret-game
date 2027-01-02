@@ -50,7 +50,7 @@ public sealed class RunOptions
         return options;
     }
 
-    public bool Opening => _values.Count == 0 || Has("opening") || Text("bot", "") == "new";
+    public bool Opening => _values.Count == 0 || Has("opening") || Text("bot", "") == "new" || Text("bot", "").StartsWith("through");
 
     public bool Has(string name) => _values.ContainsKey(name);
 

@@ -52,7 +52,7 @@ public sealed partial class Fray
         _ => throw new InvalidDataException("Unknown exchange.")
     };
 
-    public const int WithSlope = -5, WithBanks = -6, WithChoir = -7, WithHours = -8, Layout = -9;
+    public const int WithSlope = -5, WithBanks = -6, WithChoir = -7, WithHours = -8, WithDepths = -9, Layout = -9;
 
     /// <summary>Which of these is being read or written.</summary>
     internal int Head { get; private set; } = Layout;
@@ -95,7 +95,7 @@ public sealed partial class Fray
         }
         else if ((uint)head > Most) throw new InvalidDataException("Invalid cast.");
         if (s.Reading) Silts = new();
-        if (head <= WithBanks) Silts.Keep(s, head <= WithChoir, head <= WithHours);
+        if (head <= WithBanks) Silts.Keep(s, head <= WithChoir, head <= WithHours, head <= WithDepths);
         int n = head < 0 || !s.Reading ? s.Count(Foes.Count, Most) : head;
         if (s.Reading)
         {
@@ -127,7 +127,7 @@ public sealed partial class Somebody
         Body.Keep(s);
         Bearing.Keep(s);
         Swing.Keep(s);
-        Aim.Keep(s, fray.Head <= Fray.Layout);
+        Aim.Keep(s, fray.Head <= Fray.WithDepths);
         Exchange.Keep(s, fray);
         _pours = s.Value(_pours); _draws = s.Value(_draws); _low = s.Value(_low); _ploughed = s.Value(_ploughed);
         _kept = s.Value(_kept); _keptFor = s.Value(_keptFor); _means = s.Value(_means); _way = s.Value(_way);
@@ -136,7 +136,7 @@ public sealed partial class Somebody
         s.List(Others, o =>
         {
             int i = s.Value(o.Which);
-            return new Other(i, s.Value(o.At), s.Value(o.Speed), s.Value(o.Wide), s.Value(o.Tall), s.Value(o.Awake), fray.Foes[i].Exchange, fray.Head <= Fray.Layout ? s.Value(o.Slack) : 1f);
+            return new Other(i, s.Value(o.At), s.Value(o.Speed), s.Value(o.Wide), s.Value(o.Tall), s.Value(o.Awake), fray.Foes[i].Exchange, fray.Head <= Fray.WithDepths ? s.Value(o.Slack) : 1f);
         });
         if (s.Reading) Ground.Look(Body.At);
     }
@@ -178,7 +178,7 @@ public abstract partial class Foe
         Pinned = s.Value(Pinned); Calm = s.Value(Calm); Other = s.Value(Other); Tip = s.Value(Tip); Before = s.Value(Before);
         Size = s.Value(Size); Aimed = s.Value(Aimed); Drinking = s.Value(Drinking); Fell = s.Value(Fell); FellOff = s.Value(FellOff);
         Gathering = s.Value(Gathering);
-        if (fray.Head <= Fray.Layout) Bruised = s.Value(Bruised);
+        if (fray.Head <= Fray.WithDepths) Bruised = s.Value(Bruised);
         else if (s.Reading) Bruised = 0f;
         KeepOwn(s);
         if (s.Reading) Ground.Look(At);
@@ -304,7 +304,7 @@ public sealed partial class Exchange
             o.Rides = s.Value(o.Rides); o.Off = s.Value(o.Off); o.Catches = s.Value(o.Catches); o.At = s.Value(o.At);
             o.Wide = s.Value(o.Wide); o.Tall = s.Value(o.Tall);
             o.Out = Link(o.Out);
-            o.Bent = fray.Head <= Fray.Layout ? s.Value(o.Bent) : default;
+            o.Bent = fray.Head <= Fray.WithDepths ? s.Value(o.Bent) : default;
             return o;
         }
 

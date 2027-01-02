@@ -80,7 +80,7 @@ public readonly record struct Destinations(Visit? Left, bool Sounding, Visit? Mi
     /// <param name="way">Where the loose thread has been tied, or 0. It comes before all places with clay, unless one is there already.</param>
     public static Destinations Choose(Voyage voyage, Visit[] past, ulong from, int departure, in Progress went, ulong way = 0)
     {
-        if (went.Turns) return Back(past, from, way);
+        if (went.Turns) return Back(past, from, voyage[0].Seed, way);
         bool centre = voyage.Offers(departure, from, went);
         ulong great = voyage.Great(went.Depth);
         Visit? tied = way == 0 || way == from || centre && way == great ? null : Array.Find(past, p => p.Seed == way);
@@ -89,11 +89,13 @@ public readonly record struct Destinations(Visit? Left, bool Sounding, Visit? Mi
     }
 
     /// <summary>
-    /// Three lands from the time above. In the middle the one where most of somebody has been left, and of those the first: whoever falls and does nothing comes to that. A thread that has been tied counts here as well.
+    /// Three lands from the time above. In the middle the very first, where they woke and were alone for so long: whoever falls and does nothing comes to that. Then the one that a thread has been tied to, those where most
+    /// of somebody has been left, and the older ones.
     /// </summary>
-    private static Destinations Back(Visit[] past, ulong from, ulong way)
+    private static Destinations Back(Visit[] past, ulong from, ulong first, ulong way)
     {
-        List<Visit> known = [.. past.Where(p => p.Depth == Lands.Depth.Half && p.Seed != from).OrderBy(p => p.Seed == way ? 0 : 1).ThenByDescending(p => Math.Min(p.Sites, 3)).ThenBy(p => p.Left)];
+        List<Visit> known = [.. past.Where(p => p.Depth == Lands.Depth.Half && p.Seed != from)
+            .OrderBy(p => p.Seed == first ? 0 : p.Seed == way ? 1 : 2).ThenByDescending(p => Math.Min(p.Sites, 3)).ThenBy(p => p.Left)];
         Visit? Of(int k) => k < known.Count ? known[k] : null;
         return new(Of(1), false, Of(0), Of(2), true);
     }

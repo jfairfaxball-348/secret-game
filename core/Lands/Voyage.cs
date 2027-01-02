@@ -29,9 +29,34 @@ public sealed class Voyage(ulong seed)
     /// <summary>What a land of Quarter with this number is made from. The first is 0.</summary>
     public (ulong Seed, Form Form) Lower(int which)
     {
-        while (_lower.Count <= which) Shuffle(_lower, LandMaker.Quarter, FirstBelow, "lower round");
-        return (Rng.For(seed, $"lower land {which}").NextULong(), _lower[which]);
+        while (_laid.Count <= which) Lay();
+        return (Rng.For(seed, $"lower land {which}").NextULong(), _laid[which]);
     }
+
+    /// <summary>
+    /// The next three of Quarter, left to right. There are only a few forms down there, so whoever always falls to the same side would soon come to one that they know. Of all ways to lay the three out, this
+    /// takes the one in which that is longest ago on every side. Of the very first three, the one that is easiest to read lies in the middle, where whoever does nothing comes down.
+    /// </summary>
+    private void Lay()
+    {
+        int from = _laid.Count;
+        while (_lower.Count < from + 3) Shuffle(_lower, LandMaker.Quarter, FirstBelow, "lower round");
+        int Ago(int which, int side)
+        {
+            for (int k = from + side - 3; k >= 0; k -= 3) if (_laid[k] == _lower[from + which]) return (from + side - k) / 3;
+            return LandMaker.Quarter.Length;
+        }
+        int[] best = Ways[0];
+        int most = -1;
+        foreach (int[] way in Ways)
+        {
+            int[] ago = [Ago(way[0], 0), Ago(way[1], 1), Ago(way[2], 2)];
+            if (100 * ago.Min() + ago.Sum() is var worth && worth > most) (most, best) = (worth, way);
+        }
+        foreach (int which in best) _laid.Add(_lower[from + which]);
+    }
+
+    private static readonly int[][] Ways = [[1, 0, 2], [0, 1, 2], [2, 0, 1], [1, 2, 0], [0, 2, 1], [2, 1, 0]];
 
     // Keep the unchosen lands in their old positions. Until the foot parts
     // one can keep passing the same, twice-pierced bowl in the middle.
@@ -61,7 +86,7 @@ public sealed class Voyage(ulong seed)
     /// <summary>And what they see first of Quarter: where something heavy stands in the middle, and everything else goes by that.</summary>
     private static readonly Form[] FirstBelow = [Form.Rings, Form.Whorl, Form.Pocks];
 
-    private readonly List<Form> _forms = [], _lower = [];
+    private readonly List<Form> _forms = [], _lower = [], _laid = [];
 
     /// <summary>What the land with this number is made from. The first is 0.</summary>
     public (ulong Seed, Form Form) this[int which]

@@ -215,14 +215,15 @@ public sealed partial class Crossing : Node
         // Whoever falls to it now gets there after the fall, even if it is made before that.
         double hours = returns && three ? _hour + (_work == Work.Next || _opening != null ? 0 : Away.Fall) - (_offers.Earlier(k)?.Hour ?? 0) : 0;
         // Whoever comes back to the lands above finds that somebody has had time there, however short it seemed to them.
-        if (turns) hours = Math.Max(hours, Away.Ages);
-        if (hours > Away.Brief && Tide.Age(saved!, hours, () => _quitting, wakes: turns) is { } aged) saved = aged;
+        if (turns && Tide.Wake(saved!, Math.Max(hours, Away.Ages), () => _quitting) is { } woken) saved = woken;
+        else if (!turns && hours > Away.Brief && Tide.Age(saved!, hours, () => _quitting) is { } aged) saved = aged;
         if (_quitting) return;
         _stages = true;
         // Only an actual return lets the old site run on. Resuming must not advance it at all.
         Staged staged = new(shard.Land, _sun, _opening?.Here != null ? 0 : Staged.Falls, alone);
-        if (returns && k == 0) shard.FaceLastSite(staged.Seen);
+        if (returns && k == 0 && !turns) shard.FaceLastSite(staged.Seen);
         if (returns) shard.FindFoot(staged.Seen);
+        if (turns) shard.FaceMost(staged.Seen, saved!.Hearths());
         _stages = false;
         var find = saved == null ? Find.On(shard, departure + 1) : default;
         _made[k] = new Made(shard, staged, (Time.GetTicksUsec() - began) / 1000.0, saved, find);

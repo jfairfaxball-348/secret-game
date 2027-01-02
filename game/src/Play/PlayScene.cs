@@ -38,6 +38,8 @@ public sealed partial class PlayScene : Node3D
     private Shard? _shard;
     private Fighter? _bot;
     private Stranger? _stranger;
+    /// <summary>On which lands a bot has been that goes the whole way, and how it went there.</summary>
+    private readonly System.Collections.Generic.List<(string Land, Traveller Goes)> _diary = [];
 
     /// <summary>Goes from land to land, if there is more than one.</summary>
     public Crossing? Crossing { get; private set; }
@@ -194,7 +196,7 @@ public sealed partial class PlayScene : Node3D
             (Crossing.View, Crossing.Player, Crossing.Exact) = (View, Player, View.Exact);
             if (Player != null) Player.Depths.Vistas = Crossing.Vistas;
             Crossing.Drop = _options.Number("drop", 0f);
-            Crossing.Route = _options.Text("route", _options.Has("bot") ? "102" : "");
+            Crossing.Route = _options.Text("route", _options.Has("bot") ? _options.Text("bot", "").StartsWith("through") ? "1" : "102" : "");
             if (_options.Has("drop") && (!(Crossing.Drop >= Dive.Shortest) || Crossing.Drop > 6000f))
                 throw new ArgumentException("Use --drop=1200 to 6000 metres.");
             if (Crossing.Route.Any(c => c is < '0' or > '2')) throw new ArgumentException("Use only 0, 1, 2 in --route.");
@@ -284,6 +286,17 @@ public sealed partial class PlayScene : Node3D
             Player.Led = _ => Player.Follow(stranger);
             return;
         }
+        if (skill.StartsWith("through"))
+        {
+            // From the first air on: like a newcomer as long as nobody else is there, and then on and on.
+            var novice = _stranger ??= new Stranger(_options.Whole("taste", 0));
+            if (_shard == null) return;
+            var goes = new Traveller(skill.EndsWith("careless") ? Skill.Careless : skill.EndsWith("average") ? Skill.Average : Skill.Skilled, _options.Seed + (ulong)(Crossing?.Which ?? 0) + 1, _shard.Land, _options.Number("stay", 75f));
+            _diary.Add((FormattableString.Invariant($"{(Crossing?.Which ?? 0) + 1} {LandMaker.DepthOf(_shard.Form)} {_shard.Form}"), goes));
+            Player!.Steer = novice.Steer;
+            Player.Led = fray => fray.Origin.Alone ? Player.Follow(novice) : goes.Decide(fray);
+            return;
+        }
         if (skill == "diver")
         {
             Player!.Led = Diver.Leave(_options.Number("stay", 0.45f));
@@ -351,6 +364,7 @@ public sealed partial class PlayScene : Node3D
     {
         var facts = new Godot.Collections.Dictionary { ["done"] = string.Join(" ", Controls.Preferences.Known.Order()), ["paused"] = GetTree().Paused };
         if (_shard != null) facts["land"] = $"{_shard.Form} {_shard.Seed}";
+        if (_diary.Count > 0) facts["diary"] = new Godot.Collections.Array<string>(_diary.Select(d => $"{d.Land}: {d.Goes}"));
         if (Crossing != null) facts["lands"] = new Godot.Collections.Array<string>(Crossing.Told);
         if (Crossing != null) facts["dives"] = new Godot.Collections.Array<string>(Crossing.Dives);
         if (Player == null) return facts;

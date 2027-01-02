@@ -35,7 +35,11 @@ public sealed class Silts
     public Choir Choir { get; private set; } = new();
     public int Count { get; private set; }
     public bool Awake => _rest != null;
+    /// <summary>Somebody is going to come down here, so nobody settles right there.</summary>
+    internal Vector2? Free { get; set; }
     public int Ticks => _ticks;
+    /// <summary>Whether anybody looks at whoever has just come, and has not seen enough yet.</summary>
+    public bool Gaze => _banks.Exists(b => b.Gazes);
     public void Wake() => _rest ??= new byte[Side * Side];
 
     internal void Remember(Vector3 at, Gesture did)
@@ -106,7 +110,7 @@ public sealed class Silts
         // Leave room on a populous land for a stream somebody has yet to cut.
         if (lure == 0f && _banks.Count >= 7 && Vector2.DistanceSquared(pool, feet) > 22 * 22) return;
         var home = House.Shore(land, pool);
-        if (!Room(home, 7.5f))
+        if (!Room(home, 7.5f) || Free is { } free && Vector2.DistanceSquared(home, free) < 5f * 5f)
         {
             int col = (int)MathF.Round(pool.X / Spacing) + Side / 2;
             int row = (int)MathF.Round(pool.Y / Spacing) + Side / 2;
@@ -194,7 +198,8 @@ public sealed class Silts
 
     /// <param name="choir">Whether this is from a time when there was one.</param>
     /// <param name="grows">And whether it is from a time when they made something of their ground.</param>
-    internal void Keep(Fields s, bool choir = true, bool grows = true)
+    /// <param name="looks">And whether from one when they looked at whoever came.</param>
+    internal void Keep(Fields s, bool choir = true, bool grows = true, bool looks = true)
     {
         s.List(_recent, a => (s.Value(a.At), s.Value(a.Did)));
         if (_recent.Count > 24) throw new InvalidDataException("Too many memories.");
@@ -208,7 +213,7 @@ public sealed class Silts
         for (int i = 0; i < many; i++)
         {
             if (s.Reading) _banks.Add(new(default, default, i));
-            _banks[i].Keep(s, choir, grows);
+            _banks[i].Keep(s, choir, grows, looks);
             if (s.Reading) Count += _banks[i].Count;
         }
         if (choir) Choir.Keep(s);
@@ -264,6 +269,15 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
     public float Deep { get; private set; }
     public float Turn { get; private set; }
     public int Scattered { get; private set; }
+    /// <summary>
+    /// Whoever comes near for the first time is looked at. They all stop, one after the other, turn round, and do nothing else until they have seen enough. Then they show what they have kept of what somebody once did here,
+    /// if anything. So many ticks of that are over, or 0 if nobody has come yet.
+    /// </summary>
+    private int _gaze;
+    private const int Gazed = 470;
+    /// <summary>From how far they notice somebody, and how much higher or lower they may be, in metres.</summary>
+    private const float Notices = 27f, Level = 11f;
+    public bool Gazes => _gaze is > 0 and < Gazed;
 
     /// <summary>How much of what they can make of their ground they have had the time for, 0 to 1. It only goes on while nobody is there.</summary>
     public float Ripe { get; private set; }
@@ -483,6 +497,8 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
         if (_echo > 138) Copying = Gesture.None;
 
         float distance = Vector2.DistanceSquared(home, feet);
+        if (_gaze == 0 && !Sings && !who.Sings && distance < Notices * Notices && who.Body.OnGround && MathF.Abs(who.Body.At.Y - _height) < Level) _gaze = 1;
+        else if (Gazes && ++_gaze == Gazed && Lesson != Gesture.None) _copy = Math.Min(_copy, 20 + 11 * index);
         bool near = distance < 16 && MathF.Abs(who.Body.At.Y - _height) < 4;
         // Whoever is one of the many gets nothing from anybody else.
         if (near && !Sings && !who.Sings && Built >= 4 && who.Body.Stance != Stance.Cast && freshOrder) Help(who);
@@ -497,7 +513,9 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
             if ((i + index + ticks) % Interval != 0) continue;
             if (Sings) { a.March(land, this, i, turned); continue; }
             if (who.Sings && Vector2.DistanceSquared(a.At, feet) < 36f && MathF.Abs(who.Body.At.Y - a.Height) < 4f) a.Fright = 12;
-            if (a.Walk(land, this, i, feet, near)) Loads++;
+            // Whoever is nearest first, and not all of them at once.
+            bool gazes = Gazes && _gaze > 4f * Vector2.Distance(a.At, feet) + 7 * (i * 5 % 9) && _gaze < Gazed - 9 * (i * 7 % 13);
+            if (a.Walk(land, this, i, feet, near, gazes)) Loads++;
         }
     }
 
@@ -529,7 +547,7 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
     internal static float Height(SeenLand land, Vector2 p) =>
         land.GroundAt(p.X, p.Y) + Math.Max(0, land.DepthAt(p.X, p.Y) - 0.035f);
 
-    internal void Keep(Fields s, bool choir, bool grows)
+    internal void Keep(Fields s, bool choir, bool grows, bool looks)
     {
         home = s.Value(home); pool = s.Value(pool);
         _age = s.Value(_age); _height = s.Value(_height); _change = s.Value(_change); _next = s.Value(_next);
@@ -551,6 +569,7 @@ public sealed class House(Vector2 home, Vector2 pool, int index)
         bool works = s.Value(Works != null);
         Works = works ? Groundwork.Keep(s, Works) : null;
         if (!(Ripe is >= 0f and <= 1f)) throw new InvalidDataException("Bad growth.");
+        if (looks) _gaze = s.Count(_gaze, Gazed);
     }
 }
 
@@ -566,7 +585,7 @@ public struct Silt(Vector2 at, float height)
     public int Age;
     private int _trip, _wait;
 
-    internal bool Walk(SeenLand land, House bank, int i, Vector2 feet, bool near)
+    internal bool Walk(SeenLand land, House bank, int i, Vector2 feet, bool near, bool gazes)
     {
         Age++;
         (Was, Before) = (At, Height);
@@ -595,6 +614,12 @@ public struct Silt(Vector2 at, float height)
         {
             Vector2 look = bank.Pool - At;
             Facing = MathF.Atan2(look.X, look.Y);
+            return false;
+        }
+        else if (gazes)
+        {
+            // Not all at once, or it would be a toy that turns.
+            Facing += Math.Clamp(MathF.IEEERemainder(MathF.Atan2(-off.X, -off.Y) - Facing, MathF.Tau), -0.7f, 0.7f);
             return false;
         }
         var path = goal - At;

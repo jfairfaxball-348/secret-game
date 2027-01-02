@@ -45,7 +45,7 @@ public static class Lairs
     };
 
     /// <summary>How far fluid has to be from somebody who lies asleep, so that it does not come and wake them, in metres. What they have in them draws it.</summary>
-    private static float Shuns(Kind kind) => kind switch { Kind.Quern => 10.5f, Kind.Toller => 10f, Kind.Gemel => 8f, Kind.Ladle => 5.5f, _ => 4.5f };
+    internal static float Shuns(Kind kind) => kind switch { Kind.Quern => 10.5f, Kind.Toller => 10f, Kind.Gemel => 8f, Kind.Ladle => 5.5f, _ => 4.5f };
 
     internal static List<Haunts.Haunt> Of(Shard shard, Rng rng)
     {

@@ -105,16 +105,33 @@ public static class Tide
 
     /// <summary>The same for a single land that is tied to nothing, when somebody comes back to it. Nothing that was kept is changed.</summary>
     /// <param name="guest">The place where they will be standing then, if that is known. New people settle near it first.</param>
-    /// <param name="wakes">Whether nobody has lived there yet, and they get up only now.</param>
-    public static Place? Age(Place place, double hours, Func<bool>? breathe = null, Spare? guest = null, bool wakes = false)
+    public static Place? Age(Place place, double hours, Func<bool>? breathe = null, Spare? guest = null) => Goes(new Town(place, hours, guest), breathe)?.Leave();
+
+    /// <summary>
+    /// The same for a land where nobody has lived yet. They get up only now, and the first of them settle where whoever comes down there will be looking. Those who sleep in the ground keep away from there.
+    /// </summary>
+    public static Place? Wake(Place place, double hours, Func<bool>? breathe = null)
     {
-        var town = new Town(place, hours, guest, wakes);
+        Shard shard = place.Shard;
+        Vector2 start = shard.Start, ahead = new(MathF.Sin(shard.Facing), MathF.Cos(shard.Facing));
+        float far = Ahead;
+        while (far > 0f && !shard.Land.Has(start.X + far * ahead.X, start.Y + far * ahead.Y)) far -= 1f;
+        if (Goes(new Town(place, hours, new Spare(start, shard.Land.GroundAt(start.X, start.Y), Homecoming.Stands), start + far * ahead), breathe) is not { } town) return null;
+        town.Hush(start);
+        return town.Leave();
+    }
+
+    /// <summary>So far in front of whoever comes down the first of them settle, if there is a place for it. And nobody who would fight sleeps nearer to them than this, or as near as that to a house, in metres.</summary>
+    private const float Ahead = 11f, Quiet = 26f, Beside = 7f;
+
+    private static Town? Goes(Town town, Func<bool>? breathe)
+    {
         for (int n = 0; n < Alone; n++)
         {
             town.Step();
             if (n % 16 == 0 && breathe?.Invoke() == true) return null;
         }
-        return town.Leave();
+        return town;
     }
 
     private static long Share(long all, int n) => (n + 1) * all / Bursts - n * all / Bursts;
@@ -146,7 +163,8 @@ public static class Tide
         private readonly Spare? _guest;
         private int _steps;
 
-        public Town(Place place, double hours, Spare? guest = null, bool wakes = false)
+        /// <param name="near">Where the first of them settle, if nobody has lived there until now.</param>
+        public Town(Place place, double hours, Spare? guest = null, Vector2? near = null)
         {
             (_place, _land, _hours, _guest) = (place, place.Shard.Land, hours, guest);
             _picture = new LandPicture(_land.Grid);
@@ -155,9 +173,13 @@ public static class Tide
             _nobody = new Somebody(_seen, new Exchange(_land));
             _fray = new Fray(_land, _seen, _nobody, seed: place.Shard.Seed);
             place.Restore(_fray, false);
-            if (wakes) _fray.Silts.Wake();
+            if (near != null)
+            {
+                _fray.Silts.Wake();
+                _fray.Silts.Free = guest?.At;
+            }
             // Nobody is there, but people gather where most comes down.
-            Vector2 at = guest?.At ?? (_land.Falls.Count > 0 ? new(_land.Falls[0].X, _land.Falls[0].Y) : place.Shard.Start);
+            Vector2 at = near ?? guest?.At ?? (_land.Falls.Count > 0 ? new(_land.Falls[0].X, _land.Falls[0].Y) : place.Shard.Start);
             _nobody.Body.Drop(new Vector3(at.X, 1000f, at.Y), default, 0f);
             _fray.Silts.Ripen(hours);
         }
@@ -189,6 +211,12 @@ public static class Tide
         }
 
         public Silts Silts => _fray.Silts;
+
+        /// <summary>Whoever sleeps in the ground goes to lie farther off.</summary>
+        public void Hush(Vector2 start)
+        {
+            foreach (Foe foe in _fray.Foes) foe.Rest(start, Quiet, at => !_fray.Silts.Banks.Any(b => Vector2.DistanceSquared(b.Home, at) < Beside * Beside));
+        }
 
         public bool Sings(Vector2 rim) => _fray.Silts.Sings(rim);
 

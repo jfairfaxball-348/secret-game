@@ -1,6 +1,7 @@
 using System.Numerics;
 using SecretGame.Core.Figure;
 using SecretGame.Core.Flow;
+using SecretGame.Core.Lands;
 using SecretGame.Core.Util;
 
 namespace SecretGame.Core.Play;
@@ -299,7 +300,8 @@ public abstract partial class Foe
     }
 
     /// <summary>Hours have gone by, and nobody was there. Whatever it was about is forgotten, and it lies where it lay before, but not too near to whoever comes back.</summary>
-    internal void Rest(Vector2 guest, float apart)
+    /// <param name="free">Where else it must not lie.</param>
+    internal void Rest(Vector2 guest, float apart, Func<Vector2, bool>? free = null)
     {
         if (this is Great || Mood == Mood.Gone) return;
         if (Mood == Mood.Cast) { Become(Mood.Gone); return; }
@@ -307,15 +309,31 @@ public abstract partial class Foe
         bool Good(Vector2 p)
         {
             Ground.Look(new Vector3(p.X, 0f, p.Y));
-            return Vector2.DistanceSquared(p, guest) >= apart * apart && Ground.Has(p.X - 2f, p.Y - 2f) && Ground.Has(p.X + 2f, p.Y + 2f) && Ground.DepthAt(p.X, p.Y) < 0.12f;
+            return Vector2.DistanceSquared(p, guest) >= apart * apart && Ground.Has(p.X - 2f, p.Y - 2f) && Ground.Has(p.X + 2f, p.Y + 2f) && Ground.DepthAt(p.X, p.Y) < 0.12f && free?.Invoke(p) != false;
         }
-        Vector2 at = Place(Home);
-        for (int k = 0; !Good(at) && k < 400; k++)
+        // Where weight leans towards weight, fluid that is near comes and wakes whoever is heavy.
+        float dry = Ground.Land.Leans > 0f ? 0.8f * Lairs.Shuns(Kind) : 0f;
+        bool Off(Vector2 p)
         {
-            var (s, c) = MathF.SinCos(k * 2.399963f);
-            at = Place(Home) + new Vector2(s, c) * (1.6f * MathF.Sqrt(k + 1f));
+            for (float r = 1.5f; r < dry; r += 1.5f)
+                for (int n = 0; n < 8; n++)
+                {
+                    var (s, c) = MathF.SinCos((n + 0.3f * r) * MathF.Tau / 8f);
+                    if (Ground.Has(p.X + r * s, p.Y + r * c) && Ground.DepthAt(p.X + r * s, p.Y + r * c) > 0.12f) return false;
+                }
+            return true;
         }
-        if (!Good(at)) at = Place(Home);
+        Vector2? Near(Func<Vector2, bool> good)
+        {
+            if (good(Place(Home))) return Place(Home);
+            for (int k = 0; k < 400; k++)
+            {
+                var (s, c) = MathF.SinCos(k * 2.399963f);
+                if (Place(Home) + new Vector2(s, c) * (1.6f * MathF.Sqrt(k + 1f)) is var p && good(p)) return p;
+            }
+            return null;
+        }
+        Vector2 at = (dry > 0f ? Near(p => Good(p) && Off(p)) : null) ?? Near(Good) ?? Place(Home);
         Ground.Look(new Vector3(at.X, 0f, at.Y));
         Home = new Vector3(at.X, Ground.GroundAt(at.X, at.Y), at.Y);
         Bulk.Drop(Home, Bulk.Facing);

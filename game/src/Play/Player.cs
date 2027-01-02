@@ -491,8 +491,10 @@ public sealed partial class Player : Node3D
             bool wet = _who.Ground.Has(at.X, at.Z) && _who.Ground.DepthAt(at.X, at.Z) > 0.08f;
             Origin o = _fray.Origin;
             bool trickle = o.Quiet && o.MovingOn && (wet || Num2.DistanceSquared(o.Trickle, new(at.X, at.Z)) < 49f);
-            _hints.Visible = !o.Revealing && Greeting == null;
-            if (Greeting == null) _hints.Watch(due * Body.StepSeconds, _who, tidings, moves, wet, _fray.Nearest, trickle, o.Quiet, Landings > 0 && _fray.CanTie);
+            // Nothing is explained while somebody else has all their attention.
+            bool met = Greeting != null || _fray.Silts.Gaze;
+            _hints.Visible = !o.Revealing && !met;
+            if (!met) _hints.Watch(due * Body.StepSeconds, _who, tidings, moves, wet, _fray.Nearest, trickle, o.Quiet, Landings > 0 && _fray.CanTie);
             Laps.Lap(0);
         }
         Draw((float)(_clock / Body.StepSeconds));
