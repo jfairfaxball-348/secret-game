@@ -21,7 +21,7 @@ public class SiltTests
         var here = Saved.Take(shard, p.Fray, true);
         if (earlier) here = here with { People = State(p, Fray.WithSlope) };
         var j = new Journey(1, 7, 22, Form.Fen, 0, Passage.Here, p.Seconds, [], [], here, feet, null,
-            Opened: true, Below: true);
+            Went: new(1, Peopled: true), Depth: Depth.Quarter);
         var copy = JourneyFile.Read(JourneyFile.Write(j, 18));
         var q = new Playing(copy.Here!.Shard.Land, 0, 0);
         copy.Feet!.Restore(q.Seen);
@@ -36,7 +36,7 @@ public class SiltTests
         static byte[] Old(string name) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "data", name + "-v5.land"));
         var j = JourneyFile.Read(Old("journey"));
         var v = JourneyFile.ReadPlace(Old("visit"));
-        Assert.True(j.Opened && j.Below);
+        Assert.Equal((1, true, Depth.Quarter), (j.Went.Broken, j.Went.Peopled, j.Depth));
         var p = new Playing(v.Shard.Land, 0, 0);
         p.Fray.Silts.Wake();
         v.Restore(p.Fray, false);

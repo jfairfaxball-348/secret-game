@@ -42,7 +42,7 @@ internal static class Gaps
             new Tinker(w.Play, seed) { Scout = new Scout(w.Shard.Land) }.Wait(38f + 3 * n);
             Playing p = w.Play;
             var j = new Journey(seed, w.Which, w.Shard.Seed, w.Shard.Form, 0, Passage.Here, p.Seconds, w.Past, [], Place.Take(w.Shard, p.Fray, true),
-                FootingTime.Take(p.Seen, 0.021, false, p.Land.Grid.Steps, new()), null, p.Fray.Origin.Save(), Opened: true, Below: true, Strand: w.Strand.Copy(), Hour: w.Hour, Written: written);
+                FootingTime.Take(p.Seen, 0.021, false, p.Land.Grid.Steps, new()), null, p.Fray.Origin.Save(), Went: new(1, Peopled: true), Depth: Depth.Quarter, Strand: w.Strand.Copy(), Hour: w.Hour, Written: written);
             books[n] = (j, JourneyFile.Write(j, 7), w);
         });
         Console.WriteLine($"{clock.Elapsed.TotalSeconds:F0} s for the journeys");

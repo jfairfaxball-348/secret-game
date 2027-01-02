@@ -56,10 +56,15 @@ public sealed class SeenLand : IGround
     private float _cell;
     private Brink? _brink;
     private int _before, _now = 1, _next = 2;
+    /// <summary>Where weight leans towards weight: how much lower each block of cells feels for the fluid about it (<see cref="FlowGrid.FindLakes"/>), and how much each sinker could hold, in m³.</summary>
+    private readonly float[][] _lakes = [[], [], []];
+    private float[] _holds = [];
+    private float _block;
 
     public SeenLand(FlowGrid grid)
     {
-        (_width, _height, _cell, _brink) = (grid.Width, grid.Height, grid.Settings.CellSize, grid.Brink);
+        (_width, _height, _cell, _brink, Leans, _block) = (grid.Width, grid.Height, grid.Settings.CellSize, grid.Brink, grid.Leans, grid.Block);
+        if (Leans > 0f) for (int i = 0; i < 3; i++) _lakes[i] = new float[grid.BlocksX * grid.BlocksY];
         _pictures = [new byte[_width * _height * 16], new byte[_width * _height * 16], new byte[_width * _height * 16]];
         _ways = [new float[_width * _height * 2], new float[_width * _height * 2], new float[_width * _height * 2]];
     }
@@ -70,6 +75,8 @@ public sealed class SeenLand : IGround
         (_width, _height, _cell, _brink, _sinkers) = (other._width, other._height, other._cell, other._brink, other._sinkers);
         (_before, _now, _next, Blend) = (other._before, other._now, other._next, other.Blend);
         Remains = other.Remains;
+        (Leans, _holds, _block) = (other.Leans, other._holds, other._block);
+        other._lakes.CopyTo(_lakes, 0);
         other._pictures.CopyTo(_pictures, 0);
         other._ways.CopyTo(_ways, 0);
     }
@@ -77,6 +84,38 @@ public sealed class SeenLand : IGround
     /// <summary>Cells along each side.</summary>
     public int Width => _width;
     public int Height => _height;
+
+    /// <summary>How strongly weight leans towards weight here. See <see cref="FlowGrid.Leans"/>.</summary>
+    public float Leans { get; private set; }
+
+    /// <summary>How much lower each block of cells feels in the later picture for the fluid about it, in metres, row by row. Empty where nothing leans.</summary>
+    public float[] Lakes => _lakes[_now];
+
+    /// <summary>What is in a sinker that is so full, in m³. Only where weight leans.</summary>
+    public float HeldAt(int k, float full) => k < _holds.Length ? _holds[k] * full : 0f;
+
+    /// <summary>Which way fluid would run there only because of the other fluid about it, and how steeply, in metres for every metre.</summary>
+    public Vector2 LeanAt(float x, float z)
+    {
+        if (Leans <= 0f) return Vector2.Zero;
+        int across = (int)(_width * _cell / _block + 0.5f), down = (int)(_height * _cell / _block + 0.5f);
+        x = Math.Clamp(x / _block + across * 0.5f - 0.5f, 0f, across - 1f);
+        z = Math.Clamp(z / _block + down * 0.5f - 0.5f, 0f, down - 1f);
+        int middleX = (int)MathF.Floor(x + 0.5f), middleZ = (int)MathF.Floor(z + 0.5f);
+        float fx = x - middleX, fz = z - middleZ, alongX = 0f, alongZ = 0f;
+        float[] before = _lakes[_before], now = _lakes[_now];
+        static float Weight(int k, float f) => k == 0 ? 0.75f - f * f : 0.5f * (0.5f + k * f) * (0.5f + k * f);
+        static float Steep(int k, float f) => k == 0 ? -2f * f : k * (0.5f + k * f);
+        for (int j = -1; j <= 1; j++)
+            for (int i = -1; i <= 1; i++)
+            {
+                int p = Math.Clamp(middleZ + j, 0, down - 1) * across + Math.Clamp(middleX + i, 0, across - 1);
+                float low = before[p] + (now[p] - before[p]) * Blend;
+                alongX += Steep(i, fx) * Weight(j, fz) * low;
+                alongZ += Weight(i, fx) * Steep(j, fz) * low;
+            }
+        return new Vector2(alongX, alongZ) / _block;
+    }
 
     /// <summary>0 shows the earlier picture, 1 the later one.</summary>
     public float Blend { get; set; }
@@ -94,6 +133,12 @@ public sealed class SeenLand : IGround
         picture.Write(MemoryMarshal.Cast<byte, float>(_pictures[_next].AsSpan()));
         picture.WriteWays(_ways[_next]);
         List<Sinker> all = land.Sinkers.All;
+        if (Leans > 0f)
+        {
+            land.Grid.FindLakes(_lakes[_next]);
+            if (_holds.Length != all.Count) _holds = new float[all.Count];
+            for (int k = 0; k < all.Count; k++) _holds[k] = (float)land.Grid.CubicMetresOf(all[k].Most);
+        }
         if (_sinkers[_next].Length != all.Count) _sinkers[_next] = new SeenSinker[all.Count];
         for (int k = 0; k < all.Count; k++)
         {
@@ -147,6 +192,10 @@ public sealed class SeenLand : IGround
                     fields.Value(a.Radius), fields.Value(a.Tall), fields.Value(a.Full), fields.Value(a.Rests), fields.Value(a.Gone), fields.Value(a.Hung));
                 if (read) _sinkers[i][k] = value;
             }
+            if (Leans <= 0f) continue;
+            Transfer(MemoryMarshal.AsBytes(_lakes[i].AsSpan()));
+            if (read && _holds.Length != _sinkers[i].Length) _holds = new float[_sinkers[i].Length];
+            Transfer(MemoryMarshal.AsBytes(_holds.AsSpan()));
         }
     }
 

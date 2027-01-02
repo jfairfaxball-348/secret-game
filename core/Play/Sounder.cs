@@ -39,6 +39,8 @@ public sealed class Sounder(int which, Land land, SeenLand seen, FightTuning fig
         return Foot * Math.Clamp((Span - tip) / 1.6f, 0, 1) * Math.Clamp((0.88f - side) * 2, 0, 1);
     }
 
+    protected override bool Firm => true;
+
     internal override void KeepOwn(Fields s)
     {
         Phase = s.Value(Phase); Cut = s.Value(Cut);

@@ -5,10 +5,10 @@ using static SecretGame.Core.Lands.Shapes;
 namespace SecretGame.Core.Lands;
 
 /// <summary>
-/// The thirteen forms of land. Each is thought out along p and across q, in metres from its middle, and chooses its own numbers, so that two lands of one form are relatives and not copies.
+/// The thirteen forms of Half. Each is thought out along p and across q, in metres from its middle, and chooses its own numbers, so that two lands of one form are relatives and not copies.
 /// Heights go from about 5 to 35 m. What a form has to see to: that one can get about on it at any weight, that there is something to see from afar, and that its rivers get away.
 /// </summary>
-internal static class Forms
+internal static partial class Forms
 {
     public static Plan Of(Form form, ref Rng rng, uint noise) => form switch
     {
@@ -24,7 +24,8 @@ internal static class Forms
         Form.Shell => Shell(ref rng, noise),
         Form.Cracks => Cracks(ref rng, noise),
         Form.Dunes => Dunes(ref rng, noise),
-        _ => Fen(ref rng, noise),
+        Form.Fen => Fen(ref rng, noise),
+        _ => Under(form, ref rng, noise),
     };
 
     private static Plan Stair(ref Rng rng, uint noise)

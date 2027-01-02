@@ -7,6 +7,7 @@ global uniform vec3 sky_high;    // overhead
 global uniform vec3 sky_mist;    // at the level of the eye
 global uniform vec3 sky_deep;    // far below
 global uniform vec3 sky_veil;    // tall drapes of lit haze
+global uniform float sky_bends;  // 0: the drapes hang straight. 1: they bend together far below, and ink runs between them
 global uniform vec3 shape_tint;  // the five far shapes
 global uniform vec3 bone;        // soft rock
 global uniform vec3 slate;       // hard rock

@@ -5,7 +5,7 @@ This page is safe for the player to read. Keep it free of any hint about the gam
 | | |
 |---|---|
 | Next session | 18 |
-| Status | ready |
+| Status | in progress |
 | Sessions completed | 17 of 30 |
 | Open checks | none |
 | Needs the player | nothing |

@@ -30,7 +30,7 @@ public sealed class Vistas : IDisposable
     /// <summary>On any thread, by whoever has that land open anyway.</summary>
     public void Put(Visit visit, Place place)
     {
-        var made = new Vista(place.Shard.Land, visit.Seed, visit.Below, Heavens.Towards.In(), place.Hearths());
+        var made = new Vista(place.Shard.Land, visit.Seed, visit.Depth, Heavens.Towards.In(), place.Hearths());
         lock (_all) _all[visit.Seed] = (visit.Id, made);
     }
 

@@ -7,7 +7,7 @@ render_mode unshaded, cull_back, depth_prepass_alpha;
 #include "silver.gdshaderinc"
 
 // Fluid that runs through the air (see Stream.cs). UV.x goes around the rope, UV.y along it, which is how long that bit has been on its way.
-uniform sampler2D poured : filter_nearest, repeat_disable; // a column for each step. Above: from where, and how much. Below: how fast, and when it is caught
+uniform sampler2D poured : filter_nearest, repeat_disable; // a column for each step. Above: from where, and how much. Below: how fast, and when it is caught. Last: how hard it is drawn aside
 uniform vec4 hand = vec4(0.0); // if w is 1 it is drawn towards this place and not poured
 uniform int latest = 0;
 uniform float step_seconds = 0.0333;
@@ -39,11 +39,13 @@ void vertex() {
 	int newer = (latest - int(back) + 2 * ROWS) % ROWS, older = (newer - 1 + ROWS) % ROWS;
 	vec4 from = mix(texelFetch(poured, ivec2(newer, 0), 0), texelFetch(poured, ivec2(older, 0), 0), fract(back));
 	vec4 thrown = mix(texelFetch(poured, ivec2(newer, 1), 0), texelFetch(poured, ivec2(older, 1), 0), fract(back));
+	vec2 bent = mix(texelFetch(poured, ivec2(newer, 2), 0).xy, texelFetch(poured, ivec2(older, 2), 0).xy, fract(back));
 	// Whatever catches it ends it there.
 	float ends = max(thrown.w, 0.01), way = min(age / ends, 1.0);
 	age = min(age, ends);
-	vec3 centre = from.xyz + thrown.xyz * age - vec3(0.0, 0.5 * gravity * age * age, 0.0);
-	onward = thrown.xyz - vec3(0.0, gravity * age, 0.0);
+	vec3 draws = vec3(bent.x, -gravity, bent.y);
+	vec3 centre = from.xyz + thrown.xyz * age + 0.5 * draws * age * age;
+	onward = thrown.xyz + draws * age;
 	// The hand has moved since. The nearer it has come, the more it knows of that.
 	vec3 off = (hand.xyz - from.xyz - thrown.xyz * ends + vec3(0.0, 0.5 * gravity * ends * ends, 0.0)) * hand.w;
 	centre += off * way * way;
@@ -52,7 +54,7 @@ void vertex() {
 	radius *= mix(1.0, mix(1.7, 0.55, way) * sqrt(smoothstep(0.0, 0.14, way)), hand.w) * (way < 1.0 ? 1.0 : 0.0);
 	vec3 down = onward / speed;
 	// It stays in the upright plane in which it was thrown, more or less. What points out of that plane is never along it.
-	vec2 level = thrown.xz + vec2(0.002, 0.001);
+	vec2 level = thrown.xz + 0.5 * bent * age + vec2(0.002, 0.001);
 	vec3 side = normalize(vec3(level.y, 0.0, -level.x));
 	side = normalize(side - down * dot(side, down));
 	vec3 front = cross(down, side);

@@ -19,11 +19,15 @@ vec3 sky_at(vec3 d) {
 	}
 	// Drapes of haze, as tall as the sky. They give silver something to show, as strips of light do in a photographer's studio.
 	float around = atan(d.z, d.x) / TAU;
+	// Lower down they are like iron round a pole: all of them lean to one place far below, and part from another one above.
+	around -= sky_bends * 0.125 * sin(TAU * (around - 0.11)) * smoothstep(0.75, -0.55, up);
 	float broad = textureLod(matter, vec2(around * 3.0, up * 0.11 + 0.13), 1.0).g;
 	float narrow = textureLod(matter, vec2(around * 9.0, up * 0.16 + 0.61), 1.0).g;
 	float drape = smoothstep(0.40, 0.80, broad * 0.64 + narrow * 0.36);
 	float level = (up - 0.20) / (up > 0.20 ? 0.42 : 0.30);
 	colour += sky_veil * drape * exp(-level * level);
+	float ink = smoothstep(0.44, 0.66, textureLod(matter, vec2(around * 4.0 + 0.37, up * 0.07 + 0.71), 1.0).g * 0.7 + narrow * 0.3);
+	colour = mix(colour, sky_high * 0.9, sky_bends * ink * (1.0 - 0.6 * smoothstep(0.05, -0.55, up)) * 0.86);
 	// The light has no disc, only a glow with a heart.
 	float towards = max(dot(d, sun_towards), 0.0);
 	colour += sun_tint * (0.07 * pow(towards, 4.0) + 0.16 * pow(towards, 24.0) + 0.55 * pow(towards, 260.0));

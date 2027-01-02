@@ -18,12 +18,31 @@ public sealed class Voyage(ulong seed)
     /// <summary>The three seen below a departing traveller, left to right. The first departure is 0.</summary>
     public (ulong Seed, Form Form) Below(int departure, int side) => this[1 + 3 * departure + side];
 
+    /// <summary>The same for somebody who may have got further down. Every depth counts its own lands, and begins with those that are easiest to read.</summary>
+    public (ulong Seed, Form Form) Below(int departure, int side, in Progress went) =>
+        went.Depth == Depth.Half || departure < went.Since ? Below(departure, side) : Lower(3 * (departure - went.Since) + side);
+
+    /// <summary>One after the other, for whoever does not choose. Somebody may also begin further down, on the stage.</summary>
+    public (ulong Seed, Form Form) One(int which, Depth depth) => depth == Depth.Half ? this[which]
+        : which > 0 ? Lower(which) : (Rng.For(seed, "begins below").NextULong(), FirstBelow[(int)(seed % (ulong)FirstBelow.Length)]);
+
+    /// <summary>What a land of Quarter with this number is made from. The first is 0.</summary>
+    public (ulong Seed, Form Form) Lower(int which)
+    {
+        while (_lower.Count <= which) Shuffle(_lower, LandMaker.Quarter, FirstBelow, "lower round");
+        return (Rng.For(seed, $"lower land {which}").NextULong(), _lower[which]);
+    }
+
     // Keep the unchosen lands in their old positions. Until the foot parts
     // one can keep passing the same, twice-pierced bowl in the middle.
     public const int FirstOffer = 5;
     public ulong SoundingSeed { get; } = Rng.For(seed, "one sounding").NextULong();
-    public bool Offers(int departure, ulong from, bool opened, int first = FirstOffer) =>
-        !opened && departure >= first && from != SoundingSeed;
+    /// <summary>The land of the great one of Quarter.</summary>
+    public ulong MoonsSeed { get; } = Rng.For(seed, "one with moons").NextULong();
+    public ulong Great(Depth depth) => depth == Depth.Half ? SoundingSeed : MoonsSeed;
+    /// <summary>Whether the great one that is next can be fallen to from there.</summary>
+    public bool Offers(int departure, ulong from, in Progress went) =>
+        went.Broken <= (int)went.Depth && departure >= went.Offered && from != Great(went.Depth);
 
     /// <summary>Everything in the air depends on where one came from, even when the lands ahead are the same.</summary>
     public static ulong Air(ulong from) => Rng.For(from, "through the air").NextULong();
@@ -39,30 +58,32 @@ public sealed class Voyage(ulong seed)
 
     /// <summary>What somebody sees who has never seen any: a land that one understands at a glance.</summary>
     private static readonly Form[] First = [Form.Stair, Form.Bowl, Form.Slab, Form.Shell];
+    /// <summary>And what they see first of Quarter: where something heavy stands in the middle, and everything else goes by that.</summary>
+    private static readonly Form[] FirstBelow = [Form.Rings, Form.Whorl, Form.Pocks];
 
-    private readonly List<Form> _forms = [];
+    private readonly List<Form> _forms = [], _lower = [];
 
     /// <summary>What the land with this number is made from. The first is 0.</summary>
     public (ulong Seed, Form Form) this[int which]
     {
         get
         {
-            while (_forms.Count <= which) Shuffle();
+            while (_forms.Count <= which) Shuffle(_forms, LandMaker.Half, First, "round");
             return (Rng.For(seed, $"land {which}").NextULong(), _forms[which]);
         }
     }
 
-    /// <summary>All forms once more, in another order.</summary>
-    private void Shuffle()
+    /// <summary>All forms of a depth once more, in another order.</summary>
+    private void Shuffle(List<Form> order, Form[] all, Form[] first, string round)
     {
-        Rng rng = Rng.For(seed, $"round {_forms.Count / LandMaker.Forms}");
-        List<Form> left = [.. Enum.GetValues<Form>()];
-        for (int k = 0; k < LandMaker.Forms; k++)
+        Rng rng = Rng.For(seed, $"{round} {order.Count / all.Length}");
+        List<Form> left = [.. all];
+        for (int k = 0; k < all.Length; k++)
         {
-            Form[] may = _forms.Count == 0 ? First : [.. left.Where(f => _forms.LastIndexOf(f) is var last && (last < 0 || _forms.Count - last > Between))];
+            Form[] may = order.Count == 0 ? first : [.. left.Where(f => order.LastIndexOf(f) is var last && (last < 0 || order.Count - last > Between))];
             Form next = may[rng.Next(may.Length)];
             left.Remove(next);
-            _forms.Add(next);
+            order.Add(next);
         }
     }
 }

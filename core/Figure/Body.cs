@@ -98,6 +98,10 @@ public sealed partial class Body
     public Vector2 Wanted { get; private set; }
     /// <summary>How whatever carries it moves by itself, and takes it along: fluid that runs, or something else that it stands on.</summary>
     public Vector3 Carried { get; private set; }
+    /// <summary>How it slides over whatever it stands on because something heavy draws it, in m/s. Set it before every step.</summary>
+    public Vector2 Drifts { get; set; }
+    /// <summary>How hard something with nothing in it would be drawn here, and which way, in m/s². Only for what hangs from it. Set it before every step.</summary>
+    public Vector3 Draws { get; set; }
     /// <summary>What it does itself: how fast it moves over whatever carries it.</summary>
     public Vector3 Own => Speed - Carried;
     /// <summary>Fluid takes it along, and it lets that happen.</summary>
@@ -212,6 +216,7 @@ public sealed partial class Body
     {
         Vector3 before = Carried;
         Carried = OnGround ? Taken(ground) : Vector3.Zero;
+        if (OnGround && Drifts != Vector2.Zero) Carried += new Vector3(Drifts.X, 0f, Drifts.Y);
         Swept = Stance == Stance.Stand && Wanted.LengthSquared() < 0.01f && _downFor <= 0f && new Vector2(Carried.X, Carried.Z).Length() > (Swept ? 1.1f : 1.6f) && Submerged + (Afloat ? 1f : 0f) > 0.05f;
         if (Carried == Vector3.Zero) return;
         // What drops away under it does not pull it down.

@@ -13,6 +13,8 @@ public struct Order
     public float Pour;
     public Vector3 From, Speed;
     public float Seconds;
+    /// <summary>How hard something heavy draws the stream aside on its way, along x and z, in m/s². Nothing above.</summary>
+    public Vector2 Bent;
     /// <summary>How hard they draw, 0 to 1, from which place or out of which sinker (-1 for none), and where their hands are.</summary>
     public float Draw;
     public Vector3 Source;
@@ -312,6 +314,8 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
     {
         Sinkers sinkers = land.Sinkers;
         if (_losses.Count > 0) Part();
+        // Whoever is somewhere draws what is light, by what is in them.
+        if (_now.Tall > 0f) land.Weigh(_now.At, (float)land.Grid.CubicMetresOf(_carried));
         if (_shuts > 0) _shuts--;
         else if (_now.Catches) land.Flights.Catchers.Add(this);
         if (_now.Rides >= 0) sinkers.Ride(_now.Rides, _carried, _now.Off);
@@ -320,10 +324,11 @@ public sealed partial class Exchange(Land land, IShows? shows = null, float most
             long units = Math.Min(land.PerStep(_now.Pour * Vessel.PourRate), _carried);
             var (speed, split) = _now.Streams();
             float seconds = _now.Hand is Piece.Fork or Piece.Spout ? 2f : _now.Seconds;
+            Vector2 bent = _now.Hand == Piece.Spout ? default : _now.Bent;
             void Stream(int rope, Vector3 along, long part)
             {
-                land.Flights.Throw(_now.From, along, Spreads, part);
-                shows?.Rope(rope, _now.From, along, _now.Pour * Vessel.PourRate * Shown * ((float)part / Math.Max(1L, units)), seconds);
+                land.Flights.Throw(_now.From, along, Spreads, part, bent: bent);
+                shows?.Rope(rope, _now.From, along, _now.Pour * Vessel.PourRate * Shown * ((float)part / Math.Max(1L, units)), seconds, bent);
             }
             long second = split == default ? 0 : units / 2;
             Stream(0, speed + split, units - second);

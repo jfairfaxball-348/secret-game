@@ -82,6 +82,7 @@ public sealed partial class Cord
             var stir = new Vector3(MathF.Sin(_time * 1.7f + along * 4.2f) + 0.5f * MathF.Sin(_time * 3.9f - along * 7f), 0f, MathF.Cos(_time * 1.3f + along * 3.6f) + 0.5f * MathF.Sin(_time * 3.1f + along * 6f));
             speed += (air + stir * (0.55f * (1f - _taut) * (1f - 0.7f * w)) - speed) * holds;
             speed += new Vector3((leaves.X - At[i].X) * held, rises, (leaves.Z - At[i].Z) * held) * Dt;
+            if (body.Draws != Vector3.Zero) speed += new Vector3(body.Draws.X, 0f, body.Draws.Z) * ((0.5f + 2.5f * stands) * along * Dt);
             if (_hum > 0.02f) speed += pose.Fronts[(int)Bone.Chest] * (_hum * _taut * 60f * MathF.Sin(MathF.PI * along) * MathF.Sin(_time * 150f) * Dt);
             float fast = speed.Length();
             if (fast > 90f) speed *= 90f / fast;

@@ -34,7 +34,13 @@ public sealed partial class FlowGrid
         {
             if (Brink == null) RefreshRim();
             else CarryEddies();
-            if (part == 0 && _presses.Count + _stands.Count > 0) felt = ApplyPresses();
+            if (Leans > 0f)
+            {
+                felt = ApplyLean();
+                Raised.Clear();
+                AddPresses();
+            }
+            else if (part == 0 && _presses.Count + _stands.Count > 0) felt = ApplyPresses();
             MeasureSpeed();
             StillLips();
             Accelerate(felt);
@@ -48,6 +54,7 @@ public sealed partial class FlowGrid
         }
         _presses.Clear();
         _stands.Clear();
+        _held.Clear();
         if (wear) WearGround();
         CarryGround();
         Steps++;
@@ -197,6 +204,12 @@ public sealed partial class FlowGrid
     private float[] ApplyPresses()
     {
         Ground.CopyTo(_felt, 0);
+        AddPresses();
+        return _felt;
+    }
+
+    private void AddPresses()
+    {
         foreach (var (patch, metres) in _presses)
             for (int y = patch.Y0; y <= patch.Y1; y++)
                 for (int x = patch.X0; x <= patch.X1; x++) _felt[At(x, y)] += metres * patch.Cone(x, y);
@@ -206,13 +219,12 @@ public sealed partial class FlowGrid
             for (int y = patch.Y0; y <= patch.Y1; y++)
                 for (int x = patch.X0; x <= patch.X1; x++)
                 {
-                    float off = patch.Away(x, y) - radius, high = top - MathF.Max(off, 0f) * steep;
+                    float off = patch.Away(x, y) - radius, high = top - MathF.Max(off, 0f) * steep - LeanAt(x, y);
                     int i = At(x, y);
                     if (off >= 1.5f || high <= _felt[i]) continue;
                     Raised.Add((i, high - _felt[i]));
                     _felt[i] = high;
                 }
-        return _felt;
     }
 
     private void RefreshRim()

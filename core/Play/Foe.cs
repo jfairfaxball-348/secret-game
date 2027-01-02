@@ -5,7 +5,8 @@ using SecretGame.Core.Util;
 
 namespace SecretGame.Core.Play;
 
-public enum Kind { Ewer, Toller, Moult, Sounder }
+/// <summary>Who they are. The first four belong to Half, the others to Quarter. Saved by number, so new ones come last.</summary>
+public enum Kind { Ewer, Toller, Moult, Sounder, Swarf, Gemel, Ladle, Quern, Orrery }
 
 /// <summary>What one of them is about.</summary>
 public enum Mood
@@ -164,10 +165,23 @@ public abstract partial class Foe
         Weight += (Exchange.Weight - Weight) * 0.12f;
         Before = Tip;
         Drinking = 0f;
+        if (fray.Lodes.Any) Lean(fray.Lodes);
         Move(fray);
         Hold(Dt);
         Want();
     }
+
+    /// <summary>Lower down it is drawn to whatever is heavier than it is, like everybody there. Whoever empties it takes it in tow.</summary>
+    private void Lean(Lodes lodes)
+    {
+        if (!There || Mood == Mood.Sleeps || Drops || Firm) return;
+        Vector3 pull = lodes.On(Middle, Bulk.Speed, Exchange.Content, Wide, Which);
+        if (Bulk.OnGround) Bulk.Aside(Lodes.Drift(pull, Weight, Ground, Bulk.At) * Dt);
+        else Bulk.Shove(pull * new Vector3(1f, 0.3f, 1f) * Dt);
+    }
+
+    /// <summary>Nothing draws it away from where it is.</summary>
+    protected virtual bool Firm => false;
 
     protected virtual void Move(Fray fray)
     {

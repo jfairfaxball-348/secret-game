@@ -23,7 +23,9 @@ public sealed class Wayfarer
     public Playing Play { get; }
     public Shard Shard { get; private set; }
     public int Which { get; private set; }
+    /// <summary>Whether people get up on the lands. They are all lands of Half, also with the first of the great ones broken, as in the books from before there were others.</summary>
     public bool Opened { get; init; }
+    private Progress Went => Opened ? new(1, int.MaxValue, int.MaxValue, true) : default;
     public Strand Strand => Play.Fray.Strand;
     /// <summary>Whether those who would fight are there too.</summary>
     public bool Peace { get; init; } = true;
@@ -43,7 +45,7 @@ public sealed class Wayfarer
     /// <summary>One of the three lands below, as whoever falls sees it while there is still time to choose, or null if that way leads back to where somebody has been. It is there to be looked at.</summary>
     public Shard? Ahead(int side)
     {
-        var offers = Destinations.Choose(_voyage, Past, Shard.Seed, Which, Opened, Voyage.FirstOffer, Strand.Way);
+        var offers = Destinations.Choose(_voyage, Past, Shard.Seed, Which, Went, Strand.Way);
         if (offers.Earlier(side) != null || side == 1 && offers.Sounding) return null;
         var (number, form) = _voyage.Below(Which, side);
         return _ahead.TryGetValue(number, out Shard? made) ? made : _ahead[number] = LandMaker.Make(number, form);
@@ -66,7 +68,7 @@ public sealed class Wayfarer
             w.Write(v.Seed);
             w.Write((int)v.Form);
             w.Write(v.Left);
-            w.Write(v.Below);
+            w.Write(v.Depth == Depth.Quarter);
             w.Write(file.Length);
             w.Write(file);
         }
@@ -79,16 +81,16 @@ public sealed class Wayfarer
         var lands = new (Visit, Place)[r.ReadInt32()];
         for (int i = 0; i < lands.Length; i++)
         {
-            var visit = new Visit(new Guid(i + 1, 0, 0, new byte[8]), r.ReadUInt64(), (Form)r.ReadInt32(), r.ReadInt32(), 0, r.ReadBoolean());
+            var visit = new Visit(new Guid(i + 1, 0, 0, new byte[8]), r.ReadUInt64(), (Form)r.ReadInt32(), r.ReadInt32(), 0, r.ReadBoolean() ? Depth.Quarter : Depth.Half);
             Place place = JourneyFile.ReadPlace(r.ReadBytes(r.ReadInt32()));
             lands[i] = (visit with { Sites = place.Shard.Land.Remains.Count }, place);
         }
         return (strand, lands);
     }
 
-    private void Keep(ulong seed, Form form, int which, Place place, bool below)
+    private void Keep(ulong seed, Form form, int which, Place place, Depth depth)
     {
-        var visit = new Visit(new Guid(++_written, 0, 0, new byte[8]), seed, form, which, place.Shard.Land.Remains.Count, below, Hour);
+        var visit = new Visit(new Guid(++_written, 0, 0, new byte[8]), seed, form, which, place.Shard.Land.Remains.Count, depth, Hour);
         _files[visit.Id] = JourneyFile.WritePlace(place);
         Past = [.. Past.Where(p => p.Seed != seed), visit];
     }
@@ -105,11 +107,11 @@ public sealed class Wayfarer
     {
         ulong from = Shard.Seed;
         Play.Fray.Depart();
-        Keep(from, Shard.Form, Which, Place.Take(Shard, Play.Fray, false), Opened);
+        Keep(from, Shard.Form, Which, Place.Take(Shard, Play.Fray, false), Went.Depth);
         Hour += Away.Fall;
         Strand.Left(from);
         Turn();
-        var offers = Destinations.Choose(_voyage, Past, from, Which, Opened, Voyage.FirstOffer, Strand.Way);
+        var offers = Destinations.Choose(_voyage, Past, from, Which, Went, Strand.Way);
         var dive = new Dive(Voyage.Air(from), _voyage.Distance(Which), Play.Exchange);
         while (!dive.Done) dive.Step(Diver.Decide(dive, side));
         Visit? earlier = offers.Earlier(dive.Near);
@@ -152,7 +154,7 @@ public sealed class Wayfarer
         foreach (var (seed, place) in fresh)
         {
             Visit was = Past.First(p => p.Seed == seed);
-            Keep(seed, was.Form, was.Left, place, was.Below);
+            Keep(seed, was.Form, was.Left, place, was.Depth);
         }
         Strand.Renew(seen);
         Turned = System.Diagnostics.Stopwatch.GetElapsedTime(began);

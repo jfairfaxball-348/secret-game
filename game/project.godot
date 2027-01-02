@@ -87,6 +87,10 @@ glow_tint={
 "type": "vec3",
 "value": Vector3(0.2, 0.2, 0.2)
 }
+sky_bends={
+"type": "float",
+"value": 0.0
+}
 moment={
 "type": "float",
 "value": 0.0

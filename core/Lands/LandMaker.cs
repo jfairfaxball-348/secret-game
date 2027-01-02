@@ -13,7 +13,11 @@ public static class LandMaker
     /// <summary>For how long everything has been running when somebody comes, in seconds.</summary>
     public const float History = 14f;
 
-    public static int Forms { get; } = Enum.GetValues<Form>().Length;
+    /// <summary>What lands there are in each depth. The numbers of all journeys go by these, so nothing may be added to the first.</summary>
+    public static readonly Form[] Half = [.. Enumerable.Range(0, (int)Form.Fen + 1).Select(i => (Form)i)];
+    public static readonly Form[] Quarter = [Form.Rings, Form.Poles, Form.Pocks, Form.Anvil, Form.Rift, Form.Knolls, Form.Whorl];
+    public static int Forms => Half.Length;
+    public static Depth DepthOf(Form form) => form <= Form.Fen ? Depth.Half : Depth.Quarter;
 
     /// <summary>"made" for whatever a number makes, or the name of a form for one of that. Nothing for any other name.</summary>
     public static Shard? Named(string name, ulong seed) => name == "made" ? Make(seed) : Enum.TryParse(name, true, out Form form) ? Make(seed, form) : null;
@@ -52,6 +56,7 @@ public static class LandMaker
         plan.Rock.Lay(grid.Layers.Hardness, Rng.For(seed, $"stack {attempt}"));
         Ground(canvas, plan, frame, grid.Layers.Hardness, noise);
         var works = new Works(canvas, Rng.For(seed, $"works {attempt}"), noise + 60);
+        foreach (var (at, radius, rate) in plan.Drains) canvas.Drains.Add((frame.Out(at), radius, rate));
         foreach (Pool pool in plan.Pools) canvas.Fill(frame.Out(pool.At), pool.Reach, pool.Level);
         foreach (River river in plan.Rivers)
         {
@@ -69,11 +74,12 @@ public static class LandMaker
             canvas.Brim(line, 4f);
             works.Runs.Add((line, bed));
         }
+        foreach (var (at, holds, full) in plan.Anchors) works.Anchor(frame.Out(at), holds, full);
         works.Fill(plan.Fits, 3 + rng.Next(3));
         Harden(canvas, plan, noise);
 
         grid.SetGround((x, y) => canvas.High[y * Canvas.Size + x]);
-        var land = new Land(grid);
+        var land = new Land(grid) { Leans = DepthOf(form) == Depth.Quarter ? 1f : 0f };
         for (int y = 0; y < Canvas.Size; y++)
             for (int x = 0; x < Canvas.Size; x++)
             {
@@ -274,7 +280,9 @@ public sealed class Shard(Land land, ulong seed, Form form, int tries)
     public float Facing { get; internal set; }
     /// <summary>Who lies where in its ground. The first of these is met first.</summary>
     public IReadOnlyList<Haunts.Haunt> Haunts { get; internal set; } = [];
-    public bool Sounding => Haunts.Count == 1 && Haunts[0].Who is [(Kind.Sounder, _, _)];
+    public Depth Depth => LandMaker.DepthOf(Form);
+    /// <summary>Whether it belongs to one of the great ones.</summary>
+    public bool Sounding => Haunts.Count == 1 && Haunts[0].Who is [(Kind.Sounder or Kind.Orrery, _, _)];
     public Verdict Verdict { get; internal set; }
     /// <summary>The most of it that may be under fluid.</summary>
     internal float MostWet { get; set; }

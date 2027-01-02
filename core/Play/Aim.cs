@@ -34,6 +34,10 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
     public int Onto { get; private set; } = -1;
     public int Out { get; private set; } = -1;
     public Vector3 Speed { get; private set; }
+    /// <summary>How hard it is drawn aside on its way, along x and z, in m/s². It leaves straight ahead and bends to where it is meant to go. Nothing above, where nothing leans.</summary>
+    public Vector2 Bent { get; private set; }
+    /// <summary>All that is heavy round about, where that matters. Set it before every step.</summary>
+    internal Lodes? Lodes { get; set; }
     /// <summary>When something in the air will catch it. More than it needs to come down, if nothing will.</summary>
     public float Seconds { get; private set; }
 
@@ -44,8 +48,11 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
 
     public void Begin() => (_pours, _draws, _swollen, Strength, Into, Onto, Of, Out, Found) = (false, false, Begins, 0f, -1, -1, -1, -1, false);
 
+    /// <summary>How far aside something may be, in radians. Where weight leans a stream finds what is heavy by itself, and much further round.</summary>
+    private float Aside(float usual, float much) => Lodes is { Any: true } ? usual + 0.62f * Math.Clamp(much / 24f, 0f, 1f) : usual;
+
     /// <summary>Whoever is most in front of somebody and no further away than that, or -1. If they have turned to one on purpose it can only be that one.</summary>
-    private int Toward(Vector2 at, Vector2 ahead, float aside, float far, int heeds, int before, bool full, out Other best)
+    private int Toward(Vector2 at, Vector2 ahead, float usual, float far, int heeds, int before, bool full, out Other best)
     {
         best = default;
         int found = -1;
@@ -53,6 +60,7 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
         foreach (Other one in others)
         {
             if (heeds >= 0 && one.Which != heeds || full && one.Exchange.Content < fight.Nothing) continue;
+            float aside = Aside(usual, one.Exchange.Content);
             Vector2 to = new Vector2(one.At.X, one.At.Z) - at;
             float away = to.Length();
             if (away > far + one.Wide) continue;
@@ -98,15 +106,40 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
     public void Pour(Body body, Vector3 hand, float asked, int rides, int heeds)
     {
         _steps++;
-        if (asked <= 0f) { (_pours, _swollen, Strength, Into, Onto) = (false, Begins, 0f, -1, -1); return; }
+        if (asked <= 0f) { (_pours, _swollen, Strength, Into, Onto, Bent) = (false, Begins, 0f, -1, -1, default); return; }
         _swollen = MathF.Min(1f, _swollen + (1f - Begins) * Body.StepSeconds / Swells);
         Strength = MathF.Min(asked, _swollen);
         if (!_pours || _steps % 4 == 0) Choose(body, hand, rides, heeds);
         Vector3 wanted = Launch(hand, Place, _arc);
+        Vector2 bent = Lodes is { Any: true } lodes ? Bends(body, hand, lodes, ref wanted) : default;
         // It swings over from one place to the next.
-        Speed = _pours ? Vector3.Lerp(Speed, wanted, 1f - MathF.Exp(-Body.StepSeconds / 0.07f)) : wanted;
+        float swings = 1f - MathF.Exp(-Body.StepSeconds / 0.07f);
+        Speed = _pours ? Vector3.Lerp(Speed, wanted, swings) : wanted;
+        if (bent != default || Bent != default) Bent = _pours ? Vector2.Lerp(Bent, bent, swings) : bent;
         _pours = true;
         Seconds = Caught(hand);
+    }
+
+    /// <summary>
+    /// Lower down it goes straight ahead at first, and then round to whatever it is meant for. If it is meant for nothing it leans towards what is heavy near the place where it would come down.
+    /// </summary>
+    private Vector2 Bends(Body body, Vector3 hand, Lodes lodes, ref Vector3 speed)
+    {
+        float takes = Falls(hand.Y, speed.Y, Place.Y);
+        if (takes < 0.1f) return default;
+        Vector2 off = new Vector2(speed.X, speed.Z) * takes, bend;
+        if (Into >= 0 || Onto >= 0) bend = Leaning.Bend(off - body.Ahead * off.Length(), takes);
+        else
+        {
+            const float lazy = 0.8f, most = 9f;
+            Vector3 pull = lodes.On(Place + new Vector3(0f, 1f, 0f), default, 0f, 0f, Fray.Player) * lazy;
+            bend = new Vector2(pull.X, pull.Z);
+            if (bend.Length() is var hard && hard > most) bend *= most / hard;
+            off += 0.5f * takes * takes * bend;
+        }
+        off = (off - 0.5f * takes * takes * bend) / takes;
+        speed = new Vector3(off.X, speed.Y, off.Y);
+        return bend;
     }
 
     private void Choose(Body body, Vector3 hand, int rides, int heeds)
@@ -179,7 +212,7 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
     /// <summary>The sinker that is most in front of somebody, of those that will do, or -1. The one they had before counts a little more than others.</summary>
     /// <param name="aside">How far to the side it may be, in radians.</param>
     /// <param name="draws">Whether they want something out of it. If not, it must have room.</param>
-    private int Faced(Vector2 at, Vector2 ahead, float aside, float far, int rides, int before, float hand, bool draws, out SeenSinker best)
+    private int Faced(Vector2 at, Vector2 ahead, float usual, float far, int rides, int before, float hand, bool draws, out SeenSinker best)
     {
         int found = -1;
         float least = 1f;
@@ -187,7 +220,7 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
         foreach (var (k, s) in ground.Around)
         {
             Vector2 to = new Vector2(s.At.X, s.At.Z) - at;
-            float away = to.Length();
+            float away = to.Length(), aside = Aside(usual, ground.Land.HeldAt(k, s.Full));
             if (k == rides || away > far + s.Radius || !(draws ? s.Full > 0.004f && MathF.Abs(s.Top - hand) < Lower : s.Full < 0.999f && s.Top < hand + 7f)) continue;
             float turn = MathF.Abs(MathF.Atan2(to.X * ahead.Y - to.Y * ahead.X, Vector2.Dot(to, ahead)));
             // Close by it takes up more room.
@@ -219,6 +252,7 @@ public sealed partial class Aim(Footing ground, List<Other> others, FightTuning 
         {
             at += speed * dt;
             speed.Y -= Flights.Pull * dt;
+            if (Bent != default) speed += new Vector3(Bent.X, 0f, Bent.Y) * dt;
             foreach (Other one in others)
             {
                 Vector3 off = at - one.At - one.Speed * (i * dt);

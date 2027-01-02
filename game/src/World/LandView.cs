@@ -87,6 +87,8 @@ public sealed partial class LandView : Node3D, IShows
     private readonly RimFalls _falls;
     private readonly SprayView _spray;
     private readonly Cataracts _cataracts;
+    /// <summary>What lies about where weight leans towards weight, and shows it.</summary>
+    public Filings Filings { get; }
 
     /// <summary>Whatever somebody pours, what they draw into each hand, then what runs over a full sinker, and last what a script pours.</summary>
     private readonly Stream[] _ropes = new Stream[Exchange.Ropes + 2];
@@ -231,6 +233,7 @@ public sealed partial class LandView : Node3D, IShows
         AddChild(_spray = new SprayView(staged, droplets));
         AddChild(_cataracts = new Cataracts(staged, columns));
         for (int i = 0; i < _ropes.Length; i++) AddChild(_ropes[i] = new Stream(land, ropes[i]));
+        AddChild(Filings = new Filings(this, heavens));
         SetMeshSquares(2 * (_grid.Width - 1));
         Bind();
         Rehearse();
@@ -268,7 +271,8 @@ public sealed partial class LandView : Node3D, IShows
         _pouring = true;
     }
 
-    void IShows.Rope(int which, System.Numerics.Vector3 from, System.Numerics.Vector3 speed, float flow, float seconds) => _ropes[which].Pour(from.Out(), speed.Out(), flow, seconds);
+    void IShows.Rope(int which, System.Numerics.Vector3 from, System.Numerics.Vector3 speed, float flow, float seconds, System.Numerics.Vector2 bent) =>
+        _ropes[which].Pour(from.Out(), speed.Out(), flow, seconds, new Vector2(bent.X, bent.Y));
 
     void IShows.Splash(System.Numerics.Vector2 at, float radius, float hard, int many) => _spray.Splash(at.Out(), radius, hard, many);
 
@@ -323,7 +327,7 @@ public sealed partial class LandView : Node3D, IShows
     /// <summary>Whether it is seen from so far that somebody else draws what falls from it and on it.</summary>
     public bool Distant
     {
-        set => _falls.Visible = _spray.Visible = _cataracts.Visible = !value;
+        set => _falls.Visible = _spray.Visible = _cataracts.Visible = Filings.Visible = !value;
     }
 
     /// <summary>Lets the fluid know somebody by this picture. See likeness.gdshaderinc.</summary>

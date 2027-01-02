@@ -13,8 +13,8 @@ public sealed class Vista
 {
     public const int Size = 128;
     public readonly ulong Seed;
-    /// <summary>Which of the two lights it lies in.</summary>
-    public readonly bool Below;
+    /// <summary>In which light it lies.</summary>
+    public readonly Depth Depth;
     /// <summary>Row by row: how high the ground is, how deep the fluid, and how far inside the edge it is. The last is two in one: whole 64ths of a metre by which the layers are
     /// bent, and in what is left of it how much sun there is, up to 0.98.</summary>
     public readonly Vector4[] Cells = new Vector4[Size * Size];
@@ -28,9 +28,9 @@ public sealed class Vista
     public readonly Hearth[] Hearths;
 
     /// <param name="sun">Towards the light.</param>
-    public Vista(Land land, ulong seed, bool below, Vector3 sun, Hearth[]? hearths = null)
+    public Vista(Land land, ulong seed, Depth depth, Vector3 sun, Hearth[]? hearths = null)
     {
-        (Seed, Below, Wide, Hearths) = (seed, below, land.Wide, hearths ?? []);
+        (Seed, Depth, Wide, Hearths) = (seed, depth, land.Wide, hearths ?? []);
         FlowGrid g = land.Grid;
         if (g.Width != 2 * Size || g.Height != 2 * Size || g.Brink == null) throw new ArgumentException("Only whole lands are seen from far away.");
         double sum = 0;

@@ -290,7 +290,7 @@ public class AwayTests
     {
         var here = Saved.Take(new Shard(p.Land, 22, Form.Fen, 1), p.Fray, true);
         var j = new Journey(1, 7, 22, Form.Fen, 0, Passage.Here, p.Seconds, [], [], here, FootingTime.Take(p.Seen, 0.021, false, p.Land.Grid.Steps, new()), null, p.Fray.Origin.Save(),
-            Opened: true, Below: true, Strand: strand);
+            Went: new(1, Peopled: true), Depth: Depth.Quarter, Strand: strand);
         return JourneyFile.Read(JourneyFile.Write(j, 18));
     }
 

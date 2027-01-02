@@ -70,7 +70,7 @@ public sealed record Homecoming(Journey Journey, Sight[] Sights, Greeting? Greet
         // In the middle of a jump they come down where they are, and over an edge where they last stood.
         if (!land.Has(feet.X, feet.Y)) feet = shard.Start;
         // Once they have been seen anywhere, they may come here as well.
-        if (j.Opened) fray.Silts.Wake();
+        if (j.Went.Peopled) fray.Silts.Wake();
         var before = fray.Silts.Banks.Select(b => new Was(b.Home, b.Life, b.Sings, b.Built, b.Works?.Sown ?? 0f)).ToArray();
         float[] ground = [.. land.Grid.Ground], depth = [.. land.Grid.Depth];
         var place = new Place(shard, Fields.Write(s => fray.Keep(s, false)));

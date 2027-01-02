@@ -73,7 +73,7 @@ public sealed partial class PlayScene : Node3D
         _first = Task.Run(First);
         if (Travels) Crossing = new Crossing(options.Seed, Heavens.Towards, options.Book, options.Has("pulse"),
             options.Has("sounding") && !options.Opening, options.Has("strand") ? options.Text("strand", "") : null, options.Whole("on", -1),
-            TimeSpan.FromHours(Math.Clamp(options.Number("ahead", 0f), -1e6f, 1e6f)));
+            TimeSpan.FromHours(Math.Clamp(options.Number("ahead", 0f), -1e6f, 1e6f)), options.Has("below") ? Math.Clamp(options.Whole("below", 1), 1, 2) : 0);
         _view = options.Numbers("view");
         _side = options.Numbers("side");
         _near = options.Text("near", "").Split('/', StringSplitOptions.RemoveEmptyEntries)
@@ -91,10 +91,10 @@ public sealed partial class PlayScene : Node3D
         if (Named == "court") return (null, new Staged(BankHand.Court(_options.Seed, 256), Heavens.Towards));
         if (Named == "pools") return (null, new Staged(BankHand.Pools(), Heavens.Towards, Staged.Falls));
         if (Named == "trough") return (null, new Staged(BankHand.Trough(1.1f, 256, 256), Heavens.Towards, Staged.Falls));
-        if (Named == "sounding")
+        if (Named is "sounding" or "moons")
         {
-            Shard bowl = Sounding.Make(_options.Seed);
-            return (bowl, new Staged(bowl.Land, Heavens.Towards, Staged.Falls));
+            Shard great = Sounding.Make(_options.Seed, Named == "moons" ? Depth.Quarter : Depth.Half);
+            return (great, new Staged(great.Land, Heavens.Towards, Staged.Falls));
         }
         FlowSettings settings = new FlowSettings().Changed(_options.Text("set", ""));
         if (_options.Has("load")) return (null, new Staged(LandFile.Read(System.IO.File.ReadAllBytes(_options.Text("load", "")), settings), Heavens.Towards));
@@ -139,7 +139,10 @@ public sealed partial class PlayScene : Node3D
         Loading.Done("its look");
         var sinkers = new SinkerView(View, Heavens);
         View.AddChild(sinkers);
-        Palette.Half.Tint(_shard?.Seed);
+        // A single land from further down has its own light from the first picture on.
+        Palette light = Palette.At(_shard?.Depth ?? Depth.Half);
+        if (light != Palette.Half) light.Apply();
+        light.Tint(_shard?.Seed);
         Loading.Done("what stands on it");
         AddChild(_camera = new Camera3D { Fov = _options.Number("fov", 42f), Far = 1200f });
         if (sketch != null)
@@ -147,6 +150,7 @@ public sealed partial class PlayScene : Node3D
             var exchange = new Exchange(View.Land, View);
             exchange.Carry(_options.Number("weight", 0.5f));
             fray = new Fray(View.Land, View.Seen, new Somebody(View.Seen, exchange, seed: _options.Seed), null, _options.Seed);
+            View.Filings.Lodes = fray.Lodes;
             Others(fray);
             var hints = new Hints(Controls, sketch) { Shows = !alone || timed || _options.Has("hints") || _options.Opening };
             AddChild(Player = new Player(View, Heavens, Controls, fray, _camera, hints, Travels));

@@ -16,6 +16,8 @@ public static class Away
     public const double Most = 366 * 24;
     /// <summary>Whoever was away for so long gets a gentler welcome.</summary>
     public const double Long = 72;
+    /// <summary>Time is not the same all the way down. Whoever comes back to the lands above for the first time finds that at least so many hours have gone by there.</summary>
+    public const double Ages = 400;
 
     /// <summary>The hours between two moments by the clock on the wall. Somebody may have set that back, or far forward, or it may have been wrong all along. Then it is nothing, or a year at most.</summary>
     public static double Between(DateTime then, DateTime now) => then == default || now <= then ? 0 : Math.Min((now - then).TotalHours, Most);

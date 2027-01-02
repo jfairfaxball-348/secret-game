@@ -145,6 +145,7 @@ public sealed partial class Somebody
         Body.Weight -= lost;
         Ground.Look(Body.At);
         Hang(lost);
+        Lean();
         int stood = Rides;
         Body.Step(wish, Ground);
         Learn(wish);
@@ -303,6 +304,22 @@ public sealed partial class Somebody
         if (up > 0 && Pouring > 0 && Slope.Has(Gift.Hoist)) up *= 1.36f;
         Body.Shove(Vector3.Zero, new Vector3(0f, up, 0f));
         Hoisted = Math.Clamp(up / (plain * Body.StepSeconds), 0f, 1f);
+    }
+
+    /// <summary>All that is heavy round about, where that matters.</summary>
+    internal Lodes? Lodes { get; set; }
+
+    /// <summary>Lower down weight leans towards weight. In the air whoever is light flies to whatever is heavy, and on the ground their feet slide a little.</summary>
+    private void Lean()
+    {
+        (Body.Drifts, Body.Draws) = (Vector2.Zero, Vector3.Zero);
+        if (Lodes is not { Any: true } lodes || Body.Stance == Stance.Cast) return;
+        Vector3 middle = Body.At + new Vector3(0f, 0.9f, 0f);
+        Body.Draws = lodes.On(middle, Vector3.Zero, 0f, Wide, Fray.Player);
+        Vector3 pull = lodes.On(middle, Body.Speed, Exchange.Content, Wide, Fray.Player);
+        if (Body.OnGround) Body.Drifts = Lodes.Drift(pull, Body.Weight, Ground, Body.At);
+        // Less of it down than along, or nobody could jump any more.
+        else Body.Shove(Vector3.Zero, pull * new Vector3(1f, 0.55f, 1f) * Dt);
     }
 
     /// <summary>
@@ -494,6 +511,7 @@ public sealed partial class Somebody
         // Out of the hand, as soon as that is raised.
         Piece hand = (wish.Held & Deeds.Gear) != 0 ? Practice.Hand : Piece.None;
         int stage = Practice.Stage(hand);
+        _aim.Lodes = Lodes;
         _aim.Pour(Body, right, _pours > 0.5f && Exchange.Weight > 0f ? wish.Pour : 0f, Rides, Heeds);
         float asked = _draws > 0.35f ? wish.Draw : 0f;
         if (hand == Piece.Wick && asked > 0f) _aim.Behind(Body, stage);
@@ -504,7 +522,7 @@ public sealed partial class Somebody
         {
             Hand = hand, Stage = stage,
             Pour = Pouring * (1f + 0.17f * Practice.Ease(Use.Pour) + (Slope.Has(Gift.Pour) ? 0.21f : 0)),
-            From = right, Speed = _aim.Speed, Seconds = _aim.Seconds,
+            From = right, Speed = _aim.Speed, Seconds = _aim.Seconds, Bent = _aim.Bent, At = Body.At, Tall = Tall,
             Draw = (_aim.Out >= 0 ? Drawing * _fight.Drains * (Slope.Has(Gift.Siphon) ? 1.22f : 1f) : Drawing)
                 * (1f + 0.18f * Practice.Ease(Use.Draw) + (Slope.Has(Gift.Draw) ? 0.15f : 0)),
             Source = _aim.Source, Of = _aim.Of, HandL = left, HandR = right,

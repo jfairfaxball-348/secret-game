@@ -60,6 +60,8 @@ public sealed partial class Plumb
         }
         Out = MathF.Max(Out - 60f * Dt, Short);
         _speed.Y -= 14f * Dt;
+        // Where weight leans, this is the first to know.
+        if (body.Draws != Vector3.Zero) _speed += body.Draws * (1.5f * Dt);
         _speed += (carried * 0.85f - _speed) * (1f - MathF.Exp(-2.4f * Dt));
         Vector3 at = At + _speed * Dt, line = at - from;
         float long_ = line.Length();

@@ -36,6 +36,12 @@ public sealed class Land
     public long RainedUnits { get; internal set; }
     public long RainedSiltUnits { get; internal set; }
 
+    /// <summary>How strongly weight leans towards weight here (see FlowGrid.Lean.cs). 0 above, 1 in the second depth.</summary>
+    public float Leans { get => Grid.Leans; set => Grid.Leans = value; }
+
+    /// <summary>Who is here, where, and with how much in them, in m³, during this step only. Nobody asks on a land where nothing leans.</summary>
+    public readonly List<(Vector3 At, float Much)> Laden = [];
+
     public Land(FlowGrid grid)
     {
         Grid = grid;
@@ -104,6 +110,14 @@ public sealed class Land
         Grid.Dent(CellX(x), CellY(y), Cells(0.75f * radius), digs * (float)Grid.CubicMetresOf(units) * hard * hard / (1f + deep * deep), breaks: false);
     }
 
+    /// <summary>Somebody is there during the next step, with so much in them, in m³. Where weight leans, it leans towards them.</summary>
+    public void Weigh(Vector3 at, float much)
+    {
+        if (Leans <= 0f || much <= 0f) return;
+        Laden.Add((at, much));
+        Grid.Weigh(CellX(at.X), CellY(at.Z), much);
+    }
+
     /// <summary>Something stands in the fluid there during the next step, and is this high at its top.</summary>
     public void Stand(float x, float y, float radius, float top) => Grid.Stand(CellX(x), CellY(y), Cells(radius), top);
 
@@ -144,6 +158,7 @@ public sealed class Land
         Sinkers.Block();
         Grid.Step();
         Sinkers.Step();
+        Laden.Clear();
     }
 
     /// <summary>So much begins to come down there from far above. Whatever is in the way gets it.</summary>
@@ -182,6 +197,7 @@ public sealed class Land
             Mix((ulong)RainedUnits);
             Mix((ulong)RainedSiltUnits);
         }
+        if (Leans > 0f) Mix(BitConverter.SingleToUInt32Bits(Leans));
         return h;
     }
 }

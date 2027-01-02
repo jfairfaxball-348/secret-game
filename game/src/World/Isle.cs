@@ -45,7 +45,7 @@ internal sealed partial class Isle : Node3D
         _broken.Update(_stone);
         _bands.SetData(Core.Flow.Layers.Bands, 1, false, Image.Format.Rgf, MemoryMarshal.AsBytes(vista.Bands.AsSpan()));
         _layers.Update(_bands);
-        var (bone, slate, dust) = Palette.At(vista.Below).Shade(vista.Seed);
+        var (bone, slate, dust) = Palette.At(vista.Depth).Shade(vista.Seed);
         foreach (ShaderMaterial look in new[] { _top, _side })
         {
             look.SetShaderParameter(Soft, bone);

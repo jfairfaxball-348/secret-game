@@ -48,6 +48,8 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
     private float _time, _began = -9f, _fallen;
 
     public Origin Origin { get; } = new();
+    /// <summary>All that is heavy here, where weight leans towards weight.</summary>
+    public Lodes Lodes { get; } = new();
     public Silts Silts { get; private set; } = new();
     public Somebody Who => who;
     public FightTuning Tuning => _t;
@@ -186,8 +188,9 @@ public sealed partial class Fray(Land land, SeenLand seen, Somebody who, FightTu
         }
         // The last halted step clears the timer but keeps the preceding order.
         bool freshOrder = who.Halts <= 0;
+        Lodes.Find(this, seen);
+        who.Lodes = Lodes;
         who.Step(outside);
-        if (Guardian?.Phase == Measure.Still) Silts.Wake();
         Silts.Step(seen, who, freshOrder, land.Falls);
         if (Foes.Count == 0) return;
         Origin.Stir(this, seen, eye);

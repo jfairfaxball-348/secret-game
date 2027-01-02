@@ -22,7 +22,7 @@ public readonly record struct Placed(Work Work, Vector2 At, float Radius, float 
 /// Presses small machines into a land, each where there is room for it. They are the ones that worked on the <see cref="Flow.ToyLand"/>, made so that they fit into other places.
 /// Each looks for its place in many tries, does what it needs to the ground, and says what has to stand there.
 /// </summary>
-internal sealed class Works(Canvas canvas, Rng rng, uint noise)
+internal sealed partial class Works(Canvas canvas, Rng rng, uint noise)
 {
     public readonly List<Placed> All = [];
     public readonly List<Thing> Things = [];
@@ -47,7 +47,7 @@ internal sealed class Works(Canvas canvas, Rng rng, uint noise)
             (order[i], order[other]) = (order[other], order[i]);
         }
         // Two of those that need much room come first, or the small ones would take it from them everywhere.
-        Work[] large = [.. order.Where(w => w is Work.Tank or Work.Plug or Work.Winding or Work.Basins or Work.Mesa).Distinct().Take(2)];
+        Work[] large = [.. order.Where(w => w is Work.Tank or Work.Plug or Work.Winding or Work.Basins or Work.Mesa or Work.Held).Distinct().Take(2)];
         order = [.. large, .. order.Where(w => !large.Contains(w))];
         int made = 0;
         // Whoever finds no room at first may be content with less level ground, for they make it level where they stand.
@@ -72,14 +72,15 @@ internal sealed class Works(Canvas canvas, Rng rng, uint noise)
         Work.Basins => Basins(),
         Work.Stopper => Stopper(),
         Work.Lifts => Lifts(),
+        Work.Held => Held(),
         _ => Rafts(),
     };
 
     /// <summary>Looks for room, first for a large one and then for smaller ones.</summary>
-    private bool Sized(float largest, float smallest, float more, float steepest, float unevenMost, Action<Vector2, float, Site> press)
+    private bool Sized(float largest, float smallest, float more, float steepest, float unevenMost, Action<Vector2, float, Site> press, float steepAtLeast = 0f)
     {
         for (float size = largest; size >= smallest - 0.01f; size -= MathF.Max(0.2f * (largest - smallest), 0.5f))
-            if (Find(size + more, steepest, unevenMost) is var (at, site))
+            if (Find(size + more, steepest, unevenMost, steepAtLeast) is var (at, site))
             {
                 press(at, size, site);
                 return true;
@@ -87,7 +88,7 @@ internal sealed class Works(Canvas canvas, Rng rng, uint noise)
         return false;
     }
 
-    private (Vector2, Site)? Find(float radius, float steepest, float unevenMost)
+    private (Vector2, Site)? Find(float radius, float steepest, float unevenMost, float steepAtLeast = 0f)
     {
         (Vector2, Site)? best = null;
         float most = float.MinValue;
@@ -96,7 +97,7 @@ internal sealed class Works(Canvas canvas, Rng rng, uint noise)
             var at = new Vector2(_rng.Range(-46f, 46f), _rng.Range(-46f, 46f));
             float luck = _rng.NextFloat();
             if (canvas.Brink.At(at.X, at.Y) < radius + 0.8f || !Free(at, radius)) continue;
-            if (Look(at, radius) is not { } site || site.Steep > steepest * _modest || site.Uneven > unevenMost * _modest) continue;
+            if (Look(at, radius) is not { } site || site.Steep > steepest * _modest || site.Steep < steepAtLeast || site.Uneven > unevenMost * _modest) continue;
             float score = luck - 1.2f * site.Steep / steepest - site.Uneven / unevenMost;
             if (score > most) (most, best) = (score, (at, site));
         }

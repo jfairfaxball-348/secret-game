@@ -25,7 +25,7 @@ public class SounderTests
         Assert.True(p.Who.Slope.Total > 0);
         Assert.Equal(j.Here.People, Fields.Write(s => p.Fray.Keep(s, layout: Fray.WithSlope)));
         var voyage = new Voyage(j.Seed);
-        Assert.True(voyage.Offers(j.Departures, j.From, j.Opened, j.FirstOffer));
+        Assert.True(voyage.Offers(j.Departures, j.From, j.Went));
         foreach (string name in new[] { "free", "caught" })
         {
             var air = JourneyFile.Read(Old(name));
@@ -35,8 +35,8 @@ public class SounderTests
             Assert.Equal(name == "caught", dive.Caught);
             Assert.Equal(air.Air, dive.Save());
             air = JourneyFile.Read(JourneyFile.Write(air, 19));
-            Assert.False(voyage.Offers(air.Departures, air.From, air.Opened, air.FirstOffer));
-            Assert.True(voyage.Offers(air.Departures + 1, air.From, air.Opened, air.FirstOffer));
+            Assert.False(voyage.Offers(air.Departures, air.From, air.Went));
+            Assert.True(voyage.Offers(air.Departures + 1, air.From, air.Went));
         }
     }
 
@@ -47,27 +47,29 @@ public class SounderTests
         ulong bowl = voyage.SoundingSeed;
         Visit first = new(Guid.NewGuid(), 6, Form.Shell, 4, 1);
         Visit middle = new(Guid.NewGuid(), bowl, Form.Bowl, 6, 2);
-        Visit lower = new(Guid.NewGuid(), 8, Form.Stair, 9, 1, true);
+        Visit lower = new(Guid.NewGuid(), 8, Form.Stair, 9, 1, Depth.Quarter);
+        Progress went = new(Next: 5), broken = went.Break(9);
         var page = JourneyFile.Read(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "data", "free-v4.land")))
-            with { Past = [first, middle, lower], Opened = true, Below = true, FirstOffer = 5 };
+            with { Past = [first, middle, lower], Went = broken, Depth = Depth.Quarter };
         var saved = JourneyFile.Read(JourneyFile.Write(page, 31));
-        Assert.True(saved.Opened && saved.Below);
+        Assert.Equal((broken, Depth.Quarter), (saved.Went, saved.Depth));
         Assert.Equal(page.Past, saved.Past);
-        Destinations Options(int d, ulong from, bool opened = false) =>
-            Destinations.Choose(voyage, saved.Past, from, d, opened, saved.FirstOffer);
-        Assert.False(Options(4, 6).Sounding);
-        Assert.True(Options(5, 6).Sounding);
-        Assert.False(Options(6, bowl).Sounding);
-        var trying = Options(7, 8);
+        Destinations Options(int d, ulong from, Progress went) => Destinations.Choose(voyage, saved.Past, from, d, went);
+        Assert.False(Options(4, 6, went).Sounding);
+        Assert.True(Options(5, 6, went).Sounding);
+        Assert.False(Options(6, bowl, went).Sounding);
+        var trying = Options(7, 8, went);
         Assert.Equal(middle, trying.Earlier(1));
         Assert.Equal(first, trying.Earlier(0));
-        var departing = Options(8, bowl);
-        Assert.False(departing.Below(1, false));
-        Assert.True(departing.Below(1, true));
-        Assert.False(departing.Below(0, true));
-        Assert.True(Options(9, bowl, true).Below(0, true));
-        Assert.False(Options(10, 8, true).Sounding);
-        Assert.True(Options(10, 8, true).Below(2, true));
+        var departing = Options(8, bowl, went);
+        Assert.Equal(Depth.Half, departing.Depth(1, went));
+        Assert.Equal(Depth.Quarter, departing.Depth(1, broken));
+        Assert.Equal(Depth.Half, departing.Depth(0, broken));
+        Assert.Equal(Depth.Quarter, Options(9, bowl, broken).Depth(0, broken));
+        Assert.False(Options(13, 8, broken).Sounding);
+        Assert.Equal(Depth.Quarter, Options(13, 8, broken).Depth(2, broken));
+        Assert.True(Options(14, 8, broken).Sounding);
+        Assert.Null(Options(14, 8, broken).Middle);
     }
 
     private static Playing On(Shard shard, float z = -6f, float weight = 0.5f)

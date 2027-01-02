@@ -156,8 +156,10 @@ public sealed class Sinkers(Land land)
     /// <summary>Before the fluid moves: it has to go round whatever stands in it, and feels what floats on it.</summary>
     internal void Block()
     {
+        bool leans = land.Leans > 0f;
         foreach (Sinker s in All)
         {
+            if (leans && !s.Gone) land.Grid.Weigh(land.CellX(s.At.X), land.CellY(s.At.Z), (float)land.Grid.CubicMetresOf(s.Held));
             if (s.Gone || s.Sunk <= 0f) continue;
             if (s.Rests) land.Stand(s.At.X, s.At.Z, s.Radius * 0.92f, s.Top);
             else land.Press(s.At.X, s.At.Z, s.Radius * 1.4f, 0.5f * s.Sunk * s.Tall);
@@ -248,6 +250,7 @@ public sealed class Sinkers(Land land)
         float up = s.Speed.Y, mass = Sinker.MassOf(s.Radius, load);
         level += new Vector2(s.Pushed.X, s.Pushed.Z) / mass;
         up += s.Pushed.Y / mass;
+        if (land.Leans > 0f && load < Sinker.Floats && Drawn(s, k, load) is var drawn && drawn != Vector2.Zero) level = level * (1f - 0.9f * dt) + drawn * dt;
 
         bool wet = share > 0.3f && surface > floor + 0.05f;
         if (over) s.Under = wet ? MathF.Max(surface, floor) : floor;
@@ -307,6 +310,26 @@ public sealed class Sinkers(Land land)
         s.Gone = true;
         LostUnits += s.Held;
         s.Held = 0;
+    }
+
+    /// <summary>Where weight leans, one that hangs or floats drifts to whatever is heavy near it. One that stands does not.</summary>
+    private Vector2 Drawn(Sinker s, int k, float load)
+    {
+        const float lazy = 0.34f, holds = 0.35f, near = 1.8f;
+        float own = (float)land.Grid.CubicMetresOf(s.Held);
+        Vector2 sum = Vector2.Zero;
+        void Add(Vector3 at, float much, float wide)
+        {
+            Vector2 to = new(at.X - s.At.X, at.Z - s.At.Z);
+            float far = to.Length();
+            // It stays beside them, and not over their heads.
+            if (far > wide + near) sum += to / far * Leaning.Force(own, much, far - wide);
+        }
+        for (int j = 0; j < All.Count; j++)
+            if (j != k && !All[j].Gone) Add(All[j].At, (float)land.Grid.CubicMetresOf(All[j].Held), s.Radius + All[j].Radius);
+        foreach (var (at, much) in land.Laden) Add(at, much, s.Radius + 1.2f);
+        float hard = sum.Length() * lazy;
+        return hard <= holds ? Vector2.Zero : sum * (lazy * (hard - holds) / hard * (1f - load / Sinker.Floats) * land.Leans);
     }
 
     private static float Beyond(float at, float half) => at > half ? at - half : at < -half ? at + half : 0f;

@@ -342,11 +342,14 @@ public class FlowWidthTests
     private static string[] Results()
     {
         var lines = new List<string> { $"{Vector<float>.Count} at once" };
-        for (ulong seed = 1; seed <= 2; seed++)
+        for (ulong seed = 1; seed <= 3; seed++)
         {
             Land land = TestLand.HillAndHollow(96, seed);
+            // The last one as further down, where weight leans.
+            land.Leans = seed == 3 ? 1f : 0f;
             for (int i = 0; i < 1200; i++)
             {
+                if (seed == 3) land.Weigh(new Vector3(0.01f * i - 6f, 0f, 2f), 35f);
                 if (i % 60 < 30) land.Draw(20f, 20f, 8f, land.PerStep(8));
                 if (i % 200 < 40) land.Pour(-10f, 5f, 3f, land.PerStep(30));
                 land.Step();

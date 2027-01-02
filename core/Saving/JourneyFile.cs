@@ -13,12 +13,19 @@ public enum Passage { Here, Free, Changing, Approaching }
 /// <summary>An immutable visit, written once before the first save that names it. The current
 /// land is always in the save itself. Only older lands are shared between generations.</summary>
 /// <param name="Hour">What hour it was by the journey when somebody left, or when the land was last looked after while nobody was there. See <see cref="Away"/>.</param>
-public sealed record Visit(Guid Id, ulong Seed, Form Form, int Left, int Sites, bool Below = false, double Hour = 0);
+public sealed record Visit(Guid Id, ulong Seed, Form Form, int Left, int Sites, Depth Depth = Depth.Half, double Hour = 0);
 
 public sealed record Place(Shard Shard, byte[] People)
 {
     public static Place Take(Shard shard, Fray fray, bool traveller, Land? reuse = null) =>
         new(shard.With(LandFile.Copy(shard.Land, reuse)), Fields.Write(s => fray.Keep(s, traveller)));
+
+    /// <summary>A land with nobody on it.</summary>
+    public static Place Of(Shard shard)
+    {
+        SeenLand seen = SeenLand.Of(shard.Land);
+        return new(shard, Fields.Write(s => new Fray(shard.Land, seen, new Somebody(seen, new Exchange(shard.Land)), seed: shard.Seed).Keep(s, false)));
+    }
 
     public void Restore(Fray fray, bool traveller) => Fields.Read(People, s => fray.Keep(s, traveller));
 
@@ -54,7 +61,7 @@ public sealed record FootingTime(double Clock, bool Pending, float Blend, long S
 
 public sealed record Journey(ulong Seed, int Departures, ulong From, Form Form, int Side, Passage Phase,
     double Seconds, Visit[] Past, byte[] Player, Place? Here, FootingTime? Feet, byte[]? Air, byte[]? Origin = null,
-    int FirstOffer = Voyage.FirstOffer, bool Opened = false, bool Below = false, Strand? Strand = null, double Hour = 0, DateTime Written = default)
+    Progress Went = default, Depth Depth = Depth.Half, Strand? Strand = null, double Hour = 0, DateTime Written = default)
 {
     /// <summary>On the left, take turns offering places with clay. Never offer the land underfoot.</summary>
     public static Visit? Return(Visit[] past, ulong from, int departure, ulong? centre = null)
@@ -67,19 +74,33 @@ public sealed record Journey(ulong Seed, int Departures, ulong From, Form Form, 
 /// <summary>Make the same three choices before takeoff and on reopening a flight.
 /// The next lands can be prepared while the fight is still undecided. Only
 /// fresh lands change depth with the result. Visits always keep their own.</summary>
-public readonly record struct Destinations(Visit? Left, bool Sounding, Visit? Middle)
+/// <param name="Turns">Whether all three are lands from before, and somebody lives on them.</param>
+public readonly record struct Destinations(Visit? Left, bool Sounding, Visit? Middle, Visit? Right = null, bool Turns = false)
 {
     /// <param name="way">Where the loose thread has been tied, or 0. It comes before all places with clay, unless one is there already.</param>
-    public static Destinations Choose(Voyage voyage, Visit[] past, ulong from, int departure, bool opened, int first, ulong way = 0)
+    public static Destinations Choose(Voyage voyage, Visit[] past, ulong from, int departure, in Progress went, ulong way = 0)
     {
-        bool centre = voyage.Offers(departure, from, opened, first);
-        Visit? tied = way == 0 || way == from || centre && way == voyage.SoundingSeed ? null : Array.Find(past, p => p.Seed == way);
-        return new(tied ?? Journey.Return(past, from, departure, centre ? voyage.SoundingSeed : null), centre,
-            centre ? Array.Find(past, p => p.Seed == voyage.SoundingSeed) : null);
+        if (went.Turns) return Back(past, from, way);
+        bool centre = voyage.Offers(departure, from, went);
+        ulong great = voyage.Great(went.Depth);
+        Visit? tied = way == 0 || way == from || centre && way == great ? null : Array.Find(past, p => p.Seed == way);
+        return new(tied ?? Journey.Return(past, from, departure, centre ? great : null), centre,
+            centre ? Array.Find(past, p => p.Seed == great) : null);
     }
 
-    public Visit? Earlier(int side) => side == 0 ? Left : side == 1 ? Middle : null;
-    public bool Below(int side, bool opened) => Earlier(side)?.Below ?? (opened && !(side == 1 && Sounding));
+    /// <summary>
+    /// Three lands from the time above. In the middle the one where most of somebody has been left, and of those the first: whoever falls and does nothing comes to that. A thread that has been tied counts here as well.
+    /// </summary>
+    private static Destinations Back(Visit[] past, ulong from, ulong way)
+    {
+        List<Visit> known = [.. past.Where(p => p.Depth == Lands.Depth.Half && p.Seed != from).OrderBy(p => p.Seed == way ? 0 : 1).ThenByDescending(p => Math.Min(p.Sites, 3)).ThenBy(p => p.Left)];
+        Visit? Of(int k) => k < known.Count ? known[k] : null;
+        return new(Of(1), false, Of(0), Of(2), true);
+    }
+
+    public Visit? Earlier(int side) => side == 0 ? Left : side == 1 ? Middle : Right;
+    /// <summary>In which light one of them lies.</summary>
+    public Depth Depth(int side, in Progress went) => Earlier(side)?.Depth ?? (Turns ? Lands.Depth.Half : went.Depth);
 }
 
 public static class JourneyFile
@@ -93,7 +114,9 @@ public static class JourneyFile
     // Six keeps each bank's witnesses, buildings and people in the local cast.
     // Seven adds the lands that are tied together, and who has gone down with the water.
     // Eight adds what hour it is, when that was last written down, and when each land was last looked after.
-    public const int Version = 8;
+    // Nine is for the second depth: how many of the great ones are broken, and in which depth each land lies.
+    // Lands and casts have their own numbers for what is new there.
+    public const int Version = 9;
     private const int JourneyMagic = 0x594a4753, PlaceMagic = 0x4c504753;
     private const int Limit = 64 << 20;
 
@@ -126,6 +149,8 @@ public static class JourneyFile
         int n = r.ReadInt32();
         return n >= 0 && n <= limit ? n : throw new InvalidDataException("Invalid size.");
     }
+
+    private static Depth Deep(int depth) => Enum.IsDefined((Depth)depth) ? (Depth)depth : throw new InvalidDataException("Unknown depth.");
 
     private static byte[] Bytes(BinaryReader r)
     {
@@ -215,13 +240,13 @@ public static class JourneyFile
         w.Write(serial);
         w.Write(j.Seed); w.Write(j.Departures); w.Write(j.From); w.Write((int)j.Form);
         w.Write(j.Side); w.Write((int)j.Phase); w.Write(j.Seconds);
-        w.Write(j.FirstOffer); w.Write(j.Opened); w.Write(j.Below);
+        w.Write(j.Went.Broken); w.Write(j.Went.Next); w.Write(j.Went.Since); w.Write(j.Went.Peopled); w.Write((int)j.Depth);
         w.Write(j.Hour); w.Write(j.Written.Ticks);
         w.Write(j.Past.Length);
         foreach (Visit p in j.Past)
         {
             w.Write(p.Id.ToByteArray()); w.Write(p.Seed); w.Write((int)p.Form); w.Write(p.Left); w.Write(p.Sites);
-            w.Write(p.Below); w.Write(p.Hour);
+            w.Write((int)p.Depth); w.Write(p.Hour);
         }
         Block(w, j.Origin ?? []);
         Block(w, j.Strand?.Save() ?? []);
@@ -246,12 +271,12 @@ public static class JourneyFile
     public static HashSet<Guid> Names(byte[] data)
     {
         using var r = Open(JourneyMagic, data, out int version);
-        r.BaseStream.Position += 48 + (version >= 5 ? 6 : 0) + (version >= 8 ? 16 : 0);
+        r.BaseStream.Position += 48 + (version >= 9 ? 17 : version >= 5 ? 6 : 0) + (version >= 8 ? 16 : 0);
         HashSet<Guid> names = [];
         for (int n = Count(r, 1000000); n > 0; n--)
         {
             names.Add(new Guid(r.ReadBytes(16)));
-            r.BaseStream.Position += 20 + (version >= 5 ? 1 : 0) + (version >= 8 ? 8 : 0);
+            r.BaseStream.Position += 20 + (version >= 9 ? 4 : version >= 5 ? 1 : 0) + (version >= 8 ? 8 : 0);
         }
         return names;
     }
@@ -271,15 +296,29 @@ public static class JourneyFile
             throw new InvalidDataException("Invalid journey.");
         // An older flight must still see the three original destinations,
         // including one that it has already caught.
-        int first = version >= 5 ? Count(r, 1000001) : Math.Max(Voyage.FirstOffer, departures + (phase == Passage.Here ? 0 : 1));
-        bool opened = version >= 5 && r.ReadBoolean(), below = version >= 5 && r.ReadBoolean();
+        Progress went;
+        Depth depth;
+        if (version >= 9)
+        {
+            went = new(Count(r, (int)Lands.Depth.Quarter + 1), Count(r, 1000010), Count(r, 1000001), r.ReadBoolean());
+            depth = Deep(r.ReadInt32());
+        }
+        else
+        {
+            int first = version >= 5 ? Count(r, 1000001) : Math.Max(Voyage.FirstOffer, departures + (phase == Passage.Here ? 0 : 1));
+            bool opened = version >= 5 && r.ReadBoolean(), below = version >= 5 && r.ReadBoolean();
+            // Whoever had broken the first of them has seen people already. The lands below were those of Half in another light until then, also those that somebody falls to right now.
+            int since = departures + (phase == Passage.Here ? 0 : 1);
+            went = opened ? new(1, since + Progress.Lower, since, true) : new(0, first);
+            depth = below ? Lands.Depth.Quarter : Lands.Depth.Half;
+        }
         // Nobody wrote down when an older book was closed. So no time has gone by since.
         double hour = version >= 8 ? r.ReadDouble() : 0;
         long written = version >= 8 ? r.ReadInt64() : 0;
         if (!(hour >= 0) || !double.IsFinite(hour) || written < 0 || written > DateTime.MaxValue.Ticks) throw new InvalidDataException("Invalid time.");
         Visit[] past = new Visit[Count(r, 1000000)];
         for (int i = 0; i < past.Length; i++)
-            past[i] = new(new Guid(r.ReadBytes(16)), r.ReadUInt64(), (Form)r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), version >= 5 && r.ReadBoolean(), version >= 8 ? r.ReadDouble() : 0);
+            past[i] = new(new Guid(r.ReadBytes(16)), r.ReadUInt64(), (Form)r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), version >= 9 ? Deep(r.ReadInt32()) : version >= 5 && r.ReadBoolean() ? Lands.Depth.Quarter : Lands.Depth.Half, version >= 8 ? r.ReadDouble() : 0);
         if (past.Any(p => !(p.Hour >= 0) || !double.IsFinite(p.Hour))) throw new InvalidDataException("Invalid time.");
         byte[]? origin = version >= 2 ? Bytes(r) : null;
         Strand? strand = version >= 7 ? Strand.Load(Bytes(r)) : null;
@@ -302,6 +341,6 @@ public static class JourneyFile
         }
         else air = Bytes(r);
         End(r);
-        return new(seed, departures, from, form, side, phase, seconds, past, player, here, feet, air, origin is { Length: > 0 } ? origin : null, first, opened, below, strand, hour, new DateTime(written, DateTimeKind.Utc));
+        return new(seed, departures, from, form, side, phase, seconds, past, player, here, feet, air, origin is { Length: > 0 } ? origin : null, went, depth, strand, hour, new DateTime(written, DateTimeKind.Utc));
     }
 }

@@ -31,6 +31,7 @@ public sealed record Quality(string Name, float Scale, int MirrorSteps, int Squa
         view.Scaling3DScale = Scale;
         land.Set("mirror_steps", MirrorSteps);
         land.SetMeshSquares(Squares * (land.Seen.Width - 1));
+        land.Filings.Sparse = Scale < 1f;
         heavens.Environment.GlowEnabled = Glow;
         heavens.Sun.ShadowEnabled = Shadows;
     }

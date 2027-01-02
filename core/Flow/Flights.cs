@@ -13,6 +13,8 @@ public struct Lump
     public float Age;
     /// <summary>It never falls faster than this, in m/s, if it is above zero.</summary>
     public float Most;
+    /// <summary>Something heavy draws it aside all the way, along x and z, in m/s². Only where weight leans.</summary>
+    public Vector2 Bent;
 }
 
 /// <summary>Where some of it came down, for whoever shows it.</summary>
@@ -72,10 +74,10 @@ public sealed class Flights(Land land)
     }
 
     /// <summary>Throws some fluid. Returns what was thrown, which is all of it.</summary>
-    public long Throw(Vector3 from, Vector3 speed, float radius, long units, float most = 0f)
+    public long Throw(Vector3 from, Vector3 speed, float radius, long units, float most = 0f, Vector2 bent = default)
     {
         if (units <= 0) return 0;
-        All.Add(new Lump { At = from, Speed = speed, Units = units, Radius = radius, Most = most });
+        All.Add(new Lump { At = from, Speed = speed, Units = units, Radius = radius, Most = most, Bent = bent });
         return units;
     }
 
@@ -94,6 +96,11 @@ public sealed class Flights(Land land)
             Vector3 to = l.At + l.Speed * dt - new Vector3(0f, 0.5f * pull * dt * dt, 0f);
             l.Speed.Y -= pull * dt;
             if (l.Most > 0f) l.Speed.Y = MathF.Max(l.Speed.Y, -l.Most);
+            if (l.Bent != Vector2.Zero)
+            {
+                to += new Vector3(l.Bent.X, 0f, l.Bent.Y) * (0.5f * dt * dt);
+                l.Speed += new Vector3(l.Bent.X, 0f, l.Bent.Y) * dt;
+            }
             l.Age += dt;
             if (Caught(ref l, ref to) || Drunk(ref l, ref to) || !High(l) && Lands(l, to)) continue;
             if (to.Y < Lost) { LostUnits += l.Units; continue; }
@@ -148,6 +155,7 @@ public sealed class Flights(Land land)
                 Vector2 edge = way * (s.Radius * Sinker.Narrow + 0.2f);
                 l.At = new Vector3(s.At.X + edge.X, s.Top - 0.1f, s.At.Z + edge.Y);
                 l.Speed = new Vector3(way.X * 1.6f + s.Speed.X, 0f, way.Y * 1.6f + s.Speed.Z);
+                l.Bent = Vector2.Zero;
                 All.Add(l);
                 Over.Add((k, l.At, l.Speed, l.Units));
                 return true;
@@ -156,6 +164,7 @@ public sealed class Flights(Land land)
             float wide = s.WideAt(above) + 0.05f;
             to = new Vector3(s.At.X + way.X * wide, to.Y, s.At.Z + way.Y * wide);
             l.Speed = new Vector3(s.Speed.X + way.X * 0.4f, l.Speed.Y * 0.6f, s.Speed.Z + way.Y * 0.4f);
+            l.Bent = Vector2.Zero;
         }
         return false;
     }
@@ -172,6 +181,7 @@ public sealed class Flights(Land land)
             Vector2 way = off > 0.05f ? new Vector2(dx, dz) / off : Vector2.UnitX;
             to = new Vector3(one.At.X + way.X * (one.Wide + 0.05f), to.Y, one.At.Z + way.Y * (one.Wide + 0.05f));
             l.Speed = new Vector3(way.X * 0.8f, l.Speed.Y * 0.6f, way.Y * 0.8f);
+            l.Bent = Vector2.Zero;
         }
         return false;
     }
@@ -184,6 +194,7 @@ public sealed class Flights(Land land)
             foreach (float v in (ReadOnlySpan<float>)[l.At.X, l.At.Y, l.At.Z, l.Speed.X, l.Speed.Y, l.Speed.Z, l.Radius, l.Age]) mix(BitConverter.SingleToUInt32Bits(v));
             mix((ulong)l.Units);
             if (l.Most > 0f) mix(BitConverter.SingleToUInt32Bits(l.Most));
+            if (l.Bent != Vector2.Zero) { mix(BitConverter.SingleToUInt32Bits(l.Bent.X)); mix(BitConverter.SingleToUInt32Bits(l.Bent.Y)); }
         }
         mix((ulong)LostUnits);
     }

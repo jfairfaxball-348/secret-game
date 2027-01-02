@@ -18,31 +18,38 @@ internal static class Bench
         {
             Measure(64, wear: i % 2 == 0);
             MeasureDeep(64);
+            Measure(64, wear: true, "hill", leans: true);
             Thread.Sleep(150);
         }
-        Console.WriteLine("  grid      flow only      with wear      99th pct   ending sooner   30 m deep everywhere");
+        Console.WriteLine("  grid      flow only      with wear      99th pct   ending sooner        leaning   30 m deep everywhere");
         foreach (int size in sizes)
         {
             var flow = Measure(size, wear: false);
             var wear = Measure(size, wear: true);
             var ends = Measure(size, wear: true, "ragged");
+            var leans = Measure(size, wear: true, "hollow", leans: true);
             var deep = MeasureDeep(size);
-            Console.WriteLine($"{size,4}x{size,-4} {flow.Median,9:F3} ms {wear.Median,11:F3} ms {wear.Slowest,11:F3} ms {ends.Median,12:F3} ms {deep.Median,11:F3} ms in {deep.Parts} part(s)");
+            Console.WriteLine($"{size,4}x{size,-4} {flow.Median,9:F3} ms {wear.Median,11:F3} ms {wear.Slowest,11:F3} ms {ends.Median,12:F3} ms {leans.Median,11:F3} ms {deep.Median,11:F3} ms in {deep.Parts} part(s)");
         }
         if (busy != null) Console.WriteLine(busy);
         return 0;
     }
 
-    private static (double Median, double Slowest) Measure(int size, bool wear, string land = "hill")
+    private static (double Median, double Slowest) Measure(int size, bool wear, string land = "hill", bool leans = false)
     {
-        var grid = TestLand.Named(land, size, 1).Grid;
+        Land whole = TestLand.Named(land, size, 1);
+        // As in the second depth, with a dozen who hold something.
+        if (leans) whole.Leans = 1f;
+        var grid = whole.Grid;
         var times = new List<double>();
         for (int step = 0; step < 1100; step++)
         {
             // A steady pour at the top keeps fluid moving over a good part of the land throughout.
             grid.Pour(size * 0.47f, size * 0.52f, size * 0.03f, grid.UnitsOf(1.2));
             long start = Stopwatch.GetTimestamp();
+            for (int k = 0; leans && k < 12; k++) whole.Weigh(new Vector3(4f * k - 22f, 0f, 3f * k - 20f), 30f);
             grid.Step(wear);
+            whole.Laden.Clear();
             if (step >= 500) times.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         }
         times.Sort();

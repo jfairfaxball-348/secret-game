@@ -32,6 +32,23 @@ public enum Form
     Dunes,
     /// <summary>Almost level, almost all of it under a little fluid, with a thousand little islands.</summary>
     Fen,
+    // From here on lies Quarter. Files know all of these by their number, so new ones go to the end.
+    /// <summary>Walls in circles around something heavy, as if it had been dropped there.</summary>
+    Rings,
+    /// <summary>Ridges that bend from one hill to the other, as iron lies between two poles.</summary>
+    Poles,
+    /// <summary>Nothing but craters, large and small, and in each of them lies what made it, or a pool.</summary>
+    Pocks,
+    /// <summary>A high block with two horns, and a low floor around it.</summary>
+    Anvil,
+    /// <summary>Two high plains with a cleft between them that gets wider and narrower.</summary>
+    Rift,
+    /// <summary>Round hills in a shallow sea, held together by low sills.</summary>
+    Knolls,
+    /// <summary>A valley that winds down into one deep middle.</summary>
+    Whorl,
+    /// <summary>A round floor with a ditch and a wall about it, and nothing on it. Only for the great one of Quarter.</summary>
+    Orbit,
 }
 
 /// <summary>
@@ -78,6 +95,10 @@ internal sealed class Plan
     public readonly List<Pool> Pools = [];
     /// <summary>Where fluid is to well up at the lowest place about there, and how much. It finds its own way out.</summary>
     public readonly List<(Vector2 At, float Rate)> Wells = [];
+    /// <summary>Large vessels that stand there, how much each holds in m³ and how full it is. In Quarter everything that is lighter leans towards them.</summary>
+    public readonly List<(Vector2 At, float Holds, float Full)> Anchors = [];
+    /// <summary>Where fluid is let out through the ground, and how much at most, in m³ a second.</summary>
+    public readonly List<(Vector2 At, float Radius, float Rate)> Drains = [];
     /// <summary>What nobody has to be able to reach on foot, such as the top of a pillar.</summary>
     public readonly List<(Vector2 At, float Radius)> Aloft = [];
     /// <summary>The thing one sees from anywhere on it, and how far around it that reaches.</summary>
@@ -119,4 +140,8 @@ public enum Work
     Rafts,
     /// <summary>What hangs before a wall that was there already, one higher than the other, so that one gets up it.</summary>
     Lifts,
+    /// <summary>Only in Quarter: a large one that is full, and that everything about it leans to.</summary>
+    Anchor,
+    /// <summary>Only in Quarter: a pool on a slope. Nothing keeps it there but a full vessel above it.</summary>
+    Held,
 }

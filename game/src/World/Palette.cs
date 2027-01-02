@@ -1,4 +1,5 @@
 using Godot;
+using SecretGame.Core.Lands;
 
 namespace SecretGame.Game.World;
 
@@ -21,6 +22,8 @@ public sealed record Palette(string Name)
     public Vector3 Slate { get; init; }
     public Vector3 Dust { get; init; }
     public Vector3 Glow { get; init; }
+    /// <summary>How far the drapes bend together, 0 to 1, and how much ink runs between them.</summary>
+    public float Bends { get; init; }
 
     /// <summary>Bone and blue-green.</summary>
     public static readonly Palette Half = new("half")
@@ -40,10 +43,11 @@ public sealed record Palette(string Name)
     /// <summary>The first glimpse of Quarter. Iron dust over ink, the same cold silver.</summary>
     public static readonly Palette Quarter = new("quarter")
     {
-        High = new(0.028f, 0.012f, 0.028f),
-        Mist = new(0.205f, 0.088f, 0.062f),
-        Deep = new(0.011f, 0.004f, 0.014f),
-        Veil = new(0.42f, 0.23f, 0.16f),
+        High = new(0.019f, 0.011f, 0.029f),
+        Mist = new(0.225f, 0.088f, 0.053f),
+        Deep = new(0.009f, 0.004f, 0.015f),
+        Veil = new(0.50f, 0.225f, 0.125f),
+        Bends = 1f,
         Shapes = new(0.49f, 0.35f, 0.28f),
         Sun = new(2.59f, 2.02f, 1.76f),
         Bone = new(0.39f, 0.195f, 0.121f),
@@ -58,7 +62,7 @@ public sealed record Palette(string Name)
         ]
     };
 
-    public static Palette At(bool below) => below ? Quarter : Half;
+    public static Palette At(Depth depth) => depth == Depth.Quarter ? Quarter : Half;
 
     /// <summary>The rock and what lies on it, in several shades that go together. Every land has one of them, so that no two that are seen one after the other look quite alike.</summary>
     private (Vector3 Bone, Vector3 Slate, Vector3 Dust)[] Shades { get; init; } =
@@ -90,7 +94,7 @@ public sealed record Palette(string Name)
     }
 
     private static readonly StringName SkyHigh = "sky_high", SkyMist = "sky_mist", SkyDeep = "sky_deep",
-        SkyVeil = "sky_veil", ShapeTint = "shape_tint", SunTint = "sun_tint", GlowTint = "glow_tint";
+        SkyVeil = "sky_veil", SkyBends = "sky_bends", ShapeTint = "shape_tint", SunTint = "sun_tint", GlowTint = "glow_tint";
 
     public void Towards(Palette next, float share)
     {
@@ -98,6 +102,7 @@ public sealed record Palette(string Name)
         RenderingServer.GlobalShaderParameterSet(SkyMist, Mist.Lerp(next.Mist, share));
         RenderingServer.GlobalShaderParameterSet(SkyDeep, Deep.Lerp(next.Deep, share));
         RenderingServer.GlobalShaderParameterSet(SkyVeil, Veil.Lerp(next.Veil, share));
+        RenderingServer.GlobalShaderParameterSet(SkyBends, Mathf.Lerp(Bends, next.Bends, share));
         RenderingServer.GlobalShaderParameterSet(ShapeTint, Shapes.Lerp(next.Shapes, share));
         RenderingServer.GlobalShaderParameterSet(SunTint, Sun.Lerp(next.Sun, share));
         RenderingServer.GlobalShaderParameterSet(GlowTint, Glow.Lerp(next.Glow, share));

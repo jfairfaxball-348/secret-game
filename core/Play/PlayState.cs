@@ -52,7 +52,11 @@ public sealed partial class Fray
         _ => throw new InvalidDataException("Unknown exchange.")
     };
 
-    public const int WithSlope = -5, WithBanks = -6, WithChoir = -7, Layout = -8;
+    public const int WithSlope = -5, WithBanks = -6, WithChoir = -7, WithHours = -8, Layout = -9;
+
+    /// <summary>Which of these is being read or written.</summary>
+    internal int Head { get; private set; } = Layout;
+
     public void Keep(Fields s, bool traveller = true, int layout = Layout)
     {
         if (s.Reading)
@@ -64,7 +68,7 @@ public sealed partial class Fray
         }
         // Older casts begin with a nonnegative count, even inside a newer
         // envelope. In flight this block sits ahead of the saved camera.
-        int head = layout >= 0 && !s.Reading ? Foes.Count : s.Value(layout);
+        int head = Head = layout >= 0 && !s.Reading ? Foes.Count : s.Value(layout);
         if (head is <= -3 and >= Layout)
         {
             Who.Practice.Keep(s, traveller);
@@ -86,12 +90,12 @@ public sealed partial class Fray
                 Who.Sings = s.Value(Who.Sings);
             }
             else if (s.Reading && traveller) Who.Sings = false;
-            if (head <= Layout && traveller) Ease = s.Value(Ease);
+            if (head <= WithHours && traveller) Ease = s.Value(Ease);
             else if (s.Reading && traveller) Ease = 0f;
         }
         else if ((uint)head > Most) throw new InvalidDataException("Invalid cast.");
         if (s.Reading) Silts = new();
-        if (head <= WithBanks) Silts.Keep(s, head <= WithChoir, head <= Layout);
+        if (head <= WithBanks) Silts.Keep(s, head <= WithChoir, head <= WithHours);
         int n = head < 0 || !s.Reading ? s.Count(Foes.Count, Most) : head;
         if (s.Reading)
         {
@@ -123,7 +127,7 @@ public sealed partial class Somebody
         Body.Keep(s);
         Bearing.Keep(s);
         Swing.Keep(s);
-        Aim.Keep(s);
+        Aim.Keep(s, fray.Head <= Fray.Layout);
         Exchange.Keep(s, fray);
         _pours = s.Value(_pours); _draws = s.Value(_draws); _low = s.Value(_low); _ploughed = s.Value(_ploughed);
         _kept = s.Value(_kept); _keptFor = s.Value(_keptFor); _means = s.Value(_means); _way = s.Value(_way);
@@ -152,8 +156,10 @@ public sealed partial class Swing
 
 public sealed partial class Aim
 {
-    internal void Keep(Fields s)
+    internal void Keep(Fields s, bool bends)
     {
+        if (bends) Bent = s.Value(Bent);
+        else if (s.Reading) Bent = default;
         _pours = s.Value(_pours); _draws = s.Value(_draws); _swollen = s.Value(_swollen); _arc = s.Value(_arc); _steps = s.Value(_steps);
         Strength = s.Value(Strength); Place = s.Value(Place); Into = s.Value(Into); Onto = s.Value(Onto); Out = s.Value(Out);
         Speed = s.Value(Speed); Seconds = s.Value(Seconds); Source = s.Value(Source); Of = s.Value(Of); Found = s.Value(Found);
@@ -243,6 +249,7 @@ public sealed partial class Exchange
             o.Rides = s.Value(o.Rides); o.Off = s.Value(o.Off); o.Catches = s.Value(o.Catches); o.At = s.Value(o.At);
             o.Wide = s.Value(o.Wide); o.Tall = s.Value(o.Tall);
             o.Out = Link(o.Out);
+            o.Bent = fray.Head <= Fray.Layout ? s.Value(o.Bent) : default;
             return o;
         }
 

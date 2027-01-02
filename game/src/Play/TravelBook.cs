@@ -112,10 +112,10 @@ internal sealed class TravelBook(string path, bool pulse, TimeSpan ahead = defau
         _immediate = true;
     }
 
-    public void Leave(Shard shard, Player player, int which, bool below)
+    public void Leave(Shard shard, Player player, int which, Depth depth)
     {
         Place place = Place.Take(shard, player.Fray, false);
-        var visit = new Visit(Guid.NewGuid(), shard.Seed, shard.Form, which, shard.Land.Remains.Count, below, Hour);
+        var visit = new Visit(Guid.NewGuid(), shard.Seed, shard.Form, which, shard.Land.Remains.Count, depth, Hour);
         Hour += Away.Fall;
         _past = [.. _past.Where(p => p.Seed != shard.Seed), visit];
         _departure = player.Save(true);
@@ -132,7 +132,7 @@ internal sealed class TravelBook(string path, bool pulse, TimeSpan ahead = defau
     public void Finish() => _writing.GetAwaiter().GetResult();
 
     public void Record(ulong seed, int which, ulong from, Form form, int side, Passage phase, Player player,
-        LandView view, Shard? shard, double delta, bool final, int first, bool opened, bool below)
+        LandView view, Shard? shard, double delta, bool final, in Progress went, Depth depth)
     {
         Seconds += Math.Min(delta, 0.1);
         Dive? flight = player.Air?.Flight;
@@ -161,7 +161,7 @@ internal sealed class TravelBook(string path, bool pulse, TimeSpan ahead = defau
         }
         var page = new Journey(seed, which, from, form, side, phase, Seconds, _past,
             flight == null ? player.Save(false) : _departure!, here, time, player.Air?.Flight != null ? player.Air.Save() : null,
-            player.Fray.Origin.Save(), first, opened, below, player.Fray.Strand.Copy(), Hour, now);
+            player.Fray.Origin.Save(), went, depth, player.Fray.Strand.Copy(), Hour, now);
         // Long before the disk is full of lands that nothing leads to any more.
         bool sweeps = ++Writes % 20 == 0;
         Queue(() =>

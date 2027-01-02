@@ -18,11 +18,11 @@ public sealed partial class Stream : MeshInstance3D
 
     private FlowGrid _grid;
     private readonly ShaderMaterial _material;
-    private readonly byte[] _bytes = new byte[Rows * 2 * 16];
-    private readonly Image _image = Image.CreateEmpty(Rows, 2, false, Image.Format.Rgbaf);
+    private readonly byte[] _bytes = new byte[Rows * 3 * 16];
+    private readonly Image _image = Image.CreateEmpty(Rows, 3, false, Image.Format.Rgbaf);
     private readonly ImageTexture _picture;
     private long _lastFlow = long.MinValue / 2, _written = -1;
-    private (Vector3 From, Vector3 Speed, float Flow, float Seconds) _next;
+    private (Vector3 From, Vector3 Speed, float Flow, float Seconds, Vector2 Bent) _next;
 
     public Stream(Land land, ShaderMaterial material)
     {
@@ -48,7 +48,8 @@ public sealed partial class Stream : MeshInstance3D
     }
 
     /// <summary>Pours during the coming step: from where, how fast it leaves in m/s, how much in m³ a second, and how long it flies until it is caught.</summary>
-    public void Pour(Vector3 from, Vector3 speed, float flow, float seconds = 9f) => _next = (from, speed, flow, seconds);
+    /// <param name="bent">How hard it is drawn aside on its way, along x and z, in m/s².</param>
+    public void Pour(Vector3 from, Vector3 speed, float flow, float seconds = 9f, Vector2 bent = default) => _next = (from, speed, flow, seconds, bent);
 
     /// <summary>It is drawn towards this place, wherever that has got to in the meantime.</summary>
     public void Towards(Vector3 hand) => _material.SetShaderParameter(HandName, new Vector4(hand.X, hand.Y, hand.Z, 1f));
@@ -68,25 +69,27 @@ public sealed partial class Stream : MeshInstance3D
         {
             // Goes on from where it ended, with nothing in it.
             int last = (int)((_grid.Watched + Rows - 1) % Rows);
-            _next = (new Vector3(to[4 * last], to[4 * last + 1], to[4 * last + 2]), new Vector3(to[4 * (Rows + last)], to[4 * (Rows + last) + 1], to[4 * (Rows + last) + 2]), 0f, to[4 * (Rows + last) + 3]);
+            _next = (new Vector3(to[4 * last], to[4 * last + 1], to[4 * last + 2]), new Vector3(to[4 * (Rows + last)], to[4 * (Rows + last) + 1], to[4 * (Rows + last) + 2]), 0f, to[4 * (Rows + last) + 3], new Vector2(to[4 * (2 * Rows + last)], to[4 * (2 * Rows + last) + 1]));
         }
         Put(to, row, _next);
         _written = _grid.Watched;
         _next.Flow = 0f;
     }
 
-    private static void Put(Span<float> to, int row, in (Vector3 From, Vector3 Speed, float Flow, float Seconds) what)
+    private static void Put(Span<float> to, int row, in (Vector3 From, Vector3 Speed, float Flow, float Seconds, Vector2 Bent) what)
     {
         (to[4 * row], to[4 * row + 1], to[4 * row + 2], to[4 * row + 3]) = (what.From.X, what.From.Y, what.From.Z, what.Flow);
         int second = 4 * (Rows + row);
         (to[second], to[second + 1], to[second + 2], to[second + 3]) = (what.Speed.X, what.Speed.Y, what.Speed.Z, what.Seconds);
+        int third = 4 * (2 * Rows + row);
+        (to[third], to[third + 1]) = (what.Bent.X, what.Bent.Y);
     }
 
     public void Send()
     {
         Visible = _grid.Watched - _lastFlow < Rows;
         if (!Visible) return;
-        _image.SetData(Rows, 2, false, Image.Format.Rgbaf, _bytes);
+        _image.SetData(Rows, 3, false, Image.Format.Rgbaf, _bytes);
         _picture.Update(_image);
         _material.SetShaderParameter(Latest, (int)(_grid.Watched % Rows));
     }

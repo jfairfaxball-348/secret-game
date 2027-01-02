@@ -11,7 +11,9 @@ namespace SecretGame.Core.Lands;
 /// Make this separately from the thirteen shuffled forms. Their order is saved.</summary>
 public static class Sounding
 {
-    public static Shard Make(ulong seed)
+    public static Shard Make(ulong seed, Depth depth = Depth.Half) => depth == Depth.Half ? Bowl(seed) : Moons.Make(seed);
+
+    private static Shard Bowl(ulong seed)
     {
         Rng rng = Rng.For(seed, "sounding");
         float bend = rng.Range(-0.84f, 0.84f), twist = rng.Range(0, MathF.Tau);

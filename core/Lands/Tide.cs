@@ -105,9 +105,10 @@ public static class Tide
 
     /// <summary>The same for a single land that is tied to nothing, when somebody comes back to it. Nothing that was kept is changed.</summary>
     /// <param name="guest">The place where they will be standing then, if that is known. New people settle near it first.</param>
-    public static Place? Age(Place place, double hours, Func<bool>? breathe = null, Spare? guest = null)
+    /// <param name="wakes">Whether nobody has lived there yet, and they get up only now.</param>
+    public static Place? Age(Place place, double hours, Func<bool>? breathe = null, Spare? guest = null, bool wakes = false)
     {
-        var town = new Town(place, hours, guest);
+        var town = new Town(place, hours, guest, wakes);
         for (int n = 0; n < Alone; n++)
         {
             town.Step();
@@ -145,7 +146,7 @@ public static class Tide
         private readonly Spare? _guest;
         private int _steps;
 
-        public Town(Place place, double hours, Spare? guest = null)
+        public Town(Place place, double hours, Spare? guest = null, bool wakes = false)
         {
             (_place, _land, _hours, _guest) = (place, place.Shard.Land, hours, guest);
             _picture = new LandPicture(_land.Grid);
@@ -154,6 +155,7 @@ public static class Tide
             _nobody = new Somebody(_seen, new Exchange(_land));
             _fray = new Fray(_land, _seen, _nobody, seed: place.Shard.Seed);
             place.Restore(_fray, false);
+            if (wakes) _fray.Silts.Wake();
             // Nobody is there, but people gather where most comes down.
             Vector2 at = guest?.At ?? (_land.Falls.Count > 0 ? new(_land.Falls[0].X, _land.Falls[0].Y) : place.Shard.Start);
             _nobody.Body.Drop(new Vector3(at.X, 1000f, at.Y), default, 0f);
